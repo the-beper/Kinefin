@@ -85,19 +85,36 @@ Kirigami.Page {
     // The item's chapters, read from the player once per change rather than by each binding that needs them
     readonly property var chapters: page.player.chapters
     // The chapter buttons show only where the volume slider beside the speaker keeps its least width after them, so that it covers none of the controls after it, whatever the font and the language; PgUp, PgDown and the Chapters menu stay. The room is the row less its other shown controls, which the chapter buttons do not change
-    readonly property bool chapterButtons: chapters.length > 0 && page.roomForTwoButtons([skipBackButton, skipForwardButton].filter(item => item.visible))
+    readonly property bool chapterButtons: chapters.length > 0 && page.roomForTwoButtons([skipBackButton, skipForwardButton, speedButton].filter(item => item.visible))
     // The ten-second skips of a wide window go by the same rule, first: they come before the chapter steps, which only an item with chapters has
-    readonly property bool skipButtons: !narrow && page.roomForTwoButtons([])
-    // Whether the control row, less its fixed shown controls and `extra`, has two more buttons and the volume slider's least width beside the speaker
-    function roomForTwoButtons(extra: list<Item>): bool {
+    readonly property bool skipButtons: !narrow && page.roomForTwoButtons([speedButton].filter(item => item.visible))
+    // Playback Speed goes last, at the least widths: More Actions keeps the speeds
+    readonly property bool speedButtonShown: page.roomLeft([]) >= speedButton.implicitWidth + controlRow.spacing
+    onSpeedButtonShownChanged: {
+        if (!speedButtonShown)
+            speedMenu.close();
+        Qt.callLater(page.keepFocusShown);
+    }
+    onSkipButtonsChanged: Qt.callLater(page.keepFocusShown)
+    onChapterButtonsChanged: Qt.callLater(page.keepFocusShown)
+    // A button that gives way to a narrower window keeps the keyboard focus it had, where Space would press it unseen: the focus goes to Pause
+    function keepFocusShown() {
+        if ([previousChapterButton, skipBackButton, skipForwardButton, nextChapterButton, speedButton].some(item => item.activeFocus && !item.visible))
+            playButton.forceActiveFocus(Qt.TabFocusReason);
+    }
+    // The room the control row leaves beyond the volume slider's least width beside the speaker, less its fixed shown controls and `extra`
+    function roomLeft(extra: list<Item>): real {
         const others = [previousButton, playButton, nextButton, muteButton, endsAtLabel, audioButton, subtitlesButton, fullScreenButton, moreButton].filter(item => item.visible).concat(extra);
         const taken = others.reduce((sum, item) => sum + item.width, (endsAtLabel.visible ? endsAtLabel.Layout.rightMargin : 0) + muteButton.Layout.leftMargin);
         const room = controlRow.width - taken - controlRow.spacing * others.length;
         const slider = volumePopup.leftPadding + volumePopup.rightPadding + Kirigami.Units.gridUnit * 3 + volumeRow.spacing + volumeLevel.Layout.preferredWidth;
-        return room - 2 * (playButton.width + controlRow.spacing) >= slider;
+        return room - slider;
+    }
+    function roomForTwoButtons(extra: list<Item>): bool {
+        return page.roomLeft(extra) >= 2 * (playButton.width + controlRow.spacing);
     }
     // An open menu or the queue panel keeps the bars up
-    readonly property bool menuOpen: queuePanel.opened || audioMenu.opened || subtitlesMenu.opened || moreMenu.opened || contextMenu.opened
+    readonly property bool menuOpen: queuePanel.opened || audioMenu.opened || subtitlesMenu.opened || speedMenu.opened || moreMenu.opened || contextMenu.opened
     // The lock keeps the bars up until it is opened again
     property bool osdLocked: false
     // A cast from its choice of a device on: casting is false while the server negotiates the stream for the device, also between two items of a cast
@@ -1254,7 +1271,6 @@ Kirigami.Page {
                             slider: timeline
                             chapters: page.chapters
                             duration: page.player.durationTicks
-                            markName: "playerChapterMark"
                         }
                         // A faint copy of the handle where a click would seek, under the pointer and kept to the groove, over the bands and marks; gone while the handle is dragged and near the real handle, which the style paints in the background, under every child
                         Rectangle {
@@ -1390,6 +1406,7 @@ Kirigami.Page {
                         onClicked: page.skipPrevious()
                     }
                     OsdButton {
+                        id: previousChapterButton
                         objectName: "playerPreviousChapterButton"
                         visible: page.chapterButtons
                         // As the timeline: a step is a seek
@@ -1427,6 +1444,7 @@ Kirigami.Page {
                         onClicked: page.playerAction("fastforward")
                     }
                     OsdButton {
+                        id: nextChapterButton
                         objectName: "playerNextChapterButton"
                         visible: page.chapterButtons
                         // The last chapter has none after it, one second early as in chapterStepTarget (PlayerController.cpp), which counts a seek that lands just short of a start as there
@@ -1502,6 +1520,19 @@ Kirigami.Page {
                         enabled: !page.player.casting
                         onClicked: subtitlesMenu.open()
                     }
+                    // The speeds of More Actions, a click away as in the picture-in-picture window
+                    OsdButton {
+                        id: speedButton
+                        objectName: "playerSpeedButton"
+                        visible: page.speedButtonShown
+                        // An icon as Full Screen Mode and More Actions beside it, so it takes less of the row than the skips, which give way first
+                        display: Controls.AbstractButton.IconOnly
+                        Accessible.role: Accessible.ButtonMenu
+                        icon.name: "speedometer-symbolic"
+                        text: speedMenu.title
+                        enabled: speedMenu.available
+                        onClicked: speedMenu.open()
+                    }
                     OsdButton {
                         id: fullScreenButton
                         objectName: "playerFullScreenButton"
@@ -1545,6 +1576,7 @@ Kirigami.Page {
     // Each menu of the bottom bar opens above its button and never over it (below it when there is no room above, cut to the room when there is none either)
     PopupPlacement { popup: audioMenu; anchor: audioButton; preferAbove: true }
     PopupPlacement { popup: subtitlesMenu; anchor: subtitlesButton; preferAbove: true }
+    PopupPlacement { popup: speedMenu; anchor: speedButton; preferAbove: true }
     PopupPlacement { popup: moreMenu; anchor: moreButton; preferAbove: true }
     // The menus of the bottom bar belong to the page, not to the bars: they keep the window's colours over the dark bars
     AudioMenu {
@@ -1601,6 +1633,14 @@ Kirigami.Page {
     SubtitlesMenu {
         id: subtitlesMenu
         objectName: "playerSubtitlesMenu"
+        onAboutToHide: page.popupGone()
+        onClosed: page.popupClosed()
+    }
+    SpeedMenu {
+        id: speedMenu
+        objectName: "playerBarSpeedMenu"
+        player: page.player
+        groupFollowing: page.groupFollowing
         onAboutToHide: page.popupGone()
         onClosed: page.popupClosed()
     }
@@ -1929,23 +1969,11 @@ Kirigami.Page {
         BarClickGuard { onClicked: page.wakeChrome() }
     }
     // The entries of the Audio menu: the bottom bar's menu and the context menu's submenu are both one of these
-    component AudioMenu: Controls.Menu {
+    component AudioMenu: AudioTracksMenu {
         id: self
+        player: page.player
         // The prefix of the entries' object names, so a second instance has names of its own
         property string namePrefix: "player"
-        Instantiator {
-            model: page.player.audioTracks
-            delegate: PlainMenuItem {
-                required property var modelData
-                plainText: modelData.name
-                checkable: true
-                autoExclusive: true
-                checked: modelData.selected
-                onTriggered: page.player.selectAudioTrack(modelData.id)
-            }
-            onObjectAdded: (index, object) => self.insertItem(index, object)
-            onObjectRemoved: (index, object) => self.removeItem(object)
-        }
         Controls.MenuSeparator {}
         Controls.MenuItem {
             objectName: self.namePrefix + "NightMode"

@@ -1029,7 +1029,7 @@ class TestUiPlayer : public UiTestCase {
             QVERIFY(item->property("text").toString() != QLatin1String("Stop"));
     }
 
-    // A wide window has the ten-second skips of the arrow keys on each side of Pause, with the picture-in-picture window's icons; a narrow one leaves them to the keys, and where nothing can seek they are off
+    // A wide window has the ten-second skips of the arrow keys on each side of Pause, with the picture-in-picture window's icons; a narrow one leaves them to the keys and hands their keyboard focus to Pause, and where nothing can seek they are off
     void playerTenSecondSkipsSitBesidePause()
     {
         PlayerStub stub;
@@ -1061,9 +1061,58 @@ class TestUiPlayer : public UiTestCase {
         stub.canSeek = false;
         Q_EMIT stub.changed();
         QTRY_VERIFY(!back->isEnabled() && !forward->isEnabled());
+        // A skip with the keyboard focus that gives way to a narrow window hands it to Pause
+        stub.canSeek = true;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(back->isEnabled());
+        back->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(back->hasActiveFocus());
         QVERIFY(ui.opensWindowOfWidth(ui.window->minimumWidth()));
         QTRY_VERIFY(page->property("narrow").toBool());
         QTRY_VERIFY(!back->isVisible() && !forward->isVisible());
+        QTRY_VERIFY(pause->hasActiveFocus());
+    }
+
+    // Playback Speed, an icon with its name for the tooltip, sits right after Subtitles and opens the speeds of More Actions, the current one checked; a pick goes to the player
+    void playerSpeedButtonSetsTheRate()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1000));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        const QQuickItem *subtitles = ui.item(QStringLiteral("playerSubtitlesButton"));
+        QQuickItem *button = ui.item(QStringLiteral("playerSpeedButton"));
+        const QQuickItem *fullScreen = ui.item(QStringLiteral("playerFullScreenButton"));
+        QVERIFY(subtitles && button && fullScreen);
+        QTRY_VERIFY(button->isVisible() && button->isEnabled());
+        QVERIFY(sceneRect(subtitles).right() <= sceneRect(button).left());
+        QVERIFY(sceneRect(button).right() <= sceneRect(fullScreen).left());
+        QCOMPARE(button->property("text").toString(), QStringLiteral("Playback Speed"));
+        // AbstractButton.IconOnly
+        QCOMPARE(button->property("display").toInt(), 0);
+        QObject *menu = ui.popup(QStringLiteral("playerBarSpeedMenu"));
+        QVERIFY(menu);
+        ui.clickCenter(button);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        const QList<QQuickItem *> entries = Ui::entriesOf(menu);
+        QCOMPARE(entries.size(), 8);
+        QCOMPARE(entries.at(2)->property("text").toString(), QStringLiteral("1×"));
+        QVERIFY(entries.at(2)->property("checked").toBool());
+        // The bars stay while it is open, as for the other menus
+        QObject *timer = page->findChild<QObject *>(QStringLiteral("playerChromeTimer"));
+        timer->setProperty("interval", 300);
+        QTest::qWait(800);
+        QVERIFY(ui.item(QStringLiteral("playerOsd"))->isVisible());
+        stub.calls.clear();
+        QVERIFY(QMetaObject::invokeMethod(entries.at(4), "click"));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setRate 1.5")));
+        QTRY_VERIFY(!menu->property("visible").toBool());
     }
 
     // An item with chapters has Previous Chapter and Next Chapter on each side of Pause, inside Previous and Next; Next Chapter is off in the last chapter
@@ -1608,6 +1657,47 @@ class TestUiPlayer : public UiTestCase {
         QVERIFY(!entryAt(more, chaptersRow)->isEnabled());
     }
 
+    // A chapter every two pixels of the groove would draw a comb: the marks left stand apart
+    void playerChapterMarksStandApart()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        QQuickItem *timeline = ui.item(QStringLiteral("playbackTimeline"));
+        QVERIFY(timeline);
+        QTRY_VERIFY(timeline->property("availableWidth").toReal() > 0);
+        const int count = qMax(20, qRound(timeline->property("availableWidth").toReal() / 2));
+        const qint64 duration = stub.durationTicks / 10'000'000;
+        QVariantList dense;
+        for (int i = 0; i < count; ++i)
+            dense.append(
+                playerChapter(QStringLiteral("Part"), duration * i / count, QStringLiteral("")));
+        stub.chapters = dense;
+        Q_EMIT stub.chaptersChanged();
+        const auto markPlaces = [timeline] {
+            QList<qreal> places;
+            for (QQuickItem *mark : allItems(timeline)) {
+                if (mark->objectName() == QLatin1String("playerChapterMark") && mark->isVisible())
+                    places.append(mark->x());
+            }
+            std::sort(places.begin(), places.end());
+            return places;
+        };
+        QTRY_VERIFY(markPlaces().size() > 10);
+        const QList<qreal> places = markPlaces();
+        QVERIFY2(places.size() < count - 1, qPrintable(QString::number(places.size())));
+        for (qsizetype i = 1; i < places.size(); ++i)
+            QVERIFY2(
+                places.at(i) - places.at(i - 1) >= 3,
+                qPrintable(QStringLiteral("%1 then %2").arg(places.at(i - 1)).arg(places.at(i))));
+    }
+
     void playerSegmentsAreBandsOnTheTimelineAndNamedInTheBubble_data()
     {
         QTest::addColumn<bool>("rightToLeft");
@@ -1916,11 +2006,12 @@ class TestUiPlayer : public UiTestCase {
         ui.window->resize(1000, windowHeight);
         QTRY_COMPARE(ui.window->height(), windowHeight);
         QVERIFY(openPlayer(ui, stub));
-        // The three menus of the bottom bar: above their button when they fit there, cut to the room above when they fit nowhere, and over no button
+        // The menus of the bottom bar: above their button when they fit there, cut to the room above when they fit nowhere, and over no button
         for (const auto &[menuName, buttonName] :
              {std::pair{QStringLiteral("playerAudioMenu"), QStringLiteral("playerAudioButton")},
               std::pair{QStringLiteral("playerSubtitlesMenu"),
                         QStringLiteral("playerSubtitlesButton")},
+              std::pair{QStringLiteral("playerBarSpeedMenu"), QStringLiteral("playerSpeedButton")},
               std::pair{QStringLiteral("playerMoreMenu"), QStringLiteral("playerMoreButton")}}) {
             QObject *menu = ui.popup(menuName);
             QQuickItem *button = ui.item(buttonName);
@@ -2907,7 +2998,8 @@ class TestUiPlayer : public UiTestCase {
         // Every width from the least one up, the wide row with the labels included: the chapter buttons give way where the slider would not fit, and show in a wide window
         const QQuickItem *nextChapter = ui.item(QStringLiteral("playerNextChapterButton"));
         const QQuickItem *skip = ui.item(QStringLiteral("playerSkipForwardButton"));
-        QVERIFY(nextChapter && skip);
+        const QQuickItem *speed = ui.item(QStringLiteral("playerSpeedButton"));
+        QVERIFY(nextChapter && skip && speed);
         QList<int> widths;
         for (int width = ui.window->minimumWidth(); width < 1000; width += 16)
             widths.append(width);
@@ -2925,6 +3017,9 @@ class TestUiPlayer : public UiTestCase {
             QVERIFY2(!nextChapter->isVisible() || skip->isVisible()
                          || ui.currentDetails()->property("narrow").toBool(),
                      qPrintable(QStringLiteral("chapters without skips at %1").arg(width)));
+            // Playback Speed takes it before both
+            QVERIFY2(!skip->isVisible() || speed->isVisible(),
+                     qPrintable(QStringLiteral("skips without Playback Speed at %1").arg(width)));
             QVERIFY(QMetaObject::invokeMethod(popup, "open"));
             QTRY_VERIFY(popup->property("opened").toBool());
             QTRY_VERIFY(sceneRect(row).right() <= ui.window->width() + 1);
