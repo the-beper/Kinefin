@@ -37,10 +37,10 @@ Controls.ApplicationWindow {
         const volume = player?.volume ?? 100;
         return player?.muted || volume === 0 ? "audio-volume-muted" : volume < 34 ? "audio-volume-low" : volume < 67 ? "audio-volume-medium" : "audio-volume-high";
     }
-    // The controls follow the window's size, as in Firefox's picture in picture; the rules read the window, which no control sizes, so they never loop. From 11 grid units high the timeline and the time take a row of their own above the buttons, which then have room for Subtitles and Playback Speed; lower, they share one row
-    readonly property bool twoRows: height >= Kirigami.Units.gridUnit * 11
-    // The menu buttons from 13 grid units, where the speeds have six rows above their button
-    readonly property bool menusShown: twoRows && height >= Kirigami.Units.gridUnit * 13
+    // The controls follow the window's size, as in Firefox's picture in picture; the rules read the window, which no control sizes, so they never loop. From 13 grid units high the timeline and the time take a thin row of their own above the buttons, which then have room for Subtitles and Playback Speed and the height for six speeds above their button; lower, one row covers less of the picture
+    readonly property bool twoRows: height >= Kirigami.Units.gridUnit * 13
+    // The row of the timeline: its groove and handle need no button's height
+    readonly property int timelineRowHeight: Math.round(Kirigami.Units.gridUnit * 1.1)
     // The total time next to the elapsed one only where the timeline keeps room beside them: in a narrower window of one row the time is the elapsed one alone
     readonly property bool totalTimeShown: twoRows || width >= Kirigami.Units.gridUnit * 20
     // In one row, from these widths the ten-second skips beside Pause, then the volume slider beside the speaker; the arrow keys and the speaker stay
@@ -48,7 +48,7 @@ Controls.ApplicationWindow {
     readonly property bool volumeShown: width >= Kirigami.Units.gridUnit * (twoRows ? 20 : 28)
     readonly property bool menuOpen: subtitlesMenu.opened || speedMenu.opened
     // The menus go with their buttons
-    onMenusShownChanged: if (!menusShown) {
+    onTwoRowsChanged: if (!twoRows) {
         subtitlesMenu.close();
         speedMenu.close();
     }
@@ -321,7 +321,7 @@ Controls.ApplicationWindow {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: pip.edgeWidth
-                height: pip.twoRows ? pip.buttonSize * 2 + Kirigami.Units.smallSpacing + pip.panelPadding * 2 : pip.panelSize
+                height: pip.twoRows ? pip.buttonSize + pip.timelineRowHeight + Kirigami.Units.smallSpacing + pip.panelPadding * 2 : pip.panelSize
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: pip.panelPadding
@@ -331,7 +331,8 @@ Controls.ApplicationWindow {
                         id: timelineRow
                         visible: pip.twoRows
                         Layout.fillWidth: true
-                        Layout.preferredHeight: pip.buttonSize
+                        Layout.preferredHeight: pip.timelineRowHeight
+                        Layout.maximumHeight: pip.timelineRowHeight
                         spacing: Kirigami.Units.smallSpacing
                     }
                     RowLayout {
@@ -439,7 +440,7 @@ Controls.ApplicationWindow {
                         PipButton {
                             id: subtitlesButton
                             objectName: "pictureInPictureSubtitlesButton"
-                            visible: pip.menusShown
+                            visible: pip.twoRows
                             Accessible.role: Accessible.ButtonMenu
                             icon.name: "media-view-subtitles-symbolic"
                             text: KI18n.i18nc("@action:button subtitle tracks", "Subtitles")
@@ -455,7 +456,7 @@ Controls.ApplicationWindow {
                         PipButton {
                             id: speedButton
                             objectName: "pictureInPictureSpeedButton"
-                            visible: pip.menusShown
+                            visible: pip.twoRows
                             Accessible.role: Accessible.ButtonMenu
                             icon.name: "speedometer-symbolic"
                             text: speedMenu.title

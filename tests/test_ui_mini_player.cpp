@@ -1345,7 +1345,7 @@ class TestUiMiniPlayer : public UiTestCase {
         QTest::newRow("3:4") << 0.75;
     }
 
-    // In the common shape, a film's, the widest and the tallest, from the least width up through the widths where controls join, and at free sizes on each side of the height of two rows, with the times of a film of an hour or more: the two corner boxes, which are the buttons themselves, and the bottom panel keep clear of each other and stand the box margin from the edges; the panel is one row high below 11 grid units, with the timeline and the time in it, and two rows from there, the timeline above the buttons; each control shows from its width in that layout on, is on the panel and touches no other, the time is not cut, and the timeline keeps at least four grid units in one row and five in two
+    // In the common shape, a film's, the widest and the tallest, from the least width up through the widths where controls join, and at free sizes on each side of the height of two rows, with the times of a film of an hour or more: the two corner boxes, which are the buttons themselves, and the bottom panel keep clear of each other and stand the box margin from the edges; the panel is one row high below 13 grid units, with the timeline and the time in it, and two rows from there, the timeline above the buttons; each control shows from its width in that layout on, is on the panel and touches no other, the time is not cut, and the timeline keeps at least four grid units in one row and five in two
     void pictureInPictureControlsFitTheSmallestWindow()
     {
         QFETCH(double, aspect);
@@ -1418,11 +1418,10 @@ class TestUiMiniPlayer : public UiTestCase {
                     return where(name, panel);
                 // A corner box is a square of the side of a panel; the bottom panel is as high in one row, higher in two
                 const bool bottom = name == panels.at(2);
-                const bool twoRows = size.height() >= 11 * unit;
+                const bool twoRows = size.height() >= 13 * unit;
                 if ((!bottom || !twoRows) && qAbs(rect.height() - side) > 0.5)
                     return QStringLiteral("not of the side %1: ").arg(side) + where(name, panel);
-                if (bottom && twoRows
-                    && rect.height() < side + pip->property("buttonSize").toReal())
+                if (bottom && twoRows && rect.height() <= side)
                     return QStringLiteral("not two rows high: ") + where(name, panel);
                 if (!bottom && qAbs(rect.width() - side) > 0.5)
                     return QStringLiteral("not of the side %1: ").arg(side) + where(name, panel);
@@ -1434,7 +1433,7 @@ class TestUiMiniPlayer : public UiTestCase {
             }
             QList<QRectF> taken;
             const QQuickItem *panel = pictureInPictureItem(pip, panels.at(2));
-            const bool twoRows = size.height() >= 11 * unit;
+            const bool twoRows = size.height() >= 13 * unit;
             for (const auto &[name, oneRow, twoRow] : controls) {
                 const QQuickItem *item = pictureInPictureItem(pip, name);
                 if (!item)
@@ -1480,14 +1479,14 @@ class TestUiMiniPlayer : public UiTestCase {
         QList<QSize> sizes;
         for (const int width : {16, 19, 20, 22, 28, 34})
             sizes.append(QSize(unit * width, qRound(unit * width / aspect)));
-        sizes.append({QSize(unit * 16, unit * 11), QSize(unit * 20, unit * 11 - 1),
-                      QSize(unit * 20, unit * 11), QSize(unit * 28, unit * 11 - 1),
+        sizes.append({QSize(unit * 16, unit * 13), QSize(unit * 20, unit * 13 - 1),
+                      QSize(unit * 20, unit * 13), QSize(unit * 28, unit * 13 - 1),
                       QSize(unit * 20, unit * 13 - 1), QSize(unit * 20, unit * 13)});
         for (const QSize &size : std::as_const(sizes)) {
             pip->resize(size);
             QTRY_COMPARE(pip->size(), size);
             // Elapsed time alone in one row below twenty grid units, with the total from there and in two rows
-            const bool total = size.height() >= unit * 11 || size.width() >= unit * 20;
+            const bool total = size.height() >= unit * 13 || size.width() >= unit * 20;
             QTRY_COMPARE(time->property("text").toString(),
                          total ? QStringLiteral("00:01:00 / 01:01:40")
                                : QStringLiteral("00:01:00"));
