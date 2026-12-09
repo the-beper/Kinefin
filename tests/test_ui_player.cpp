@@ -1029,6 +1029,43 @@ class TestUiPlayer : public UiTestCase {
             QVERIFY(item->property("text").toString() != QLatin1String("Stop"));
     }
 
+    // A wide window has the ten-second skips of the arrow keys on each side of Pause, with the picture-in-picture window's icons; a narrow one leaves them to the keys, and where nothing can seek they are off
+    void playerTenSecondSkipsSitBesidePause()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1000));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        QQuickItem *back = ui.item(QStringLiteral("playerSkipBackButton"));
+        QQuickItem *pause = ui.item(QStringLiteral("playerPauseButton"));
+        QQuickItem *forward = ui.item(QStringLiteral("playerSkipForwardButton"));
+        QVERIFY(back && pause && forward);
+        QTRY_VERIFY(back->isVisible() && forward->isVisible());
+        QVERIFY(sceneRect(back).right() <= sceneRect(pause).left());
+        QVERIFY(sceneRect(pause).right() <= sceneRect(forward).left());
+        QCOMPARE(QQmlProperty(back, QStringLiteral("icon.name")).read().toString(),
+                 QStringLiteral("kinefin-skip-back-10"));
+        QCOMPARE(QQmlProperty(forward, QStringLiteral("icon.name")).read().toString(),
+                 QStringLiteral("kinefin-skip-forward-10"));
+        stub.calls.clear();
+        ui.clickCenter(back);
+        ui.clickCenter(forward);
+        QTRY_COMPARE(stub.calls, QStringList({QStringLiteral("seekRelative -10"),
+                                              QStringLiteral("seekRelative 10")}));
+        stub.canSeek = false;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!back->isEnabled() && !forward->isEnabled());
+        QVERIFY(ui.opensWindowOfWidth(ui.window->minimumWidth()));
+        QTRY_VERIFY(page->property("narrow").toBool());
+        QTRY_VERIFY(!back->isVisible() && !forward->isVisible());
+    }
+
     // An item with chapters has Previous Chapter and Next Chapter on each side of Pause, inside Previous and Next; Next Chapter is off in the last chapter
     void playerChapterButtonsStepTheChapters()
     {

@@ -85,11 +85,13 @@ Kirigami.Page {
     // The item's chapters, read from the player once per change rather than by each binding that needs them
     readonly property var chapters: page.player.chapters
     // The chapter buttons show only where the volume slider beside the speaker keeps its least width after them, so that it covers none of the controls after it, whatever the font and the language; PgUp, PgDown and the Chapters menu stay. The room is the row less its other shown controls, which the chapter buttons do not change
-    readonly property bool chapterButtons: {
-        if (chapters.length === 0)
-            return false;
-        const others = [previousButton, playButton, nextButton, muteButton, endsAtLabel, audioButton, subtitlesButton, fullScreenButton, moreButton].filter(item => item.visible);
-        const taken = others.reduce((sum, item) => sum + item.width, endsAtLabel.visible ? endsAtLabel.Layout.rightMargin : 0);
+    readonly property bool chapterButtons: chapters.length > 0 && page.roomForTwoButtons([skipBackButton, skipForwardButton].filter(item => item.visible))
+    // The ten-second skips of a wide window go by the same rule, first: they come before the chapter steps, which only an item with chapters has
+    readonly property bool skipButtons: !narrow && page.roomForTwoButtons([])
+    // Whether the control row, less its fixed shown controls and `extra`, has two more buttons and the volume slider's least width beside the speaker
+    function roomForTwoButtons(extra: list<Item>): bool {
+        const others = [previousButton, playButton, nextButton, muteButton, endsAtLabel, audioButton, subtitlesButton, fullScreenButton, moreButton].filter(item => item.visible).concat(extra);
+        const taken = others.reduce((sum, item) => sum + item.width, (endsAtLabel.visible ? endsAtLabel.Layout.rightMargin : 0) + muteButton.Layout.leftMargin);
         const room = controlRow.width - taken - controlRow.spacing * others.length;
         const slider = volumePopup.leftPadding + volumePopup.rightPadding + Kirigami.Units.gridUnit * 3 + volumeRow.spacing + volumeLevel.Layout.preferredWidth;
         return room - 2 * (playButton.width + controlRow.spacing) >= slider;
@@ -1397,6 +1399,16 @@ Kirigami.Page {
                         text: KI18n.i18nc("@action:button", "Previous Chapter")
                         onClicked: { page.player.stepChapter(-1); page.wakeChrome(); }
                     }
+                    // The ten-second skips of the Left and Right keys beside Pause, as in the picture-in-picture window, where the row has their room
+                    OsdButton {
+                        id: skipBackButton
+                        objectName: "playerSkipBackButton"
+                        visible: page.skipButtons
+                        enabled: page.player.canSeek
+                        icon.name: "kinefin-skip-back-10"
+                        text: KI18n.i18nc("@action:button", "Skip Back 10 Seconds")
+                        onClicked: { page.playerAction("rewind"); page.wakeChrome(); }
+                    }
                     OsdButton {
                         id: playButton
                         objectName: "playerPauseButton"
@@ -1404,6 +1416,15 @@ Kirigami.Page {
                         icon.name: page.pauseIcon
                         enabled: page.canTogglePause
                         onClicked: page.togglePlayback()
+                    }
+                    OsdButton {
+                        id: skipForwardButton
+                        objectName: "playerSkipForwardButton"
+                        visible: page.skipButtons
+                        enabled: page.player.canSeek
+                        icon.name: "kinefin-skip-forward-10"
+                        text: KI18n.i18nc("@action:button", "Skip Forward 10 Seconds")
+                        onClicked: { page.playerAction("fastforward"); page.wakeChrome(); }
                     }
                     OsdButton {
                         objectName: "playerNextChapterButton"
@@ -1426,6 +1447,8 @@ Kirigami.Page {
                     OsdButton {
                         id: muteButton
                         objectName: "playerMuteButton"
+                        // Apart from the transport, as in the picture-in-picture window
+                        Layout.leftMargin: Kirigami.Units.largeSpacing
                         // A device whose volume cannot be set has no volume to show
                         visible: !page.player.casting || page.player.castHasVolume
                         icon.name: page.player.muted || page.player.volume === 0 ? "audio-volume-muted" : page.player.volume < 34 ? "audio-volume-low" : page.player.volume < 67 ? "audio-volume-medium" : "audio-volume-high"
