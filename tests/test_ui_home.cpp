@@ -1810,6 +1810,43 @@ class TestUiHome : public UiTestCase {
         QTRY_VERIFY(cardAtRest(first));
     }
 
+    // Grow the Card Under the Pointer off: the card under the pointer keeps its size and keeps the highlight; on again, it grows
+    void cardGrowthFollowsTheSetting()
+    {
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        ui.server.listingRawBody.insert(
+            QStringLiteral("NextUp"),
+            envelope(QJsonArray{fixtureObject(QStringLiteral("movie_item"))}));
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickItem *card = nullptr;
+        QTRY_VERIFY((card = homeRowMovieCard(ui, 0)) != nullptr);
+        QVERIFY(revealCard(ui, card));
+        QVERIFY(ui.window->property("cardGrowEnabled").toBool());
+        // The profile is shared by the tests that follow: they find the setting on and the pointer off the cards
+        const auto restore = qScopeGuard([&ui] {
+            ui.settings.setValue(QStringLiteral("library"), QStringLiteral("cardGrow"), true);
+            QTest::mouseMove(ui.window, QPoint(ui.window->width() - 2, ui.window->height() - 2));
+        });
+        QVERIFY(ui.settings.setValue(QStringLiteral("library"), QStringLiteral("cardGrow"), false));
+        QTRY_VERIFY(!ui.window->property("cardGrowEnabled").toBool());
+        QTest::mouseMove(ui.window, cardPoint(card));
+        QTRY_VERIFY(card->property("hovered").toBool());
+        auto *background = card->property("background").value<QQuickItem *>();
+        QVERIFY(background);
+        QTRY_VERIFY(background->property("color").value<QColor>().alpha() > 0);
+        // Longer than the growth would take
+        QTest::qWait(400);
+        QVERIFY(cardAtRest(card));
+        // Turned on under the pointer, the card grows where it is
+        QVERIFY(ui.settings.setValue(QStringLiteral("library"), QStringLiteral("cardGrow"), true));
+        QTRY_VERIFY(cardRaised(card));
+        QVERIFY(cardInsideItsClip(card));
+        QVERIFY(ui.settings.setValue(QStringLiteral("library"), QStringLiteral("cardGrow"), false));
+        QTRY_VERIFY(cardAtRest(card));
+    }
+
     // The menu of a Continue Watching or Next Up card starts with the action of its Play disc
     void homeCardMenusStartWithTheQuickPlay()
     {

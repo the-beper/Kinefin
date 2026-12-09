@@ -222,7 +222,7 @@ Controls.ItemDelegate {
     }
 
     // The card under the pointer and the card with the focus ring grow a little, over their neighbours and without moving them, the tint and the ring with them. The growth stays inside the frame the card is drawn in (the clip of its row or grid): a card at an edge grows away from it, and one with less room than the whole growth grows as much as fits
-    readonly property bool raised: loaded && (hovered || cardBackground.ring)
+    readonly property bool raised: loaded && (hovered || cardBackground.ring) && (shell?.cardGrowEnabled ?? true)
     property real raiseScale: 1
     property real raiseOriginX: width / 2
     property real raiseOriginY: height / 2

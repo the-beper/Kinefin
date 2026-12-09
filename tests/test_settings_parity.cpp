@@ -133,6 +133,11 @@ class TestSettingsParity : public QObject {
         const auto *newBadge =
             Kinefin::findSetting(QStringLiteral("library"), QStringLiteral("newBadge"));
         QVERIFY(newBadge && !newBadge->hidden && newBadge->defaultValue == true);
+        const auto *cardGrow =
+            Kinefin::findSetting(QStringLiteral("library"), QStringLiteral("cardGrow"));
+        QVERIFY(cardGrow && !cardGrow->hidden
+                && cardGrow->type == Kinefin::SettingDefinition::Type::Bool
+                && cardGrow->defaultValue == true);
         const auto *homeLibraries =
             Kinefin::findSetting(QStringLiteral("library"), QStringLiteral("home.libraries"));
         QVERIFY(homeLibraries && !homeLibraries->hidden && homeLibraries->defaultValue == true);

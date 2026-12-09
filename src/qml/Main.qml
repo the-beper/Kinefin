@@ -103,6 +103,7 @@ Kirigami.ApplicationWindow {
     property bool clickToPlayPause: settings.value("main", "clickToPlayPause")
     property string fullscreenOutput: settings.value("main", "forceFSScreen")
     property bool newBadgeEnabled: settings.value("library", "newBadge")
+    property bool cardGrowEnabled: settings.value("library", "cardGrow")
     property bool homeLibrariesEnabled: settings.value("library", "home.libraries")
     property bool homeFavoritesEnabled: settings.value("library", "home.favorites")
     // Which library sub-tabs are switched on, by setting id without the "tabs." prefix (e.g. "movies.favorites"); replaced as a whole on a change so bindings re-evaluate
@@ -580,6 +581,7 @@ Kirigami.ApplicationWindow {
         function onValueChanged(section, key) {
             if (section === "library") {
                 window.newBadgeEnabled = window.settings.value("library", "newBadge");
+                window.cardGrowEnabled = window.settings.value("library", "cardGrow");
                 window.homeLibrariesEnabled = window.settings.value("library", "home.libraries");
                 window.homeFavoritesEnabled = window.settings.value("library", "home.favorites");
                 if (key.startsWith("tabs."))

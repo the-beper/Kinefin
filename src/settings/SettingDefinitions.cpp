@@ -802,6 +802,18 @@ QList<SettingDefinition> buildDefinitions()
          false,
          kli18n("Show New Badge on Recently Added Items"),
          kli18n("Cards")},
+        // A Kinefin addition: the growth of the card under the pointer or the focus ring (MediaCard)
+        {QStringLiteral("library"),
+         QStringLiteral("cardGrow"),
+         T::Bool,
+         QVariant(true),
+         {},
+         0,
+         0,
+         false,
+         false,
+         kli18n("Grow the Card Under the Pointer"),
+         kli18n("Cards")},
         // jellyfin-web's per-device switches, off by default there; read by ThemeMediaController
         {QStringLiteral("library"),
          QStringLiteral("themeSongs"),
