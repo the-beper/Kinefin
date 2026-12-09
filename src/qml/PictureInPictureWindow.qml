@@ -29,10 +29,11 @@ Controls.ApplicationWindow {
     readonly property int edgeWidth: OsdMetrics.edge
     // The strips along the edges that resize the window: wider than that room, so they also take the outer rim of the boxes, as a window frame would
     readonly property int gripWidth: Kirigami.Units.largeSpacing
-    // The side of a button, and the room around it on its panel (shared with the mini player): the least window at its widest shape is 16 grid units by 5.3, which holds a panel at the top, another at the bottom and the strips along the edges
-    readonly property int buttonSize: OsdMetrics.buttonSize
+    // The side of a button: the mini player's in a window of 12 grid units high and more, smaller in a lower one, as Firefox's picture in picture scales its own, down to 24 px with a 16 px icon (still a large enough target); the room around it on its panel is the mini player's
+    readonly property int buttonSize: Math.max(Math.round(Kirigami.Units.gridUnit * 4 / 3), Math.min(OsdMetrics.buttonSize, Math.round(height * 0.15)))
+    readonly property int iconSize: buttonSize < Kirigami.Units.gridUnit * 1.5 ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
     readonly property int panelPadding: OsdMetrics.panelPadding
-    readonly property int panelSize: OsdMetrics.panelSize
+    readonly property int panelSize: buttonSize + panelPadding * 2
     readonly property string volumeIcon: {
         const volume = player?.volume ?? 100;
         return player?.muted || volume === 0 ? "audio-volume-muted" : volume < 34 ? "audio-volume-low" : volume < 67 ? "audio-volume-medium" : "audio-volume-high";
@@ -200,6 +201,8 @@ Controls.ApplicationWindow {
     component PipButton: OsdButton {
         implicitWidth: pip.buttonSize
         implicitHeight: pip.buttonSize
+        icon.width: pip.iconSize
+        icon.height: pip.iconSize
     }
 
     Item {

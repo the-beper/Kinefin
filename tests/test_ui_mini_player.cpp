@@ -1370,8 +1370,6 @@ class TestUiMiniPlayer : public UiTestCase {
             QStringLiteral("pictureInPictureCloseButton"),
             QStringLiteral("pictureInPictureBottomPanel"),
         };
-        const qreal side = pip->property("panelSize").toReal();
-        QVERIFY(side >= qRound(unit * 1.75));
         const QString timelineName = QStringLiteral("pictureInPictureTimeline");
         const QString timeName = QStringLiteral("pictureInPictureTime");
         // Each control of the bottom panel, with the least width in grid units it shows at in one row and in two; never is past any width, and the menu buttons also need 13 grid units of height
@@ -1396,6 +1394,14 @@ class TestUiMiniPlayer : public UiTestCase {
         };
         // What is wrong with the layout at this size, or nothing
         const auto problem = [&](const QSize &size) -> QString {
+            // The boxes shrink with a low window, from the mini player's 32 px buttons down to 24 px
+            const qreal side = pip->property("panelSize").toReal();
+            const qreal button = pip->property("buttonSize").toReal();
+            if (button < 24 || button > qRound(unit * 1.75) || side < button)
+                return QStringLiteral("a button of %1 px in %2x%3")
+                    .arg(button)
+                    .arg(size.width())
+                    .arg(size.height());
             const auto where = [&](const QString &name, const QQuickItem *item) {
                 const QRectF rect = sceneRect(item);
                 return QStringLiteral("%1 at %2,%3 %4x%5 in %6x%7")
