@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kinefin 0\n"
 "Report-Msgid-Bugs-To: https://github.com/the-beper/Kinefin/issues\n"
-"POT-Creation-Date: 2026-12-09 19:31+0000\n"
+"POT-Creation-Date: 2026-12-09 20:31+0000\n"
 "PO-Revision-Date: 2026-12-09 00:00+0000\n"
 "Last-Translator: RevengeRip\n"
 "Language-Team: Russian\n"
@@ -647,7 +647,7 @@ msgstr "Воспроизвести"
 #: src/integration/KRunnerProvider.cpp:177 src/qml/ItemDetailsPage.qml:181
 #: src/qml/DownloadsPage.qml:655 src/qml/MediaCard.qml:591
 #: src/qml/CardMenu.qml:83 src/qml/PlayerPage.qml:243
-#: src/qml/MiniPlayer.qml:239 src/qml/PictureInPictureWindow.qml:384
+#: src/qml/MiniPlayer.qml:239 src/qml/PictureInPictureWindow.qml:409
 msgid "Resume"
 msgstr "Продолжить"
 
@@ -3455,7 +3455,7 @@ msgid "Fast Forward"
 msgstr "Перемотка вперёд"
 
 #: src/qml/RemoteSessionsDialog.qml:475 src/qml/PlayerPage.qml:1455
-#: src/qml/PictureInPictureWindow.qml:409
+#: src/qml/PictureInPictureWindow.qml:431
 msgid "Mute"
 msgstr "Выключить звук"
 
@@ -3474,7 +3474,7 @@ msgid "Audio"
 msgstr "Аудио"
 
 #: src/qml/RemoteSessionsDialog.qml:533 src/qml/PlayerPage.qml:1501
-#: src/qml/PlayerPage.qml:1708 src/qml/PictureInPictureWindow.qml:470
+#: src/qml/PlayerPage.qml:1708 src/qml/PictureInPictureWindow.qml:489
 msgctxt "@action:button subtitle tracks"
 msgid "Subtitles"
 msgstr "Субтитры"
@@ -4039,7 +4039,7 @@ msgid "Export Download"
 msgstr "Экспортировать загрузку"
 
 #: src/qml/DownloadsPage.qml:656 src/qml/PlayerPage.qml:243
-#: src/qml/MiniPlayer.qml:239 src/qml/PictureInPictureWindow.qml:384
+#: src/qml/MiniPlayer.qml:239 src/qml/PictureInPictureWindow.qml:409
 msgid "Pause"
 msgstr "Пауза"
 
@@ -5626,7 +5626,7 @@ msgstr ""
 "повторите попытку"
 
 #: src/qml/PlayerPage.qml:25 src/qml/PlayerPage.qml:1017
-#: src/qml/MiniPlayer.qml:343 src/qml/PictureInPictureWindow.qml:124
+#: src/qml/MiniPlayer.qml:343 src/qml/PictureInPictureWindow.qml:146
 msgid "Now Playing"
 msgstr "Сейчас воспроизводится"
 
@@ -5708,6 +5708,7 @@ msgid "Waiting for the others…"
 msgstr "Ожидание остальных…"
 
 #: src/qml/PlayerPage.qml:633 src/qml/PlayerPage.qml:1456
+#: src/qml/PictureInPictureWindow.qml:672
 #, javascript-format
 msgctxt "@info volume level"
 msgid "Volume %1%"
@@ -5827,7 +5828,7 @@ msgid "Not available while casting"
 msgstr "Недоступно во время трансляции"
 
 #: src/qml/PlayerPage.qml:1184 src/qml/MiniPlayer.qml:255
-#: src/qml/PictureInPictureWindow.qml:576
+#: src/qml/PictureInPictureWindow.qml:596
 msgid "Playback position"
 msgstr "Позиция воспроизведения"
 
@@ -5856,12 +5857,12 @@ msgctxt "@action:button"
 msgid "Previous Chapter"
 msgstr "Предыдущая глава"
 
-#: src/qml/PlayerPage.qml:1409 src/qml/PictureInPictureWindow.qml:372
+#: src/qml/PlayerPage.qml:1409 src/qml/PictureInPictureWindow.qml:400
 msgctxt "@action:button"
 msgid "Skip Back 10 Seconds"
 msgstr "Перемотать назад на 10 секунд"
 
-#: src/qml/PlayerPage.qml:1426 src/qml/PictureInPictureWindow.qml:396
+#: src/qml/PlayerPage.qml:1426 src/qml/PictureInPictureWindow.qml:421
 msgctxt "@action:button"
 msgid "Skip Forward 10 Seconds"
 msgstr "Перемотать вперёд на 10 секунд"
@@ -5871,7 +5872,7 @@ msgctxt "@action:button"
 msgid "Next Chapter"
 msgstr "Следующая глава"
 
-#: src/qml/PlayerPage.qml:1455 src/qml/PictureInPictureWindow.qml:409
+#: src/qml/PlayerPage.qml:1455 src/qml/PictureInPictureWindow.qml:431
 msgid "Unmute"
 msgstr "Включить звук"
 
@@ -5951,12 +5952,12 @@ msgctxt "@action:inmenu"
 msgid "Show SyncPlay Group"
 msgstr "Показать группу SyncPlay"
 
-#: src/qml/PlayerPage.qml:1783 src/qml/PictureInPictureWindow.qml:449
+#: src/qml/PlayerPage.qml:1783 src/qml/PictureInPictureWindow.qml:471
 msgid "Volume"
 msgstr "Громкость"
 
 #: src/qml/PlayerPage.qml:1793 src/qml/PlayerPage.qml:1800
-#: src/qml/PictureInPictureWindow.qml:439
+#: src/qml/PictureInPictureWindow.qml:461
 #, javascript-format
 msgctxt "@label volume level"
 msgid "%1%"
@@ -6200,24 +6201,24 @@ msgctxt "@action:button stops playback and closes the mini player"
 msgid "Close Mini Player"
 msgstr "Закрыть мини-проигрыватель"
 
-#: src/qml/PictureInPictureWindow.qml:312
+#: src/qml/PictureInPictureWindow.qml:337
 msgctxt ""
 "@action:button gives the video back to the full player, which plays on"
 msgid "Back to Player"
 msgstr "Вернуться к проигрывателю"
 
-#: src/qml/PictureInPictureWindow.qml:323
+#: src/qml/PictureInPictureWindow.qml:348
 msgctxt ""
 "@action:button stops the playback and closes the picture-in-picture window"
 msgid "Stop Playback and Close"
 msgstr "Остановить воспроизведение и закрыть"
 
-#: src/qml/PictureInPictureWindow.qml:608
+#: src/qml/PictureInPictureWindow.qml:625
 msgctxt "@info:status elapsed and total time of the video"
 msgid "%1 / %2"
 msgstr "%1 / %2"
 
-#: src/qml/PictureInPictureWindow.qml:611
+#: src/qml/PictureInPictureWindow.qml:628
 msgctxt "@info accessible name of the elapsed and total time"
 msgid "%1 of %2"
 msgstr "%1 из %2"

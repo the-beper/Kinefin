@@ -28,10 +28,11 @@ Controls.ApplicationWindow {
     // The room between the boxes and the window's edges
     readonly property int edgeWidth: OsdMetrics.edge
     // The strips along the edges that resize the window: wider than that room, so they also take the outer rim of the boxes, as a window frame would
-    readonly property int gripWidth: Kirigami.Units.largeSpacing
+    readonly property int gripWidth: Kirigami.Units.mediumSpacing
     // The side of a button: the mini player's in a window of 12 grid units high and more, smaller in a lower one, as Firefox's picture in picture scales its own, down to 24 px with a 16 px icon (still a large enough target); the room around it on its panel is the mini player's
     readonly property int buttonSize: Math.max(Math.round(Kirigami.Units.gridUnit * 4 / 3), Math.min(OsdMetrics.buttonSize, Math.round(height * 0.15)))
-    readonly property int iconSize: buttonSize < Kirigami.Units.gridUnit * 1.5 ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
+    readonly property bool smallIcons: buttonSize < Kirigami.Units.gridUnit * 1.5
+    readonly property int iconSize: smallIcons ? Kirigami.Units.iconSizes.small : Kirigami.Units.iconSizes.smallMedium
     readonly property int panelPadding: OsdMetrics.panelPadding
     readonly property int panelSize: buttonSize + panelPadding * 2
     readonly property string volumeIcon: {
@@ -56,14 +57,25 @@ Controls.ApplicationWindow {
     }
     // The total time next to the elapsed one only where the timeline keeps room beside them: in a narrower window of one row the time is the elapsed one alone
     readonly property bool totalTimeShown: twoRows || (!cornersInStrip && width >= Kirigami.Units.gridUnit * 20)
-    // In one row, from these widths the ten-second skips beside Pause, then the volume slider beside the speaker; the arrow keys and the speaker stay
-    readonly property bool skipsShown: twoRows || (!cornersInStrip && width >= Kirigami.Units.gridUnit * 22)
+    // In one row, from these widths the ten-second skips beside Pause, with the buttons large enough for the 10 of their icons to read, then the volume slider beside the speaker; the arrow keys and the speaker stay
+    readonly property bool skipsShown: twoRows || (!cornersInStrip && !smallIcons && width >= Kirigami.Units.gridUnit * 22)
     readonly property bool volumeShown: !cornersInStrip && width >= Kirigami.Units.gridUnit * (twoRows ? 20 : 28)
     readonly property bool menuOpen: subtitlesMenu.opened || speedMenu.opened
     // The menus go with their buttons
-    onTwoRowsChanged: if (!twoRows) {
-        subtitlesMenu.close();
-        speedMenu.close();
+    onTwoRowsChanged: {
+        if (!twoRows) {
+            subtitlesMenu.close();
+            speedMenu.close();
+        }
+        Qt.callLater(pip.keepFocusShown);
+    }
+    onSkipsShownChanged: Qt.callLater(pip.keepFocusShown)
+    onVolumeShownChanged: Qt.callLater(pip.keepFocusShown)
+    // A control that gives way keeps the keyboard focus it had, where the keys would press it unseen: the focus goes to Pause, which every size shows
+    function keepFocusShown() {
+        const item = pip.activeFocusItem;
+        if (item && item !== keys && !item.visible)
+            playButton.forceActiveFocus(Qt.TabFocusReason);
     }
     // A menu cut to the room above its button shows its checked entry, which may be past the cut
     function showChecked(menu) {
@@ -76,20 +88,29 @@ Controls.ApplicationWindow {
     }
     // Set by a touch tap that found the controls hidden: they show for a while, as on the mini player
     property bool touchRevealed: false
-    // Set while the pointer moves over the window and for 3 s after its last move, as the full player's bars: a pointer parked on the picture lets the controls go
-    property bool pointerAwake: false
+    // Set while the pointer moves over the window and for 3 s after its last move, a key or the wheel, as the full player's bars: a pointer parked on the picture lets the controls go
+    property bool awake: false
     // The pointer on a box of the shown controls keeps them, moving or not; parked there while they are hidden, it does not bring them back
     readonly property bool pointerOnBox: hover.hovered && (backButton.hovered || closeButton.hovered || bottomHover.hovered)
     // The controls show while the pointer moves, after a touch tap, while the keyboard is on one of them, while the timeline is dragged, while a menu is open and while the playback is paused, as in the full player
-    readonly property bool controlsShown: touchRevealed || pointerAwake || menuOpen || (player?.paused ?? false) || timeline.pressed || volumeSlider.pressed || backButton.visualFocus || closeButton.visualFocus || stripBackButton.visualFocus || stripCloseButton.visualFocus || skipBackButton.visualFocus || playButton.visualFocus || skipForwardButton.visualFocus || muteButton.visualFocus || volumeSlider.visualFocus || subtitlesButton.visualFocus || speedButton.visualFocus || timeline.visualFocus
+    readonly property bool controlsShown: touchRevealed || awake || menuOpen || (player?.paused ?? false) || timeline.pressed || volumeSlider.pressed || backButton.visualFocus || closeButton.visualFocus || stripBackButton.visualFocus || stripCloseButton.visualFocus || skipBackButton.visualFocus || playButton.visualFocus || skipForwardButton.visualFocus || muteButton.visualFocus || volumeSlider.visualFocus || subtitlesButton.visualFocus || speedButton.visualFocus || timeline.visualFocus
     function reveal() {
         touchRevealed = true;
         revealTimer.restart();
     }
-    // A control used while the touch reveal is up keeps it up for its full time again
+    // A control, a key or the wheel used wakes the controls as a move of the pointer does, so what it changed shows; while the touch reveal is up it keeps it up for its full time again
     function touched() {
+        awake = true;
+        idleTimer.restart();
         if (touchRevealed)
             revealTimer.restart();
+    }
+    // With the slider out of sight, a short percentage in the middle of the picture says where the volume stands, as in the full player
+    function stepVolume(steps) {
+        touched();
+        shell.stepVolume(steps);
+        if (!volumeShown)
+            volumeNoticeTimer.restart();
     }
     // A closed menu gives the keys back to the window, so Space pauses again instead of pressing the button that opened it; to the other menu when that one opened while this one was closing, which left it without them
     function menuClosed(other) {
@@ -106,6 +127,7 @@ Controls.ApplicationWindow {
             shell.stopPlayback();
     }
     function seekRelative(seconds) {
+        touched();
         if (player?.canSeek)
             player.seekRelative(seconds);
     }
@@ -174,7 +196,7 @@ Controls.ApplicationWindow {
             if (pip.pointerOnBox)
                 restart();
             else
-                pip.pointerAwake = false;
+                pip.awake = false;
         }
     }
 
@@ -212,21 +234,27 @@ Controls.ApplicationWindow {
         // The full player's keys: Space pauses, the arrows seek, M mutes, plus and minus step the volume
         Keys.onSpacePressed: pip.shell.playerAction("playpause")
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_M && !event.isAutoRepeat)
-                pip.shell.playerAction("togglemute");
-            else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)
-                pip.shell.playerAction("volumeup");
-            else if (event.key === Qt.Key_Minus)
-                pip.shell.playerAction("volumedown");
-            else
+            // A combination with Ctrl, Alt or Meta does nothing here, as in the full player, where those belong to the window's shortcuts
+            if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
                 return;
-            pip.touched();
+            switch (event.key) {
+            case Qt.Key_M:
+                if (event.isAutoRepeat)
+                    break;
+                pip.touched();
+                pip.shell.playerAction("togglemute");
+                break;
+            case Qt.Key_Plus:
+            case Qt.Key_Equal: pip.stepVolume(1); break;
+            case Qt.Key_Minus: pip.stepVolume(-1); break;
+            case Qt.Key_Left: pip.seekRelative(-10); break;
+            case Qt.Key_Right: pip.seekRelative(10); break;
+            case Qt.Key_Up: pip.seekRelative(60); break;
+            case Qt.Key_Down: pip.seekRelative(-60); break;
+            default: return;
+            }
             event.accepted = true;
         }
-        Keys.onLeftPressed: pip.seekRelative(-10)
-        Keys.onRightPressed: pip.seekRelative(10)
-        Keys.onUpPressed: pip.seekRelative(60)
-        Keys.onDownPressed: pip.seekRelative(-60)
 
         Item {
             id: slot
@@ -265,11 +293,11 @@ Controls.ApplicationWindow {
                 if (point.scenePosition.x === lastPosition.x && point.scenePosition.y === lastPosition.y)
                     return;
                 lastPosition = point.scenePosition;
-                pip.pointerAwake = true;
+                pip.awake = true;
                 idleTimer.restart();
             }
             onHoveredChanged: if (!hovered) {
-                pip.pointerAwake = false;
+                pip.awake = false;
                 lastPosition = Qt.point(-1, -1);
             }
         }
@@ -277,10 +305,7 @@ Controls.ApplicationWindow {
         VolumeWheel {
             objectName: "pictureInPictureWheel"
             anchors.fill: parent
-            onStepped: steps => {
-                pip.touched();
-                pip.shell.stepVolume(steps);
-            }
+            onStepped: steps => pip.stepVolume(steps)
         }
 
         // The controls stay in the focus chain while hidden, so Tab reaches them and shows them
@@ -328,6 +353,7 @@ Controls.ApplicationWindow {
             }
 
             PipPanel {
+                id: bottomPanel
                 objectName: "pictureInPictureBottomPanel"
                 HoverHandler {
                     id: bottomHover
@@ -361,6 +387,8 @@ Controls.ApplicationWindow {
                             id: stripBackButton
                             objectName: "pictureInPictureStripBackButton"
                             visible: pip.cornersInStrip
+                            // Set apart from the transport, as the corner boxes they stand for
+                            Layout.rightMargin: Kirigami.Units.largeSpacing
                             icon.name: "window-restore-pip"
                             text: backButton.text
                             onClicked: pip.returnToPlayer()
@@ -373,10 +401,7 @@ Controls.ApplicationWindow {
                             // Breeze has no icon for a step in time: its media-seek pair reads as the previous and next item
                             icon.name: "kinefin-skip-back-10"
                             enabled: !!pip.player?.canSeek
-                            onClicked: {
-                                pip.touched();
-                                pip.seekRelative(-10);
-                            }
+                            onClicked: pip.seekRelative(-10)
                         }
                         PipButton {
                             id: playButton
@@ -396,10 +421,7 @@ Controls.ApplicationWindow {
                             text: KI18n.i18nc("@action:button", "Skip Forward 10 Seconds")
                             icon.name: "kinefin-skip-forward-10"
                             enabled: !!pip.player?.canSeek
-                            onClicked: {
-                                pip.touched();
-                                pip.seekRelative(10);
-                            }
+                            onClicked: pip.seekRelative(10)
                         }
                         PipButton {
                             id: muteButton
@@ -450,10 +472,7 @@ Controls.ApplicationWindow {
                             // Five per notch, as everywhere else in the window
                             VolumeWheel {
                                 anchors.fill: parent
-                                onStepped: steps => {
-                                    pip.touched();
-                                    pip.shell.stepVolume(steps);
-                                }
+                                onStepped: steps => pip.stepVolume(steps)
                             }
                         }
                         // The room between the transport and the menu buttons at the right end of the second row
@@ -502,6 +521,7 @@ Controls.ApplicationWindow {
                             id: stripCloseButton
                             objectName: "pictureInPictureStripCloseButton"
                             visible: pip.cornersInStrip
+                            Layout.leftMargin: Kirigami.Units.largeSpacing
                             icon.name: "window-close"
                             text: closeButton.text
                             Accessible.name: text
@@ -584,10 +604,7 @@ Controls.ApplicationWindow {
                         VolumeWheel {
                             objectName: "pictureInPictureTimelineWheel"
                             anchors.fill: parent
-                            onStepped: steps => {
-                                pip.touched();
-                                pip.shell.stepVolume(steps);
-                            }
+                            onStepped: steps => pip.stepVolume(steps)
                         }
                     }
                     // The time in the full player's text size, bold on the panel so it reads on any picture
@@ -644,6 +661,29 @@ Controls.ApplicationWindow {
             onClosed: pip.menuClosed(subtitlesMenu)
         }
         PopupPlacement { popup: speedMenu; anchor: speedButton; preferAbove: true }
+
+        // The full player's volume notice, in the middle of the picture above the bottom panel
+        Controls.Label {
+            objectName: "pictureInPictureVolumeNotice"
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: -(bottomPanel.height + pip.edgeWidth) / 2
+            visible: volumeNoticeTimer.running
+            color: "white"
+            text: KI18n.i18nc("@info volume level", "Volume %1%", pip.player?.volume ?? 0)
+            textFormat: Text.PlainText
+            background: Rectangle {
+                color: Qt.alpha("black", 0.6)
+                radius: Kirigami.Units.cornerRadius
+            }
+            padding: Kirigami.Units.largeSpacing
+            // The slider that would say it is out of sight: a screen reader is told
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: text
+            Timer {
+                id: volumeNoticeTimer
+                interval: 900
+            }
+        }
 
         // While the controls are hidden, a touch only shows them: nothing under it acts unseen (a touch drag moves the window once they show)
         Item {

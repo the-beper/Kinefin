@@ -1043,7 +1043,7 @@ class TestUiPlayer : public UiTestCase {
         page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
             ->setProperty("interval", 600000);
         QQuickItem *back = ui.item(QStringLiteral("playerSkipBackButton"));
-        QQuickItem *pause = ui.item(QStringLiteral("playerPauseButton"));
+        const QQuickItem *pause = ui.item(QStringLiteral("playerPauseButton"));
         QQuickItem *forward = ui.item(QStringLiteral("playerSkipForwardButton"));
         QVERIFY(back && pause && forward);
         QTRY_VERIFY(back->isVisible() && forward->isVisible());
@@ -2906,7 +2906,8 @@ class TestUiPlayer : public UiTestCase {
         };
         // Every width from the least one up, the wide row with the labels included: the chapter buttons give way where the slider would not fit, and show in a wide window
         const QQuickItem *nextChapter = ui.item(QStringLiteral("playerNextChapterButton"));
-        QVERIFY(nextChapter);
+        const QQuickItem *skip = ui.item(QStringLiteral("playerSkipForwardButton"));
+        QVERIFY(nextChapter && skip);
         QList<int> widths;
         for (int width = ui.window->minimumWidth(); width < 1000; width += 16)
             widths.append(width);
@@ -2920,6 +2921,10 @@ class TestUiPlayer : public UiTestCase {
                 QTRY_VERIFY(!nextChapter->isVisible());
             if (width == 1000)
                 QTRY_VERIFY(nextChapter->isVisible());
+            // Outside a narrow window, which never has them, the ten-second skips take the room before the chapter buttons do
+            QVERIFY2(!nextChapter->isVisible() || skip->isVisible()
+                         || ui.currentDetails()->property("narrow").toBool(),
+                     qPrintable(QStringLiteral("chapters without skips at %1").arg(width)));
             QVERIFY(QMetaObject::invokeMethod(popup, "open"));
             QTRY_VERIFY(popup->property("opened").toBool());
             QTRY_VERIFY(sceneRect(row).right() <= ui.window->width() + 1);
@@ -4781,7 +4786,7 @@ class TestUiPlayer : public UiTestCase {
         QCOMPARE(details->scale(), 1.0);
     }
 
-    // In a window with the rail, the bars reach out over it: Back, Pause and the speaker stand there and take the clicks of a pointer moved onto them, from Play on a details page and each time the mini player hands the video back
+    // In a window with the rail, the bars reach out over it: Back, Pause and Skip Back 10 Seconds stand there and take the clicks of a pointer moved onto them, from Play on a details page and each time the mini player hands the video back
     void playerBarsTakeClicksOverTheRail()
     {
         PlayerStub stub;
@@ -4823,18 +4828,18 @@ class TestUiPlayer : public UiTestCase {
             QVERIFY(osd);
             QTRY_VERIFY(osd->isVisible());
             QQuickItem *pause = Ui::itemIn(page, QStringLiteral("playerPauseButton"));
-            QQuickItem *speaker = Ui::itemIn(page, QStringLiteral("playerMuteButton"));
+            QQuickItem *skip = Ui::itemIn(page, QStringLiteral("playerSkipBackButton"));
             QQuickItem *back = Ui::itemIn(page, QStringLiteral("playerBackButton"));
-            QVERIFY(pause && speaker && back);
-            for (const QQuickItem *button : {pause, speaker, back})
+            QVERIFY(pause && skip && back);
+            for (const QQuickItem *button : {pause, skip, back})
                 QVERIFY2(button->mapToScene(QPointF(button->width() / 2, 0)).x() < rail,
                          qPrintable(button->objectName()));
             const qsizetype pauses = stub.calls.count(QStringLiteral("togglePause"));
             hoverAndClick(pause);
             QTRY_COMPARE(stub.calls.count(QStringLiteral("togglePause")), pauses + 1);
-            const qsizetype mutes = stub.calls.count(QStringLiteral("toggleMute"));
-            hoverAndClick(speaker);
-            QTRY_COMPARE(stub.calls.count(QStringLiteral("toggleMute")), mutes + 1);
+            const qsizetype skips = stub.calls.count(QStringLiteral("seekRelative -10"));
+            hoverAndClick(skip);
+            QTRY_COMPARE(stub.calls.count(QStringLiteral("seekRelative -10")), skips + 1);
             hoverAndClick(back);
             QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("itemDetailsPage"));
             QTRY_VERIFY(shownMiniPlayer(ui));

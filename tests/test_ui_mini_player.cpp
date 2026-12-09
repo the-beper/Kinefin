@@ -1345,7 +1345,7 @@ class TestUiMiniPlayer : public UiTestCase {
         QTest::newRow("3:4") << 0.75;
     }
 
-    // In the common shape, a film's, the widest and the tallest, from the least width up through the widths where controls join, and at free sizes on each side of the height of two rows, with the times of a film of an hour or more: the two corner boxes, which are the buttons themselves, and the bottom panel keep clear of each other and stand the box margin from the edges; the panel is one row high below 13 grid units, with the timeline and the time in it, and two rows from there, the timeline above the buttons; each control shows from its width in that layout on, is on the panel and touches no other, the time is not cut, and the timeline keeps at least four grid units in one row and five in two
+    // In the common shape, a film's, the widest and the tallest, from the least width up through the widths where controls join, and at free sizes on each side of the height of two rows, with the times of a film of an hour or more: the two corner boxes, which are the buttons themselves, and the bottom panel keep clear of each other and stand the box margin from the edges; the panel is one row high below 13 grid units, with the timeline and the time in it, and two rows from there, the timeline above the buttons; each control shows from its width in that layout on (the skips of one row also from buttons of 1.5 grid units), is on the panel and touches no other, the time is not cut, and the timeline keeps at least four grid units in one row and five in two
     void pictureInPictureControlsFitTheSmallestWindow()
     {
         QFETCH(double, aspect);
@@ -1461,6 +1461,9 @@ class TestUiMiniPlayer : public UiTestCase {
                 bool expected = tallEnough && size.width() >= (twoRows ? twoRow : oneRow) * unit;
                 if (name.contains(QLatin1String("Strip")))
                     expected = low;
+                // The 10 of the skips' icons needs their larger size, which a low row of one has not
+                if (!twoRows && name.contains(QLatin1String("Skip")) && button < 1.5 * unit)
+                    expected = false;
                 // That row has room for nothing more than Pause, the speaker, the timeline and the time
                 if (low
                     && (name.endsWith(QLatin1String("SkipBackButton"))
@@ -1509,7 +1512,8 @@ class TestUiMiniPlayer : public UiTestCase {
             sizes.append(QSize(unit * width, qRound(unit * width / aspect)));
         sizes.append({QSize(unit * 16, unit * 13), QSize(unit * 20, unit * 13 - 1),
                       QSize(unit * 20, unit * 13), QSize(unit * 28, unit * 13 - 1),
-                      QSize(unit * 20, unit * 13 - 1), QSize(unit * 20, unit * 13)});
+                      QSize(unit * 20, unit * 13 - 1), QSize(unit * 20, unit * 13),
+                      QSize(unit * 22, unit * 10)});
         for (const QSize &size : std::as_const(sizes)) {
             pip->resize(size);
             QTRY_COMPARE(pip->size(), size);
@@ -1813,7 +1817,11 @@ class TestUiMiniPlayer : public UiTestCase {
         const int unit = pip->property("minimumShapeWidth").toInt() / 16;
         const QSize size(unit * width, unit * height);
         pip->resize(size);
-        return qWaitForScaled([&] { return pip->size() == size; }) ? pip : nullptr;
+        if (!qWaitForScaled([&] { return pip->size() == size; }))
+            return nullptr;
+        // The size reads at once, the bindings follow once the window system delivers the new geometry
+        QCoreApplication::processEvents();
+        return pip;
     }
     static QVariantMap subtitleTrack(int id, const QString &name, bool selected)
     {
@@ -1909,6 +1917,108 @@ class TestUiMiniPlayer : public UiTestCase {
         QTest::keyClick(pip, Qt::Key_Plus);
         QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 50")));
         QVERIFY(!seeked());
+    }
+
+    // A volume step from the wheel or a key wakes hidden controls as a move of the pointer does and, with the volume slider out of sight, a short percentage says the new level; a seek and M wake them without it, with the slider in sight there is none, and a combination with Ctrl or Alt does nothing
+    void pictureInPictureVolumeStepShowsItself()
+    {
+        PlayerStub stub;
+        stub.volume = 50;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 16, 9);
+        QVERIFY(pip);
+        QObject *idle = pip->findChild<QObject *>(QStringLiteral("pictureInPictureIdleTimer"));
+        const QQuickItem *notice =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureVolumeNotice"));
+        QVERIFY(idle && notice);
+        idle->setProperty("interval", 300);
+        const auto shown = [pip] { return pip->property("controlsShown").toBool(); };
+        // The pointer at rest on the picture, wherever the last test left it
+        const QPoint picture(pip->width() / 2, pip->height() / 3);
+        QTest::mouseMove(pip, picture);
+        QTRY_VERIFY(shown());
+        QTRY_VERIFY(!shown());
+        QTest::keyClick(pip, Qt::Key_Minus);
+        QTRY_VERIFY(shown());
+        QTRY_VERIFY(notice->isVisible());
+        QCOMPARE(notice->property("text").toString(), QStringLiteral("Volume 45%"));
+        QTRY_VERIFY(!notice->isVisible());
+        QTRY_VERIFY(!shown());
+        QWheelEvent up(picture, pip->mapToGlobal(picture), QPoint(), QPoint(0, 120), Qt::NoButton,
+                       Qt::NoModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(pip, &up);
+        QTRY_VERIFY(shown());
+        QTRY_VERIFY(notice->isVisible());
+        QCOMPARE(notice->property("text").toString(), QStringLiteral("Volume 50%"));
+        // The seeks and M wake them too
+        for (const Qt::Key key : {Qt::Key_Right, Qt::Key_M}) {
+            QTRY_VERIFY(!notice->isVisible());
+            QTRY_VERIFY(!shown());
+            QTest::keyClick(pip, key);
+            QTRY_VERIFY2(shown(), qPrintable(QString::number(key, 16)));
+            QVERIFY(!notice->isVisible());
+        }
+        // A combination with Ctrl or Alt neither steps the volume nor seeks
+        stub.calls.clear();
+        QTest::keyClick(pip, Qt::Key_Minus, Qt::ControlModifier);
+        QTest::keyClick(pip, Qt::Key_Left, Qt::AltModifier);
+        QTest::qWait(100);
+        QVERIFY2(stub.calls.isEmpty(), qPrintable(stub.calls.join(u' ')));
+        // Wide enough for the slider, which says the level itself
+        const int unit = pip->property("minimumShapeWidth").toInt() / 16;
+        const QSize wide(unit * 28, unit * 12);
+        pip->resize(wide);
+        // The size reads at once, the bindings follow once the window has its new geometry
+        QTRY_VERIFY(
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureVolumeSlider"))->isVisible());
+        QVERIFY(!notice->isVisible());
+        QTest::keyClick(pip, Qt::Key_Plus);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 55")));
+        QTest::qWait(100);
+        QVERIFY(!notice->isVisible());
+    }
+
+    // A control that gives way to a smaller window hands the keyboard focus to Pause, so the keys never press a button that is out of sight
+    void pictureInPictureFocusLeavesAControlThatGoes()
+    {
+        PlayerStub stub;
+        stub.canSeek = true;
+        stub.durationTicks = 600 * 10000000LL;
+        stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true)};
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 14);
+        QVERIFY(pip);
+        const QQuickItem *pause =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPicturePauseButton"));
+        QVERIFY(pause);
+        const int unit = pip->property("minimumShapeWidth").toInt() / 16;
+        // Each control, shown at 22 by 14 grid units, with a size it goes at: one row, two rows too narrow for the slider, one row too low for the skips' icons
+        const QList<std::pair<QString, QSize>> cases{
+            {QStringLiteral("pictureInPictureSubtitlesButton"), QSize(22, 12)},
+            {QStringLiteral("pictureInPictureVolumeSlider"), QSize(19, 14)},
+            {QStringLiteral("pictureInPictureSkipForwardButton"), QSize(22, 9)},
+        };
+        for (const auto &[name, size] : cases) {
+            const QSize full(unit * 22, unit * 14);
+            pip->resize(full);
+            QTRY_COMPARE(pip->size(), full);
+            QQuickItem *control = pictureInPictureItem(pip, name);
+            QVERIFY(control);
+            QTRY_VERIFY(control->isVisible());
+            control->forceActiveFocus(Qt::TabFocusReason);
+            QTRY_VERIFY(control->hasActiveFocus());
+            const QSize smaller(unit * size.width(), unit * size.height());
+            pip->resize(smaller);
+            QTRY_COMPARE(pip->size(), smaller);
+            QTRY_VERIFY(!control->isVisible());
+            QTRY_VERIFY2(pause->hasActiveFocus(), qPrintable(name));
+        }
     }
 
     // In a window of two rows, Subtitles opens above its button and inside the window, with Off and the tracks only, the current one checked; a pick goes to the player, and without tracks there is nothing to open
@@ -2150,7 +2260,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         QTest::addColumn<int>("height");
         QTest::addColumn<QStringList>("order");
-        QTest::newRow("one row") << 9
+        QTest::newRow("one row") << 11
                                  << QStringList{QStringLiteral("pictureInPictureBackButton"),
                                                 QStringLiteral("pictureInPictureCloseButton"),
                                                 QStringLiteral("pictureInPictureSkipBackButton"),

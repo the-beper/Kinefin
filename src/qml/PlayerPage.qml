@@ -1407,7 +1407,7 @@ Kirigami.Page {
                         enabled: page.player.canSeek
                         icon.name: "kinefin-skip-back-10"
                         text: KI18n.i18nc("@action:button", "Skip Back 10 Seconds")
-                        onClicked: { page.playerAction("rewind"); page.wakeChrome(); }
+                        onClicked: page.playerAction("rewind")
                     }
                     OsdButton {
                         id: playButton
@@ -1424,7 +1424,7 @@ Kirigami.Page {
                         enabled: page.player.canSeek
                         icon.name: "kinefin-skip-forward-10"
                         text: KI18n.i18nc("@action:button", "Skip Forward 10 Seconds")
-                        onClicked: { page.playerAction("fastforward"); page.wakeChrome(); }
+                        onClicked: page.playerAction("fastforward")
                     }
                     OsdButton {
                         objectName: "playerNextChapterButton"
