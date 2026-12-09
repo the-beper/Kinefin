@@ -670,7 +670,9 @@ The **Back** button, Escape, Alt+Left and the mouse back button leave the player
 | **Back to Player** (top left)                    | The video returns to the full player and playback goes on                                                                                |
 | **Stop Playback and Close** (top right)          | Stops the playback and closes the window; closing the window the usual way does the same                                                 |
 | **Pause** or **Resume**, **Mute** or **Unmute** | Bottom panel buttons that pause or resume and mute or unmute                                                                             |
-| Timeline (bottom)                                | Seeks; the time beside it is elapsed and total, or only elapsed when the window is narrower than 20 grid units (about 360 px with the default font) |
+| **Skip Back 10 Seconds**, **Skip Forward 10 Seconds** | On each side of **Pause** from 22 grid units (about 400 px with the default font) wide; the Left and Right keys do the same at any size, unless the volume slider has the focus |
+| Volume slider                                    | Beside **Mute** from 28 grid units (about 500 px with the default font) wide; with the focus on it, the arrow keys change the volume |
+| Timeline (bottom)                                | Seeks, with a mark where each chapter but the first starts; the time beside it is elapsed and total, or only elapsed when the window is narrower than 20 grid units (about 360 px with the default font) |
 | Space                                            | Pause or resume; a click on the video does not                                                                                           |
 | Double click on the video, Ctrl+Shift+P          | Return to the full player with playback going on                                                                                         |
 

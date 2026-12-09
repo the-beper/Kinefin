@@ -1240,30 +1240,11 @@ Kirigami.Page {
                             color: Qt.alpha(Kirigami.Theme.highlightColor, 0.35)
                             Accessible.ignored: true
                         }
-                        // A thin cut in the groove where each chapter but the first starts, at the handle's middle for that time; the one under the handle hides with it, and the bar's own tick marks stay off
-                        Item {
-                            id: chapterMarks
-                            // Read once here: the player notifies its duration with every position
-                            readonly property real duration: page.player.durationTicks
-                            anchors.fill: parent
-                            Kirigami.Theme.colorSet: Kirigami.Theme.Window
-                            Kirigami.Theme.inherit: false
-                            Accessible.ignored: true
-                            Repeater {
-                                model: page.chapters
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    readonly property real fraction: chapterMarks.duration > 0 ? Math.min(1, modelData.startTicks / chapterMarks.duration) : 0
-                                    readonly property real middle: timeline.leftPadding + timeline.handle.width / 2 + (timeline.mirrored ? 1 - fraction : fraction) * (timeline.availableWidth - timeline.handle.width)
-                                    objectName: "playerChapterMark"
-                                    visible: fraction > 0 && Math.abs(middle - timeline.handle.x - timeline.handle.width / 2) > timeline.handle.width / 2
-                                    x: Math.round(middle)
-                                    y: Math.round(timeline.topPadding + (timeline.availableHeight - height) / 2)
-                                    width: 1
-                                    height: Kirigami.Units.smallSpacing * 2
-                                    color: Kirigami.Theme.backgroundColor
-                                }
-                            }
+                        ChapterMarks {
+                            slider: timeline
+                            chapters: page.chapters
+                            duration: page.player.durationTicks
+                            markName: "playerChapterMark"
                         }
                         // A faint copy of the handle where a click would seek, under the pointer and kept to the groove, over the bands and marks; gone while the handle is dragged and near the real handle, which the style paints in the background, under every child
                         Rectangle {

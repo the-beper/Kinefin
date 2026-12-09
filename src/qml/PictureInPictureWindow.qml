@@ -39,10 +39,13 @@ Controls.ApplicationWindow {
     }
     // The total time next to the elapsed one only where the timeline keeps room beside them: in a narrower window the time is the elapsed one alone
     readonly property bool totalTimeShown: width >= Kirigami.Units.gridUnit * 20
+    // From these widths the ten-second skips beside Pause, then the volume slider beside the speaker; narrower, the arrow keys and the speaker stay
+    readonly property bool skipsShown: width >= Kirigami.Units.gridUnit * 22
+    readonly property bool volumeShown: width >= Kirigami.Units.gridUnit * 28
     // Set by a touch tap that found the controls hidden: they show for a while, as on the mini player
     property bool touchRevealed: false
     // The controls show under the pointer, after a touch tap, while the keyboard is on one of them and while the timeline is dragged
-    readonly property bool controlsShown: touchRevealed || hover.hovered || timeline.pressed || backButton.visualFocus || closeButton.visualFocus || playButton.visualFocus || muteButton.visualFocus || timeline.visualFocus
+    readonly property bool controlsShown: touchRevealed || hover.hovered || timeline.pressed || volumeSlider.pressed || backButton.visualFocus || closeButton.visualFocus || skipBackButton.visualFocus || playButton.visualFocus || skipForwardButton.visualFocus || muteButton.visualFocus || volumeSlider.visualFocus || timeline.visualFocus
     function reveal() {
         touchRevealed = true;
         revealTimer.restart();
@@ -244,6 +247,18 @@ Controls.ApplicationWindow {
                     anchors.margins: pip.panelPadding
                     spacing: Kirigami.Units.smallSpacing
                     PipButton {
+                        id: skipBackButton
+                        objectName: "pictureInPictureSkipBackButton"
+                        visible: pip.skipsShown
+                        text: KI18n.i18nc("@action:button", "Skip Back 10 Seconds")
+                        icon.name: "media-seek-backward"
+                        enabled: !!pip.player?.canSeek
+                        onClicked: {
+                            pip.touched();
+                            pip.seekRelative(-10);
+                        }
+                    }
+                    PipButton {
                         id: playButton
                         objectName: "pictureInPicturePauseButton"
                         text: pip.player?.paused ? KI18n.i18n("Resume") : KI18n.i18n("Pause")
@@ -252,6 +267,18 @@ Controls.ApplicationWindow {
                         onClicked: {
                             pip.touched();
                             pip.shell.playerAction("playpause");
+                        }
+                    }
+                    PipButton {
+                        id: skipForwardButton
+                        objectName: "pictureInPictureSkipForwardButton"
+                        visible: pip.skipsShown
+                        text: KI18n.i18nc("@action:button", "Skip Forward 10 Seconds")
+                        icon.name: "media-seek-forward"
+                        enabled: !!pip.player?.canSeek
+                        onClicked: {
+                            pip.touched();
+                            pip.seekRelative(10);
                         }
                     }
                     PipButton {
@@ -264,6 +291,40 @@ Controls.ApplicationWindow {
                             pip.touched();
                             pip.shell.playerAction("togglemute");
                         }
+                    }
+                    // The full player's volume slider, on the panel rather than in a popup, which the small window has no room for
+                    Controls.Slider {
+                        id: volumeSlider
+                        objectName: "pictureInPictureVolumeSlider"
+                        visible: pip.volumeShown
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                        // A gap wider than the one to the speaker, so the two sliders do not read as one
+                        Layout.rightMargin: Kirigami.Units.gridUnit
+                        focusPolicy: Qt.TabFocus
+                        enabled: !!pip.player?.active
+                        from: 0
+                        to: pip.player?.maxVolume ?? 100
+                        // The level moves by five; the style would draw a tick mark at every step
+                        stepSize: 5
+                        Kirigami.StyleHints.tickMarkStepSize: -1
+                        value: pip.player?.volume ?? 0
+                        onMoved: {
+                            pip.touched();
+                            pip.player?.setVolume(Math.round(value));
+                        }
+                        // The level while it is dragged, as the full player's popup shows it
+                        Controls.ToolTip.visible: pressed
+                        Controls.ToolTip.text: KI18n.i18nc("@label volume level", "%1%", Math.round(value))
+                        // Left and Right move the slider; Up and Down step the volume too, as on the full player's speaker, and do not seek
+                        Keys.onUpPressed: event => {
+                            pip.player?.setVolume(Math.min(to, value + 5));
+                            event.accepted = true;
+                        }
+                        Keys.onDownPressed: event => {
+                            pip.player?.setVolume(Math.max(from, value - 5));
+                            event.accepted = true;
+                        }
+                        Accessible.name: KI18n.i18n("Volume")
                     }
                     // The full player's timeline without its previews: a drag seeks where it is let go, the arrow keys seek as the full player's do
                     Controls.Slider {
@@ -322,6 +383,12 @@ Controls.ApplicationWindow {
                             onTriggered: timeline.targetSeconds = -1
                         }
                         Accessible.name: KI18n.i18n("Playback position")
+                        ChapterMarks {
+                            slider: timeline
+                            chapters: pip.player?.chapters ?? []
+                            duration: pip.player?.durationTicks ?? 0
+                            markName: "pictureInPictureChapterMark"
+                        }
                     }
                     // The time in the full player's text size, bold on the panel so it reads on any picture
                     Controls.Label {
