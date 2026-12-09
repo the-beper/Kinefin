@@ -1661,6 +1661,11 @@ class TestUiMiniPlayer : public UiTestCase {
         QVERIFY(back && forward && volume);
         QTRY_VERIFY(back->isVisible() && forward->isVisible() && volume->isVisible());
         QCOMPARE(back->property("text").toString(), QStringLiteral("Skip Back 10 Seconds"));
+        // The app's own icons of a step in time, not Breeze's previous and next
+        QCOMPARE(QQmlProperty(back, QStringLiteral("icon.name")).read().toString(),
+                 QStringLiteral("kinefin-skip-back-10"));
+        QCOMPARE(QQmlProperty(forward, QStringLiteral("icon.name")).read().toString(),
+                 QStringLiteral("kinefin-skip-forward-10"));
         QCOMPARE(forward->property("text").toString(), QStringLiteral("Skip Forward 10 Seconds"));
         QCOMPARE(volume->property("value").toDouble(), 50.0);
         QCOMPARE(volume->property("to").toDouble(), 100.0);

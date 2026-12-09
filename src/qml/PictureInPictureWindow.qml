@@ -251,7 +251,8 @@ Controls.ApplicationWindow {
                         objectName: "pictureInPictureSkipBackButton"
                         visible: pip.skipsShown
                         text: KI18n.i18nc("@action:button", "Skip Back 10 Seconds")
-                        icon.name: "media-seek-backward"
+                        // Breeze has no icon for a step in time: its media-seek pair reads as the previous and next item
+                        icon.name: "kinefin-skip-back-10"
                         enabled: !!pip.player?.canSeek
                         onClicked: {
                             pip.touched();
@@ -274,7 +275,7 @@ Controls.ApplicationWindow {
                         objectName: "pictureInPictureSkipForwardButton"
                         visible: pip.skipsShown
                         text: KI18n.i18nc("@action:button", "Skip Forward 10 Seconds")
-                        icon.name: "media-seek-forward"
+                        icon.name: "kinefin-skip-forward-10"
                         enabled: !!pip.player?.canSeek
                         onClicked: {
                             pip.touched();
