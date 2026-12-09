@@ -943,6 +943,39 @@ class TestPlayerController : public QObject {
         QCOMPARE(trackLabel(QStringLiteral("eng"), QString(200, QLatin1Char('x'))).size(), 120);
     }
 
+    // Two entries of one menu that read the same tell their codecs when those differ, with the server's names of the image formats
+    void sameNamedTracksTellTheirCodecs()
+    {
+        using Kinefin::distinctTrackLabels;
+        const QString english = QStringLiteral("English");
+        QCOMPARE(distinctTrackLabels({english, english, QStringLiteral("Italian")},
+                                     {QStringLiteral("dvd_subtitle"), QStringLiteral("subrip"),
+                                      QStringLiteral("subrip")}),
+                 QStringList({QStringLiteral("English · DVDSUB"),
+                              QStringLiteral("English · SUBRIP"), QStringLiteral("Italian")}));
+        QCOMPARE(
+            distinctTrackLabels({english, english},
+                                {QStringLiteral("hdmv_pgs_subtitle"), QStringLiteral("ass")}),
+            QStringList({QStringLiteral("English · PGSSUB"), QStringLiteral("English · ASS")}));
+        // A track whose codec mpv does not know keeps its name
+        QCOMPARE(distinctTrackLabels({english, english}, {QStringLiteral("ac3"), QString()}),
+                 QStringList({QStringLiteral("English · AC3"), english}));
+        // One codec for both says nothing
+        QCOMPARE(
+            distinctTrackLabels({english, english}, {QStringLiteral("ac3"), QStringLiteral("AC3")}),
+            QStringList({english, english}));
+        // A long name gives way to the codec
+        const QString longName(200, QLatin1Char('x'));
+        const QStringList cut = distinctTrackLabels(
+            {longName, longName}, {QStringLiteral("subrip"), QStringLiteral("ass")});
+        QCOMPARE(cut.first().size(), 120);
+        QVERIFY(cut.first().endsWith(QStringLiteral(" · SUBRIP")));
+        // Names that differ, and codecs missing from the list, change nothing
+        QCOMPARE(distinctTrackLabels({english, QStringLiteral("Italian")}, {}),
+                 QStringList({english, QStringLiteral("Italian")}));
+        QVERIFY(distinctTrackLabels({}, {}).isEmpty());
+    }
+
     void chaptersComeSortedFromThePlayedItem()
     {
         Chain chain;
@@ -4844,6 +4877,37 @@ class TestPlayerController : public QObject {
         QCOMPARE(tracks.secondary, 0);
     }
 
+    // The tracks of a direct play and a server's subtitle file have the server's names in the menus, as on the details page, whatever mpv reads from the file
+    void serverTracksHaveTheServersNames()
+    {
+        Chain chain;
+        QVERIFY(chain.ok);
+        const auto stream = [](int index, const QString &type, const QString &title) {
+            Kinefin::StreamSummary summary;
+            summary.index = index;
+            summary.type = type;
+            summary.language = QStringLiteral("eng");
+            summary.title = title;
+            return summary;
+        };
+        // The clip's own audio track is the server's stream 0
+        QVERIFY(directClipWithSubtitles(
+            chain, {kExternalIndex},
+            {stream(0, QStringLiteral("Audio"), QStringLiteral("English - PCM - Stereo")),
+             stream(kExternalIndex, QStringLiteral("Subtitle"),
+                    QStringLiteral("English - SUBRIP"))}));
+        QTRY_COMPARE(chain.controller.audioTracks().size(), 1);
+        QCOMPARE(
+            chain.controller.audioTracks().first().toMap().value(QStringLiteral("name")).toString(),
+            QStringLiteral("English - PCM - Stereo"));
+        QVERIFY(chain.controller.downloadSubtitle(kExternalIndex));
+        QTRY_VERIFY(hasSelectedSubtitle(chain));
+        const QVariantList tracks = chain.controller.subtitleTracks();
+        QCOMPARE(tracks.size(), 1);
+        QCOMPARE(tracks.first().toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("English - SUBRIP"));
+    }
+
     void secondaryDownloadsAServerSubtitle()
     {
         Chain chain;
@@ -6341,8 +6405,9 @@ class TestPlayerController : public QObject {
         }
         return QTest::qWaitFor([&chain] { return selectedSubtitleId(chain) > 0; }, 10000);
     }
-    // A direct play of a ten-second clip, the server offering `indexes` as external subtitles
-    static bool directClipWithSubtitles(Chain &chain, const QList<int> &indexes)
+    // A direct play of a ten-second clip, the server offering `indexes` as external subtitles and listing `streams` in its source
+    static bool directClipWithSubtitles(Chain &chain, const QList<int> &indexes,
+                                        const QList<Kinefin::StreamSummary> &streams = {})
     {
         if (!chain.engine()->init({QStringLiteral("vo=null"), QStringLiteral("ao=null")})
             || !chain.controller.playItem(kMovie, 0))
@@ -6355,6 +6420,7 @@ class TestPlayerController : public QObject {
         source.url = QUrl(TestWav::writeWavClip(chain.dir, 10));
         for (int index : indexes)
             source.externalSubtitles.append(externalSubtitle(chain, index));
+        source.media.source.streams = streams;
         if (source.url.isEmpty())
             return false;
         Q_EMIT chain.client.playbackInfoReady(source);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "TrackLabel.h"
 
+#include <QHash>
 #include <QRegularExpression>
 #include <KLocalizedString>
 
@@ -50,5 +51,29 @@ QString trackLabel(const QString &code, const QString &title)
             return own;
     }
     return i18nc("@item a track's language, then its title", "%1 · %2", named, own).left(MaxLabel);
+}
+
+QStringList distinctTrackLabels(const QStringList &labels, const QStringList &codecs)
+{
+    // The server's names of the image formats, as its DisplayTitle carries them; mpv has FFmpeg's
+    static const QHash<QString, QString> serverNames{
+        {QStringLiteral("dvd_subtitle"), QStringLiteral("DVDSUB")},
+        {QStringLiteral("hdmv_pgs_subtitle"), QStringLiteral("PGSSUB")},
+        {QStringLiteral("dvb_subtitle"), QStringLiteral("DVBSUB")}};
+    const auto codecAt = [&codecs](qsizetype i) { return codecs.value(i).trimmed().toLower(); };
+    QStringList result = labels;
+    for (qsizetype i = 0; i < labels.size(); ++i) {
+        const QString codec = codecAt(i);
+        // Only a codec that another entry of the same name lacks tells the two apart
+        bool differs = false;
+        for (qsizetype j = 0; j < labels.size() && !differs; ++j)
+            differs = j != i && labels.at(j) == labels.at(i) && codecAt(j) != codec;
+        if (codec.isEmpty() || !differs)
+            continue;
+        const QString name = serverNames.value(codec, codec.toUpper().left(MaxCode));
+        result[i] = i18nc("@item a track's name, then its codec", "%1 · %2",
+                          labels.at(i).left(MaxLabel - name.size() - 3), name);
+    }
+    return result;
 }
 } // namespace Kinefin

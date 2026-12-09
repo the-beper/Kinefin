@@ -3734,6 +3734,7 @@ void PlayerController::refreshTracks()
     m_localMediaFacts =
         m_localPlayback && !m_pendingLocal.pending ? localMediaFacts(tracks) : QVariantMap();
     QString selectedFile;
+    QStringList audioCodecs, subCodecs;
     for (const QVariant &entry : tracks) {
         const QVariantMap map = entry.toMap();
         const QString type = map.value(QStringLiteral("type")).toString();
@@ -3741,8 +3742,15 @@ void PlayerController::refreshTracks()
         if (id <= 0 || id > 1024
             || (type != QLatin1String("audio") && type != QLatin1String("sub")))
             continue;
-        QString label = trackLabel(map.value(QStringLiteral("lang")).toString(),
-                                   map.value(QStringLiteral("title")).toString());
+        const std::optional<int> index = serverStreamIndex(map, direct);
+        // The server's name of its stream, as the details page shows it ("English - SUBRIP"); mpv has only the container's title, often none
+        const StreamSummary *stream =
+            index ? serverStream(type == QLatin1String("audio") ? u"Audio" : u"Subtitle", *index)
+                  : nullptr;
+        QString label = stream && !stream->title.isEmpty()
+                            ? trackLabel(stream->language, stream->title)
+                            : trackLabel(map.value(QStringLiteral("lang")).toString(),
+                                         map.value(QStringLiteral("title")).toString());
         if (label.isEmpty())
             label = type == QLatin1String("audio") ? i18n("Audio track %1", id)
                                                    : i18n("Subtitle %1", id);
@@ -3752,8 +3760,7 @@ void PlayerController::refreshTracks()
                                && map.value(QStringLiteral("main-selection")).toInt() == 1;
         const bool text = type == QLatin1String("sub")
                           && textSubtitleCodec(map.value(QStringLiteral("codec")).toString());
-        if (const std::optional<int> index = serverStreamIndex(map, direct);
-            selected && index && !secondary) {
+        if (selected && index && !secondary) {
             if (type == QLatin1String("audio"))
                 m_selectedAudioIndex = index;
             else
@@ -3786,10 +3793,25 @@ void PlayerController::refreshTracks()
         (type == QLatin1String("audio") ? m_audioFacts : m_subtitleFacts)
             .append({id, trackLanguage(map.value(QStringLiteral("lang")).toString()),
                      map.value(QStringLiteral("forced")).toBool(), text});
-        if (type == QLatin1String("audio"))
+        if (type == QLatin1String("audio")) {
             audio.append(result);
-        else
+            audioCodecs.append(map.value(QStringLiteral("codec")).toString());
+        } else {
             subs.append(result);
+            subCodecs.append(map.value(QStringLiteral("codec")).toString());
+        }
+    }
+    // Two tracks of one name tell their codecs when those differ
+    for (auto [list, codecs] : {std::pair{&audio, &audioCodecs}, std::pair{&subs, &subCodecs}}) {
+        QStringList names;
+        for (const QVariant &track : std::as_const(*list))
+            names.append(track.toMap().value(QStringLiteral("name")).toString());
+        const QStringList distinct = distinctTrackLabels(names, *codecs);
+        for (qsizetype i = 0; i < list->size(); ++i) {
+            QVariantMap track = list->at(i).toMap();
+            track.insert(QStringLiteral("name"), distinct.at(i));
+            (*list)[i] = track;
+        }
     }
     // A file added for the second slot that mpv now lists becomes the secondary one, as the user asked
     if (!m_pendingSecondaryFile.isEmpty()) {
@@ -3980,6 +4002,16 @@ std::optional<int> PlayerController::streamIndexOfTrack(const QString &type, int
             return serverStreamIndex(map, direct);
     }
     return std::nullopt;
+}
+const StreamSummary *PlayerController::serverStream(QStringView type, int index) const
+{
+    if (m_source.itemId != m_itemId)
+        return nullptr;
+    for (const StreamSummary &stream : m_source.media.source.streams) {
+        if (stream.type == type && stream.index == index)
+            return &stream;
+    }
+    return nullptr;
 }
 std::optional<int> PlayerController::serverStreamIndex(const QVariantMap &track, bool direct) const
 {

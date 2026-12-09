@@ -641,7 +641,7 @@ The Audio menu ends with **Night Mode**, which raises quiet dialogue and lowers 
   <img alt="The Subtitles menu of the player, listing the tracks and Add Subtitle File" src="images/player-subtitles.png">
 </picture>
 
-The **Audio** and **Subtitles** menus list the tracks of the file. **Subtitles** also lists the external subtitle files the server has for the item, and **Off**. Each entry names the track's language in the language of the interface, with the region when the track has one ("Portuguese (BR)"), followed by the track's own title unless that title already names the language, as in "Italian · AC3".
+The **Audio** and **Subtitles** menus list the tracks of the file. **Subtitles** also lists the external subtitle files the server has for the item, and **Off**. A track the server lists, which is every track of a direct play and each of the server's subtitle files, has the name the details page gives it, the server's own ("English - SUBRIP"). The other tracks keep the language and title mpv reads from the stream: the language in the language of the interface, with the region when the track has one ("Portuguese (BR)"), followed by the title unless that title already names the language, as in "Italian · AC3". Two entries that read the same and differ in format end with it ("English · SUBRIP", "English · ASS").
 
 To show a second subtitle line, for example a translation, choose a text track in **Secondary Subtitles** at the end of the Subtitles menu. The second line sits at the opposite edge of the screen from the first. One delay setting moves both.
 

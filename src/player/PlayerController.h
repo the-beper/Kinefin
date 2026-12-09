@@ -621,6 +621,8 @@ class PlayerController final : public QObject {
     // The server's stream index of mpv's track `id` of `type`: an embedded track of a direct play, or a server's external subtitle this item loaded
     std::optional<int> streamIndexOfTrack(const QString &type, int id) const;
     std::optional<int> serverStreamIndex(const QVariantMap &track, bool direct) const;
+    // The stream of `type` (Audio or Subtitle) with the server's index `index` in the source playing, if the server listed it
+    const StreamSummary *serverStream(QStringView type, int index) const;
     void requestPending();
     // The subtitle file downloaded for the pending request goes to mpv, in the slot it was asked for; it clears m_heldSubtitleFile, so that one is passed as a copy
     void addDownloadedSubtitle(const QString &filename);
