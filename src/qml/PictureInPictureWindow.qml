@@ -63,8 +63,12 @@ Controls.ApplicationWindow {
     }
     // Set by a touch tap that found the controls hidden: they show for a while, as on the mini player
     property bool touchRevealed: false
-    // The controls show under the pointer, after a touch tap, while the keyboard is on one of them, while the timeline is dragged and while a menu is open
-    readonly property bool controlsShown: touchRevealed || hover.hovered || menuOpen || timeline.pressed || volumeSlider.pressed || backButton.visualFocus || closeButton.visualFocus || skipBackButton.visualFocus || playButton.visualFocus || skipForwardButton.visualFocus || muteButton.visualFocus || volumeSlider.visualFocus || subtitlesButton.visualFocus || speedButton.visualFocus || timeline.visualFocus
+    // Set while the pointer moves over the window and for 3 s after its last move, as the full player's bars: a pointer parked on the picture lets the controls go
+    property bool pointerAwake: false
+    // The pointer on a box of the shown controls keeps them, moving or not; parked there while they are hidden, it does not bring them back
+    readonly property bool pointerOnBox: hover.hovered && (backButton.hovered || closeButton.hovered || bottomHover.hovered)
+    // The controls show while the pointer moves, after a touch tap, while the keyboard is on one of them, while the timeline is dragged, while a menu is open and while the playback is paused, as in the full player
+    readonly property bool controlsShown: touchRevealed || pointerAwake || menuOpen || (player?.paused ?? false) || timeline.pressed || volumeSlider.pressed || backButton.visualFocus || closeButton.visualFocus || skipBackButton.visualFocus || playButton.visualFocus || skipForwardButton.visualFocus || muteButton.visualFocus || volumeSlider.visualFocus || subtitlesButton.visualFocus || speedButton.visualFocus || timeline.visualFocus
     function reveal() {
         touchRevealed = true;
         revealTimer.restart();
@@ -149,6 +153,17 @@ Controls.ApplicationWindow {
         interval: 4000
         onTriggered: pip.touchRevealed = false
     }
+    Timer {
+        id: idleTimer
+        objectName: "pictureInPictureIdleTimer"
+        interval: 3000
+        onTriggered: {
+            if (pip.pointerOnBox)
+                restart();
+            else
+                pip.pointerAwake = false;
+        }
+    }
 
     // A strip along an edge or a corner that starts the window manager's resize, as the frame would
     component ResizeArea: MouseArea {
@@ -229,6 +244,19 @@ Controls.ApplicationWindow {
             id: hover
             objectName: "pictureInPicturePointer"
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            property point lastPosition: Qt.point(-1, -1)
+            // Only a move wakes the controls: the handler also reports a pointer that did not move
+            onPointChanged: {
+                if (point.scenePosition.x === lastPosition.x && point.scenePosition.y === lastPosition.y)
+                    return;
+                lastPosition = point.scenePosition;
+                pip.pointerAwake = true;
+                idleTimer.restart();
+            }
+            onHoveredChanged: if (!hovered) {
+                pip.pointerAwake = false;
+                lastPosition = Qt.point(-1, -1);
+            }
         }
         // The wheel anywhere over the window steps the volume, as in the full player
         VolumeWheel {
@@ -285,6 +313,10 @@ Controls.ApplicationWindow {
 
             PipPanel {
                 objectName: "pictureInPictureBottomPanel"
+                HoverHandler {
+                    id: bottomHover
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                }
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom

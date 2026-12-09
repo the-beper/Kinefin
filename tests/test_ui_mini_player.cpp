@@ -1794,6 +1794,42 @@ class TestUiMiniPlayer : public UiTestCase {
                 {QStringLiteral("selected"), selected}};
     }
 
+    // The controls go 3 s after the pointer last moved, as the full player's bars: a pointer resting on the picture lets them go, one resting on a box keeps them, a move brings them back, and a pause holds them
+    void pictureInPictureControlsGoWhenThePointerRests()
+    {
+        PlayerStub stub;
+        stub.paused = false;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 12);
+        QVERIFY(pip);
+        QObject *idle = pip->findChild<QObject *>(QStringLiteral("pictureInPictureIdleTimer"));
+        QVERIFY(idle);
+        idle->setProperty("interval", 300);
+        const auto shown = [pip] { return pip->property("controlsShown").toBool(); };
+        const QPoint picture(pip->width() / 2, pip->height() / 3);
+        QTest::mouseMove(pip, picture);
+        QTRY_VERIFY(shown());
+        QTRY_VERIFY(!shown());
+        QTest::mouseMove(pip, picture + QPoint(5, 0));
+        QTRY_VERIFY(shown());
+        // At rest on the bottom panel, past the wait
+        const QQuickItem *panel =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureBottomPanel"));
+        QVERIFY(panel);
+        QTest::mouseMove(pip, sceneRect(panel).center().toPoint());
+        QTest::qWait(700);
+        QVERIFY(shown());
+        // Back on the picture it goes again, and a pause brings it back without a move
+        QTest::mouseMove(pip, picture);
+        QTRY_VERIFY(!shown());
+        stub.paused = true;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(shown());
+    }
+
     // At every size the wheel over the window, the timeline included, steps the volume and never seeks, and M, plus and minus work as in the full player
     void pictureInPictureWheelAndKeysSetTheVolume()
     {
