@@ -1382,6 +1382,7 @@ class TestUiMiniPlayer : public UiTestCase {
             int twoRows = 0;
         };
         const QList<Control> controls{
+            {QStringLiteral("pictureInPictureStripBackButton"), 0, 0},
             {QStringLiteral("pictureInPictureSkipBackButton"), 22, 0},
             {QStringLiteral("pictureInPicturePauseButton"), 0, 0},
             {QStringLiteral("pictureInPictureSkipForwardButton"), 22, 0},
@@ -1391,6 +1392,7 @@ class TestUiMiniPlayer : public UiTestCase {
             {QStringLiteral("pictureInPictureSpeedButton"), never, 0},
             {timelineName, 0, 0},
             {timeName, 0, 0},
+            {QStringLiteral("pictureInPictureStripCloseButton"), 0, 0},
         };
         // What is wrong with the layout at this size, or nothing
         const auto problem = [&](const QSize &size) -> QString {
@@ -1413,6 +1415,13 @@ class TestUiMiniPlayer : public UiTestCase {
                 const QQuickItem *panel = pictureInPictureItem(pip, name);
                 if (!panel)
                     return name + QStringLiteral(" is missing");
+                // Low and wide, the corners join the one row
+                if (name != panels.at(2) && size.height() < 8 * unit) {
+                    if (panel->isVisible())
+                        return QStringLiteral("a corner box below 8 grid units: ")
+                               + where(name, panel);
+                    continue;
+                }
                 const QRectF rect = sceneRect(panel);
                 if (rect.width() <= 0 || rect.height() <= 0 || !clear.contains(rect))
                     return where(name, panel);
@@ -1441,8 +1450,20 @@ class TestUiMiniPlayer : public UiTestCase {
                 const bool menuButton = name.endsWith(QLatin1String("SubtitlesButton"))
                                         || name.endsWith(QLatin1String("SpeedButton"));
                 const bool tallEnough = !menuButton || size.height() >= 13 * unit;
-                if (item->isVisible()
-                    != (tallEnough && size.width() >= (twoRows ? twoRow : oneRow) * unit))
+                // The strip's own Back and Close show only below 8 grid units high, where the time gives way below 20 wide
+                const bool low = size.height() < 8 * unit;
+                bool expected = tallEnough && size.width() >= (twoRows ? twoRow : oneRow) * unit;
+                if (name.contains(QLatin1String("Strip")))
+                    expected = low;
+                // That row has room for nothing more than Pause, the speaker, the timeline and the time
+                if (low
+                    && (name.endsWith(QLatin1String("SkipBackButton"))
+                        || name.endsWith(QLatin1String("SkipForwardButton"))
+                        || name.endsWith(QLatin1String("VolumeSlider"))))
+                    expected = false;
+                if (name == timeName)
+                    expected = !low || size.width() >= 20 * unit;
+                if (item->isVisible() != expected)
                     return QStringLiteral("shown %1: ").arg(item->isVisible()) + where(name, item);
                 if (!item->isVisible())
                     continue;
@@ -1457,7 +1478,8 @@ class TestUiMiniPlayer : public UiTestCase {
                 taken.append(rect);
             }
             const QQuickItem *shownTime = pictureInPictureItem(pip, timeName);
-            if (shownTime->property("contentWidth").toReal() > shownTime->width() + 0.5)
+            if (shownTime->isVisible()
+                && shownTime->property("contentWidth").toReal() > shownTime->width() + 0.5)
                 return QStringLiteral("the time is cut: ") + where(timeName, shownTime);
             const QQuickItem *timeline = pictureInPictureItem(pip, timelineName);
             if (timeline->width() < (twoRows ? 5 : 4) * unit)
@@ -1486,7 +1508,8 @@ class TestUiMiniPlayer : public UiTestCase {
             pip->resize(size);
             QTRY_COMPARE(pip->size(), size);
             // Elapsed time alone in one row below twenty grid units, with the total from there and in two rows
-            const bool total = size.height() >= unit * 13 || size.width() >= unit * 20;
+            const bool total = size.height() >= unit * 13
+                               || (size.height() >= unit * 8 && size.width() >= unit * 20);
             QTRY_COMPARE(time->property("text").toString(),
                          total ? QStringLiteral("00:01:00 / 01:01:40")
                                : QStringLiteral("00:01:00"));
@@ -2080,6 +2103,43 @@ class TestUiMiniPlayer : public UiTestCase {
         QVERIFY(speed->property("opened").toBool());
     }
 
+    // Low and wide, Back to Player and Close leave the corners for the ends of the one row; the keyboard focus on one of them goes with it, both ways
+    void pictureInPictureCornersJoinTheRowOfALowWindow()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 12);
+        QVERIFY(pip);
+        QQuickItem *corner =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureBackButton"));
+        QQuickItem *strip =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureStripBackButton"));
+        QVERIFY(corner && strip);
+        QVERIFY(corner->isVisible() && !strip->isVisible());
+        corner->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(corner->hasActiveFocus());
+        const int unit = pip->property("minimumShapeWidth").toInt() / 16;
+        const QSize low(unit * 22, unit * 7);
+        pip->resize(low);
+        QTRY_COMPARE(pip->size(), low);
+        QTRY_VERIFY(strip->isVisible() && !corner->isVisible());
+        QTRY_VERIFY(strip->hasActiveFocus());
+        const QSize high(unit * 22, unit * 12);
+        pip->resize(high);
+        QTRY_COMPARE(pip->size(), high);
+        QTRY_VERIFY(corner->isVisible() && corner->hasActiveFocus());
+        // The strip's Close closes as the corner's does
+        const QSize again(unit * 22, unit * 7);
+        pip->resize(again);
+        QTRY_COMPARE(pip->size(), again);
+        QVERIFY(
+            clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureStripCloseButton")));
+        QTRY_COMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("none"));
+    }
+
     void pictureInPictureTabFollowsTheShownOrder_data()
     {
         QTest::addColumn<int>("height");
@@ -2092,6 +2152,13 @@ class TestUiMiniPlayer : public UiTestCase {
                                                 QStringLiteral("pictureInPictureSkipForwardButton"),
                                                 QStringLiteral("pictureInPictureMuteButton"),
                                                 QStringLiteral("pictureInPictureTimeline")};
+        QTest::newRow("corners in the strip")
+            << 6
+            << QStringList{QStringLiteral("pictureInPictureStripBackButton"),
+                           QStringLiteral("pictureInPicturePauseButton"),
+                           QStringLiteral("pictureInPictureMuteButton"),
+                           QStringLiteral("pictureInPictureTimeline"),
+                           QStringLiteral("pictureInPictureStripCloseButton")};
         QTest::newRow("two rows") << 14
                                   << QStringList{
                                          QStringLiteral("pictureInPictureBackButton"),
@@ -2137,7 +2204,7 @@ class TestUiMiniPlayer : public UiTestCase {
         const qsizetype first = reached.indexOf(order.constFirst());
         QVERIFY2(first >= 0, qPrintable(reached.join(u' ')));
         QStringList fromBack = reached.mid(first) + reached.mid(0, first);
-        QCOMPARE(fromBack, order);
+        QCOMPARE(fromBack.join(u' '), order.join(u' '));
     }
 
     // A playback that fails in its own window comes back to the full player with its error, as from the mini player

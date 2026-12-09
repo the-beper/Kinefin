@@ -41,11 +41,23 @@ Controls.ApplicationWindow {
     readonly property bool twoRows: height >= Kirigami.Units.gridUnit * 13
     // The row of the timeline: its groove and handle need no button's height
     readonly property int timelineRowHeight: Math.round(Kirigami.Units.gridUnit * 1.1)
+    // Below 8 grid units high, a shape wider than 2:1, the corner boxes would take most of the picture's height: Back to Player and Close join the ends of the one row instead
+    readonly property bool cornersInStrip: height < Kirigami.Units.gridUnit * 8
+    // The time gives way in that row at the least widths, where it would leave the timeline too short
+    readonly property bool timeShown: !cornersInStrip || width >= Kirigami.Units.gridUnit * 20
+    // A hidden button keeps the keyboard focus it had: the focus goes with the action to where it shows now
+    onCornersInStripChanged: {
+        const pairs = cornersInStrip ? [[backButton, stripBackButton], [closeButton, stripCloseButton]] : [[stripBackButton, backButton], [stripCloseButton, closeButton]];
+        for (const [from, to] of pairs) {
+            if (from.activeFocus)
+                to.forceActiveFocus(Qt.TabFocusReason);
+        }
+    }
     // The total time next to the elapsed one only where the timeline keeps room beside them: in a narrower window of one row the time is the elapsed one alone
-    readonly property bool totalTimeShown: twoRows || width >= Kirigami.Units.gridUnit * 20
+    readonly property bool totalTimeShown: twoRows || (!cornersInStrip && width >= Kirigami.Units.gridUnit * 20)
     // In one row, from these widths the ten-second skips beside Pause, then the volume slider beside the speaker; the arrow keys and the speaker stay
-    readonly property bool skipsShown: twoRows || width >= Kirigami.Units.gridUnit * 22
-    readonly property bool volumeShown: width >= Kirigami.Units.gridUnit * (twoRows ? 20 : 28)
+    readonly property bool skipsShown: twoRows || (!cornersInStrip && width >= Kirigami.Units.gridUnit * 22)
+    readonly property bool volumeShown: !cornersInStrip && width >= Kirigami.Units.gridUnit * (twoRows ? 20 : 28)
     readonly property bool menuOpen: subtitlesMenu.opened || speedMenu.opened
     // The menus go with their buttons
     onTwoRowsChanged: if (!twoRows) {
@@ -68,7 +80,7 @@ Controls.ApplicationWindow {
     // The pointer on a box of the shown controls keeps them, moving or not; parked there while they are hidden, it does not bring them back
     readonly property bool pointerOnBox: hover.hovered && (backButton.hovered || closeButton.hovered || bottomHover.hovered)
     // The controls show while the pointer moves, after a touch tap, while the keyboard is on one of them, while the timeline is dragged, while a menu is open and while the playback is paused, as in the full player
-    readonly property bool controlsShown: touchRevealed || pointerAwake || menuOpen || (player?.paused ?? false) || timeline.pressed || volumeSlider.pressed || backButton.visualFocus || closeButton.visualFocus || skipBackButton.visualFocus || playButton.visualFocus || skipForwardButton.visualFocus || muteButton.visualFocus || volumeSlider.visualFocus || subtitlesButton.visualFocus || speedButton.visualFocus || timeline.visualFocus
+    readonly property bool controlsShown: touchRevealed || pointerAwake || menuOpen || (player?.paused ?? false) || timeline.pressed || volumeSlider.pressed || backButton.visualFocus || closeButton.visualFocus || stripBackButton.visualFocus || stripCloseButton.visualFocus || skipBackButton.visualFocus || playButton.visualFocus || skipForwardButton.visualFocus || muteButton.visualFocus || volumeSlider.visualFocus || subtitlesButton.visualFocus || speedButton.visualFocus || timeline.visualFocus
     function reveal() {
         touchRevealed = true;
         revealTimer.restart();
@@ -286,6 +298,7 @@ Controls.ApplicationWindow {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: pip.edgeWidth
+                visible: !pip.cornersInStrip
                 layoutDirection: pip.mirrored ? Qt.RightToLeft : Qt.LeftToRight
                 PipButton {
                     id: backButton
@@ -341,6 +354,14 @@ Controls.ApplicationWindow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: pip.buttonSize
                         spacing: Kirigami.Units.smallSpacing
+                        PipButton {
+                            id: stripBackButton
+                            objectName: "pictureInPictureStripBackButton"
+                            visible: pip.cornersInStrip
+                            icon.name: "window-restore-pip"
+                            text: backButton.text
+                            onClicked: pip.returnToPlayer()
+                        }
                         PipButton {
                             id: skipBackButton
                             objectName: "pictureInPictureSkipBackButton"
@@ -467,12 +488,28 @@ Controls.ApplicationWindow {
                                 speedMenu.open();
                             }
                         }
+                        // The timeline and the time in the one row, before Close at its end when the corners join it
+                        RowLayout {
+                            id: lineSlot
+                            visible: !pip.twoRows
+                            Layout.fillWidth: true
+                            spacing: 0
+                        }
+                        PipButton {
+                            id: stripCloseButton
+                            objectName: "pictureInPictureStripCloseButton"
+                            visible: pip.cornersInStrip
+                            icon.name: "window-close"
+                            text: closeButton.text
+                            Accessible.name: text
+                            onClicked: pip.close()
+                        }
                     }
                 }
                 // The timeline and the time: the last of the one row of a low window, a row of their own above the buttons in a higher one; moved as one block, so the timeline stays before the time and Tab reaches them where they show
                 RowLayout {
                     id: timelineGroup
-                    parent: pip.twoRows ? timelineRow : controls
+                    parent: pip.twoRows ? timelineRow : lineSlot
                     Layout.fillWidth: true
                     // Above the buttons, the groove starts under the first icon
                     Layout.leftMargin: pip.twoRows ? Kirigami.Units.largeSpacing : 0
@@ -554,6 +591,7 @@ Controls.ApplicationWindow {
                     Controls.Label {
                         id: timeLabel
                         objectName: "pictureInPictureTime"
+                        visible: pip.timeShown
                         // As wide as its widest text and never otherwise, so the timeline does not move while the numbers change
                         Layout.preferredWidth: widestTime.implicitWidth
                         Layout.rightMargin: Kirigami.Units.smallSpacing * 2
