@@ -1954,30 +1954,9 @@ Kirigami.Page {
         }
     }
     // The entries of the Subtitles menu, likewise
-    component SubtitlesMenu: Controls.Menu {
+    component SubtitlesMenu: SubtitleTracksMenu {
         id: self
-        property string namePrefix: "player"
-        Controls.MenuItem {
-            objectName: self.namePrefix + "SubtitlesOff"
-            text: KI18n.i18nc("@item:inmenu no subtitles", "Off")
-            checkable: true
-            autoExclusive: true
-            checked: !page.player.subtitleTracks.some(track => track.selected)
-            onTriggered: page.player.selectSubtitleTrack(0)
-        }
-        Instantiator {
-            model: page.player.subtitleTracks
-            delegate: PlainMenuItem {
-                required property var modelData
-                plainText: modelData.name
-                checkable: true
-                autoExclusive: true
-                checked: modelData.selected
-                onTriggered: page.player.selectSubtitleTrack(modelData.id)
-            }
-            onObjectAdded: (index, object) => self.insertItem(index + 1, object)
-            onObjectRemoved: (index, object) => self.removeItem(object)
-        }
+        player: page.player
         // mpv's second subtitle slot: a text track other than the primary
         Controls.Menu {
             id: secondarySubtitlesMenu
@@ -2096,30 +2075,10 @@ Kirigami.Page {
                 onTriggered: page.player.setRepeatMode(2)
             }
         }
-        Controls.Menu {
-            id: speedMenu
+        SpeedMenu {
             objectName: moreRoot.namePrefix + "SpeedMenu"
-            // A group plays at its own pace, and a cast has no local rate
-            enabled: !page.groupFollowing && !page.player.casting
-            title: KI18n.i18n("Playback Speed")
-            icon.name: "speedometer"
-            readonly property var steps: [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
-            // The default speed setting takes any value from 0.5 to 4 and the player may be at one that is no step: it shows as an entry of its own, checked, in its place among the steps (a real property, so the entries are built again only when this value changes and not at every change of the player)
-            readonly property real customRate: speedMenu.steps.some(step => Math.abs(step - page.player.rate) < 0.005) ? 0 : page.player.rate
-            Instantiator {
-                model: speedMenu.customRate > 0 ? speedMenu.steps.concat([speedMenu.customRate]).sort((a, b) => a - b) : speedMenu.steps
-                delegate: Controls.MenuItem {
-                    required property real modelData
-                    text: KI18n.i18nc("@item:inmenu playback speed, %1 is the factor", "%1×", modelData)
-                    checkable: true
-                    autoExclusive: true
-                    // mpv round-trips the speed as a double: a near-one value is the 1× step
-                    checked: Math.abs(page.player.rate - modelData) < 0.005
-                    onTriggered: page.player.setRate(modelData)
-                }
-                onObjectAdded: (index, object) => speedMenu.insertItem(index, object)
-                onObjectRemoved: (index, object) => speedMenu.removeItem(object)
-            }
+            player: page.player
+            groupFollowing: page.groupFollowing
         }
         // This playback only
         Controls.Menu {

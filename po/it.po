@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kinefin 0\n"
 "Report-Msgid-Bugs-To: https://github.com/the-beper/Kinefin/issues\n"
-"POT-Creation-Date: 2026-12-09 16:52+0000\n"
+"POT-Creation-Date: 2026-12-09 17:49+0000\n"
 "PO-Revision-Date: 2026-11-07 00:00+0000\n"
 "Last-Translator: the-beper\n"
 "Language-Team: Italian\n"
@@ -653,7 +653,7 @@ msgstr "Riproduci"
 #: src/integration/KRunnerProvider.cpp:177 src/qml/ItemDetailsPage.qml:181
 #: src/qml/DownloadsPage.qml:655 src/qml/MediaCard.qml:591
 #: src/qml/CardMenu.qml:83 src/qml/PlayerPage.qml:241
-#: src/qml/MiniPlayer.qml:239 src/qml/PictureInPictureWindow.qml:264
+#: src/qml/MiniPlayer.qml:239 src/qml/PictureInPictureWindow.qml:293
 msgid "Resume"
 msgstr "Riprendi"
 
@@ -888,7 +888,7 @@ msgid "Deinterlace"
 msgstr "Deinterlacciamento"
 
 #: src/settings/SettingDefinitions.cpp:342 src/qml/ItemDetailsPage.qml:669
-#: src/qml/PlayerPage.qml:2243
+#: src/qml/PlayerPage.qml:2202
 msgid "Off"
 msgstr "Disattivato"
 
@@ -3439,7 +3439,7 @@ msgid "Fast Forward"
 msgstr "Avanti veloce"
 
 #: src/qml/RemoteSessionsDialog.qml:475 src/qml/PlayerPage.qml:1432
-#: src/qml/PictureInPictureWindow.qml:287
+#: src/qml/PictureInPictureWindow.qml:316
 msgid "Mute"
 msgstr "Disattiva audio"
 
@@ -3458,12 +3458,12 @@ msgid "Audio"
 msgstr "Audio"
 
 #: src/qml/RemoteSessionsDialog.qml:533 src/qml/PlayerPage.qml:1478
-#: src/qml/PlayerPage.qml:1685
+#: src/qml/PlayerPage.qml:1685 src/qml/PictureInPictureWindow.qml:369
 msgctxt "@action:button subtitle tracks"
 msgid "Subtitles"
 msgstr "Sottotitoli"
 
-#: src/qml/RemoteSessionsDialog.qml:537 src/qml/PlayerPage.qml:1962
+#: src/qml/RemoteSessionsDialog.qml:537 src/qml/SubtitleTracksMenu.qml:17
 msgctxt "@item:inmenu no subtitles"
 msgid "Off"
 msgstr "Disattivati"
@@ -4016,7 +4016,7 @@ msgid "Export Download"
 msgstr "Esporta download"
 
 #: src/qml/DownloadsPage.qml:656 src/qml/PlayerPage.qml:241
-#: src/qml/MiniPlayer.qml:239 src/qml/PictureInPictureWindow.qml:264
+#: src/qml/MiniPlayer.qml:239 src/qml/PictureInPictureWindow.qml:293
 msgid "Pause"
 msgstr "Pausa"
 
@@ -5571,7 +5571,7 @@ msgstr ""
 "al server e riprova"
 
 #: src/qml/PlayerPage.qml:25 src/qml/PlayerPage.qml:1015
-#: src/qml/MiniPlayer.qml:343 src/qml/PictureInPictureWindow.qml:80
+#: src/qml/MiniPlayer.qml:343 src/qml/PictureInPictureWindow.qml:93
 msgid "Now Playing"
 msgstr "In riproduzione"
 
@@ -5625,11 +5625,11 @@ msgctxt "@action:button"
 msgid "Full Screen Mode"
 msgstr "Modalità a schermo intero"
 
-#: src/qml/PlayerPage.qml:253 src/qml/PlayerPage.qml:2186
+#: src/qml/PlayerPage.qml:253 src/qml/PlayerPage.qml:2145
 msgid "Audio delay: %1 s"
 msgstr "Ritardo audio: %1 s"
 
-#: src/qml/PlayerPage.qml:256 src/qml/PlayerPage.qml:2191
+#: src/qml/PlayerPage.qml:256 src/qml/PlayerPage.qml:2150
 msgid "Subtitle delay: %1 s"
 msgstr "Ritardo sottotitoli: %1 s"
 
@@ -5771,7 +5771,7 @@ msgid "Not available while casting"
 msgstr "Non disponibile durante la trasmissione"
 
 #: src/qml/PlayerPage.qml:1182 src/qml/MiniPlayer.qml:255
-#: src/qml/PictureInPictureWindow.qml:385
+#: src/qml/PictureInPictureWindow.qml:454
 msgid "Playback position"
 msgstr "Posizione di riproduzione"
 
@@ -5805,7 +5805,7 @@ msgctxt "@action:button"
 msgid "Next Chapter"
 msgstr "Capitolo successivo"
 
-#: src/qml/PlayerPage.qml:1432 src/qml/PictureInPictureWindow.qml:287
+#: src/qml/PlayerPage.qml:1432 src/qml/PictureInPictureWindow.qml:316
 msgid "Unmute"
 msgstr "Riattiva audio"
 
@@ -5887,244 +5887,235 @@ msgctxt "@action:inmenu"
 msgid "Show SyncPlay Group"
 msgstr "Mostra il gruppo SyncPlay"
 
-#: src/qml/PlayerPage.qml:1760 src/qml/PictureInPictureWindow.qml:327
+#: src/qml/PlayerPage.qml:1760 src/qml/PictureInPictureWindow.qml:356
 msgid "Volume"
 msgstr "Volume"
 
 #: src/qml/PlayerPage.qml:1770 src/qml/PlayerPage.qml:1777
-#: src/qml/PictureInPictureWindow.qml:317
+#: src/qml/PictureInPictureWindow.qml:346
 #, javascript-format
 msgctxt "@label volume level"
 msgid "%1%"
 msgstr "%1%"
 
-#: src/qml/PlayerPage.qml:1818 src/qml/PlayerPage.qml:2287
+#: src/qml/PlayerPage.qml:1818 src/qml/PlayerPage.qml:2246
 msgid "Now Playing Queue"
 msgstr "Coda di riproduzione"
 
-#: src/qml/PlayerPage.qml:1985
+#: src/qml/PlayerPage.qml:1964
 msgid "Secondary Subtitles"
 msgstr "Sottotitoli secondari"
 
-#: src/qml/PlayerPage.qml:1989
+#: src/qml/PlayerPage.qml:1968
 msgctxt "@item:inmenu no second subtitle"
 msgid "Off"
 msgstr "Nessuno"
 
-#: src/qml/PlayerPage.qml:2014
+#: src/qml/PlayerPage.qml:1993
 msgid "Add Subtitle File…"
 msgstr "Aggiungi file di sottotitoli…"
 
-#: src/qml/PlayerPage.qml:2021
+#: src/qml/PlayerPage.qml:2000
 msgid "Search Online Subtitles…"
 msgstr "Cerca sottotitoli online…"
 
-#: src/qml/PlayerPage.qml:2028
+#: src/qml/PlayerPage.qml:2007
 msgid "Download External Subtitles"
 msgstr "Scarica sottotitoli esterni"
 
-#: src/qml/PlayerPage.qml:2060
+#: src/qml/PlayerPage.qml:2039
 msgid "Shuffle"
 msgstr "Riproduzione casuale"
 
-#: src/qml/PlayerPage.qml:2070
+#: src/qml/PlayerPage.qml:2049
 msgid "Repeat"
 msgstr "Ripeti"
 
-#: src/qml/PlayerPage.qml:2074
+#: src/qml/PlayerPage.qml:2053
 msgctxt "@item:inmenu repeat"
 msgid "Off"
 msgstr "Disattivata"
 
-#: src/qml/PlayerPage.qml:2082
+#: src/qml/PlayerPage.qml:2061
 msgctxt "@item:inmenu repeat"
 msgid "All"
 msgstr "Tutto"
 
-#: src/qml/PlayerPage.qml:2092
+#: src/qml/PlayerPage.qml:2071
 msgctxt "@item:inmenu repeat"
 msgid "Current Item"
 msgstr "Elemento corrente"
 
-#: src/qml/PlayerPage.qml:2104
-msgid "Playback Speed"
-msgstr "Velocità di riproduzione"
-
-#: src/qml/PlayerPage.qml:2113
-msgctxt "@item:inmenu playback speed, %1 is the factor"
-msgid "%1×"
-msgstr "%1×"
-
-#: src/qml/PlayerPage.qml:2127
+#: src/qml/PlayerPage.qml:2086
 msgctxt "@title:menu"
 msgid "Aspect Ratio"
 msgstr "Rapporto d'aspetto"
 
-#: src/qml/PlayerPage.qml:2130
+#: src/qml/PlayerPage.qml:2089
 msgctxt "@item:inmenu aspect ratio"
 msgid "Auto"
 msgstr "Automatico"
 
-#: src/qml/PlayerPage.qml:2131
+#: src/qml/PlayerPage.qml:2090
 msgctxt "@item:inmenu aspect ratio"
 msgid "Zoom"
 msgstr "Zoom"
 
-#: src/qml/PlayerPage.qml:2132
+#: src/qml/PlayerPage.qml:2091
 msgctxt "@item:inmenu aspect ratio"
 msgid "Stretch"
 msgstr "Allunga"
 
-#: src/qml/PlayerPage.qml:2133
+#: src/qml/PlayerPage.qml:2092
 msgctxt "@item:inmenu aspect ratio"
 msgid "4:3"
 msgstr "4:3"
 
-#: src/qml/PlayerPage.qml:2134
+#: src/qml/PlayerPage.qml:2093
 msgctxt "@item:inmenu aspect ratio"
 msgid "16:9"
 msgstr "16:9"
 
-#: src/qml/PlayerPage.qml:2135
+#: src/qml/PlayerPage.qml:2094
 msgctxt "@item:inmenu aspect ratio"
 msgid "Widescreen for 4:3 Video"
 msgstr "Widescreen per video 4:3"
 
-#: src/qml/PlayerPage.qml:2136
+#: src/qml/PlayerPage.qml:2095
 msgctxt "@item:inmenu aspect ratio"
 msgid "Original Size"
 msgstr "Dimensione originale"
 
-#: src/qml/PlayerPage.qml:2142
+#: src/qml/PlayerPage.qml:2101
 msgid "Quality"
 msgstr "Qualità"
 
-#: src/qml/PlayerPage.qml:2163
+#: src/qml/PlayerPage.qml:2122
 msgctxt "@title:menu"
 msgid "Chapters"
 msgstr "Capitoli"
 
-#: src/qml/PlayerPage.qml:2172
+#: src/qml/PlayerPage.qml:2131
 msgctxt "@item:inmenu chapter, %1 is its start time and %2 its name"
 msgid "%1 — %2"
 msgstr "%1 — %2"
 
-#: src/qml/PlayerPage.qml:2183
+#: src/qml/PlayerPage.qml:2142
 msgid "AV Sync"
 msgstr "Sincronizzazione audio/video"
 
-#: src/qml/PlayerPage.qml:2187
+#: src/qml/PlayerPage.qml:2146
 msgid "Audio earlier (−0.1 s)"
 msgstr "Anticipa audio (−0,1 s)"
 
-#: src/qml/PlayerPage.qml:2188
+#: src/qml/PlayerPage.qml:2147
 msgid "Audio later (+0.1 s)"
 msgstr "Ritarda audio (+0,1 s)"
 
-#: src/qml/PlayerPage.qml:2189
+#: src/qml/PlayerPage.qml:2148
 msgid "Reset the Audio Delay"
 msgstr "Azzera ritardo audio"
 
-#: src/qml/PlayerPage.qml:2192
+#: src/qml/PlayerPage.qml:2151
 msgid "Subtitles earlier (−0.1 s)"
 msgstr "Anticipa sottotitoli (−0,1 s)"
 
-#: src/qml/PlayerPage.qml:2193
+#: src/qml/PlayerPage.qml:2152
 msgid "Subtitles later (+0.1 s)"
 msgstr "Ritarda sottotitoli (+0,1 s)"
 
-#: src/qml/PlayerPage.qml:2194
+#: src/qml/PlayerPage.qml:2153
 msgid "Reset the Subtitle Delay"
 msgstr "Azzera ritardo sottotitoli"
 
-#: src/qml/PlayerPage.qml:2200
+#: src/qml/PlayerPage.qml:2159
 msgctxt "@title:menu"
 msgid "Video Enhancement"
 msgstr "Miglioramento video"
 
-#: src/qml/PlayerPage.qml:2206
+#: src/qml/PlayerPage.qml:2165
 msgctxt "@action:inmenu"
 msgid "Deband"
 msgstr "Debanding"
 
-#: src/qml/PlayerPage.qml:2214
+#: src/qml/PlayerPage.qml:2173
 msgctxt "@info:status in a menu"
 msgid "No shader files in the profile’s shaders folder"
 msgstr "Nessun file shader nella cartella degli shader del profilo"
 
-#: src/qml/PlayerPage.qml:2237
+#: src/qml/PlayerPage.qml:2196
 msgid "Sleep: End of Current Item"
 msgstr "Spegnimento: fine dell'elemento corrente"
 
-#: src/qml/PlayerPage.qml:2238
+#: src/qml/PlayerPage.qml:2197
 msgid "Sleep: End of Queue"
 msgstr "Spegnimento: fine della coda"
 
-#: src/qml/PlayerPage.qml:2239
+#: src/qml/PlayerPage.qml:2198
 msgid "Sleep: %1 min"
 msgstr "Arresto fra %1 min"
 
-#: src/qml/PlayerPage.qml:2240
+#: src/qml/PlayerPage.qml:2199
 msgid "Sleep Timer"
 msgstr "Timer di arresto"
 
-#: src/qml/PlayerPage.qml:2250
+#: src/qml/PlayerPage.qml:2209
 msgid "End of Current Item"
 msgstr "Fine dell'elemento corrente"
 
-#: src/qml/PlayerPage.qml:2257
+#: src/qml/PlayerPage.qml:2216
 msgid "End of Queue"
 msgstr "Fine della coda"
 
-#: src/qml/PlayerPage.qml:2268
+#: src/qml/PlayerPage.qml:2227
 msgid "%1 minute"
 msgid_plural "%1 minutes"
 msgstr[0] "%1 minuto"
 msgstr[1] "%1 minuti"
 
-#: src/qml/PlayerPage.qml:2279
+#: src/qml/PlayerPage.qml:2238
 msgctxt "@action:inmenu"
 msgid "Forget Series Choices"
 msgstr "Cancella scelte della serie"
 
-#: src/qml/PlayerPage.qml:2293
+#: src/qml/PlayerPage.qml:2252
 msgid "Screenshot"
 msgstr "Schermata"
 
-#: src/qml/PlayerPage.qml:2305
+#: src/qml/PlayerPage.qml:2264
 msgid "Clip"
 msgstr "Clip"
 
-#: src/qml/PlayerPage.qml:2310
+#: src/qml/PlayerPage.qml:2269
 msgid "Set Start"
 msgstr "Imposta inizio"
 
-#: src/qml/PlayerPage.qml:2316
+#: src/qml/PlayerPage.qml:2275
 msgid "Set End"
 msgstr "Imposta fine"
 
-#: src/qml/PlayerPage.qml:2322
+#: src/qml/PlayerPage.qml:2281
 msgid "Loop the Marked Part"
 msgstr "Ripeti la parte segnata"
 
-#: src/qml/PlayerPage.qml:2350
+#: src/qml/PlayerPage.qml:2309
 msgid "Save Video Clip…"
 msgstr "Salva clip video…"
 
-#: src/qml/PlayerPage.qml:2359
+#: src/qml/PlayerPage.qml:2318
 msgid "Save GIF…"
 msgstr "Salva GIF…"
 
-#: src/qml/PlayerPage.qml:2369
+#: src/qml/PlayerPage.qml:2328
 msgid "Clear Clip"
 msgstr "Cancella clip"
 
-#: src/qml/PlayerPage.qml:2376
+#: src/qml/PlayerPage.qml:2335
 msgctxt "@action:inmenu"
 msgid "Playback Info"
 msgstr "Informazioni di riproduzione"
 
-#: src/qml/PlayerPage.qml:2386
+#: src/qml/PlayerPage.qml:2345
 msgctxt "@action:inmenu"
 msgid "Keep Controls Visible"
 msgstr "Mantieni visibili i controlli"
@@ -6144,37 +6135,46 @@ msgctxt "@action:button stops playback and closes the mini player"
 msgid "Close Mini Player"
 msgstr "Chiudi il mini player"
 
-#: src/qml/PictureInPictureWindow.qml:219
+#: src/qml/PictureInPictureWindow.qml:233
 msgctxt ""
 "@action:button gives the video back to the full player, which plays on"
 msgid "Back to Player"
 msgstr "Torna al player"
 
-#: src/qml/PictureInPictureWindow.qml:230
+#: src/qml/PictureInPictureWindow.qml:244
 msgctxt ""
 "@action:button stops the playback and closes the picture-in-picture window"
 msgid "Stop Playback and Close"
 msgstr "Interrompi la riproduzione e chiudi"
 
-#: src/qml/PictureInPictureWindow.qml:253
+#: src/qml/PictureInPictureWindow.qml:281
 msgctxt "@action:button"
 msgid "Skip Back 10 Seconds"
 msgstr "Torna indietro di 10 secondi"
 
-#: src/qml/PictureInPictureWindow.qml:276
+#: src/qml/PictureInPictureWindow.qml:305
 msgctxt "@action:button"
 msgid "Skip Forward 10 Seconds"
 msgstr "Vai avanti di 10 secondi"
 
-#: src/qml/PictureInPictureWindow.qml:407
+#: src/qml/PictureInPictureWindow.qml:476
 msgctxt "@info:status elapsed and total time of the video"
 msgid "%1 / %2"
 msgstr "%1 / %2"
 
-#: src/qml/PictureInPictureWindow.qml:410
+#: src/qml/PictureInPictureWindow.qml:479
 msgctxt "@info accessible name of the elapsed and total time"
 msgid "%1 of %2"
 msgstr "%1 di %2"
+
+#: src/qml/SpeedMenu.qml:17
+msgid "Playback Speed"
+msgstr "Velocità di riproduzione"
+
+#: src/qml/SpeedMenu.qml:26
+msgctxt "@item:inmenu playback speed, %1 is the factor"
+msgid "%1×"
+msgstr "%1×"
 
 #: src/qml/MediaListRow.qml:36
 msgctxt "series name and episode"
@@ -7645,7 +7645,9 @@ msgstr ""
 msgid ""
 "Also the card with the keyboard focus. The highlight stays whether this is "
 "on or off"
-msgstr "Anche il riquadro con il focus della tastiera. L'evidenziazione resta sia con l'opzione attiva sia senza"
+msgstr ""
+"Anche il riquadro con il focus della tastiera. L'evidenziazione resta sia "
+"con l'opzione attiva sia senza"
 
 #: src/qml/SettingRow.qml:66
 msgid "Plays the item’s theme songs while its details page is open"

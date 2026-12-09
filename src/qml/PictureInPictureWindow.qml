@@ -37,15 +37,34 @@ Controls.ApplicationWindow {
         const volume = player?.volume ?? 100;
         return player?.muted || volume === 0 ? "audio-volume-muted" : volume < 34 ? "audio-volume-low" : volume < 67 ? "audio-volume-medium" : "audio-volume-high";
     }
-    // The total time next to the elapsed one only where the timeline keeps room beside them: in a narrower window the time is the elapsed one alone
-    readonly property bool totalTimeShown: width >= Kirigami.Units.gridUnit * 20
-    // From these widths the ten-second skips beside Pause, then the volume slider beside the speaker; narrower, the arrow keys and the speaker stay
-    readonly property bool skipsShown: width >= Kirigami.Units.gridUnit * 22
-    readonly property bool volumeShown: width >= Kirigami.Units.gridUnit * 28
+    // The controls follow the window's size, as in Firefox's picture in picture; the rules read the window, which no control sizes, so they never loop. From 11 grid units high the timeline and the time take a row of their own above the buttons, which then have room for Subtitles and Playback Speed; lower, they share one row
+    readonly property bool twoRows: height >= Kirigami.Units.gridUnit * 11
+    // The menu buttons from 13 grid units, where the speeds have six rows above their button
+    readonly property bool menusShown: twoRows && height >= Kirigami.Units.gridUnit * 13
+    // The total time next to the elapsed one only where the timeline keeps room beside them: in a narrower window of one row the time is the elapsed one alone
+    readonly property bool totalTimeShown: twoRows || width >= Kirigami.Units.gridUnit * 20
+    // In one row, from these widths the ten-second skips beside Pause, then the volume slider beside the speaker; the arrow keys and the speaker stay
+    readonly property bool skipsShown: twoRows || width >= Kirigami.Units.gridUnit * 22
+    readonly property bool volumeShown: width >= Kirigami.Units.gridUnit * (twoRows ? 20 : 28)
+    readonly property bool menuOpen: subtitlesMenu.opened || speedMenu.opened
+    // The menus go with their buttons
+    onMenusShownChanged: if (!menusShown) {
+        subtitlesMenu.close();
+        speedMenu.close();
+    }
+    // A menu cut to the room above its button shows its checked entry, which may be past the cut
+    function showChecked(menu) {
+        for (let index = 0; index < menu.count; ++index) {
+            if (menu.itemAt(index)?.checked) {
+                menu.contentItem?.positionViewAtIndex?.(index, ListView.Contain);
+                return;
+            }
+        }
+    }
     // Set by a touch tap that found the controls hidden: they show for a while, as on the mini player
     property bool touchRevealed: false
-    // The controls show under the pointer, after a touch tap, while the keyboard is on one of them and while the timeline is dragged
-    readonly property bool controlsShown: touchRevealed || hover.hovered || timeline.pressed || volumeSlider.pressed || backButton.visualFocus || closeButton.visualFocus || skipBackButton.visualFocus || playButton.visualFocus || skipForwardButton.visualFocus || muteButton.visualFocus || volumeSlider.visualFocus || timeline.visualFocus
+    // The controls show under the pointer, after a touch tap, while the keyboard is on one of them, while the timeline is dragged and while a menu is open
+    readonly property bool controlsShown: touchRevealed || hover.hovered || menuOpen || timeline.pressed || volumeSlider.pressed || backButton.visualFocus || closeButton.visualFocus || skipBackButton.visualFocus || playButton.visualFocus || skipForwardButton.visualFocus || muteButton.visualFocus || volumeSlider.visualFocus || subtitlesButton.visualFocus || speedButton.visualFocus || timeline.visualFocus
     function reveal() {
         touchRevealed = true;
         revealTimer.restart();
@@ -54,6 +73,14 @@ Controls.ApplicationWindow {
     function touched() {
         if (touchRevealed)
             revealTimer.restart();
+    }
+    // A closed menu gives the keys back to the window, so Space pauses again instead of pressing the button that opened it; to the other menu when that one opened while this one was closing, which left it without them
+    function menuClosed(other) {
+        touched();
+        if (other.visible)
+            other.forceActiveFocus(Qt.PopupFocusReason);
+        else
+            keys.forceActiveFocus(Qt.PopupFocusReason);
     }
     // Back to the full player, which takes the video and plays on; when it cannot (no session left to show it in) the playback ends with the window
     function returnToPlayer() {
@@ -149,6 +176,7 @@ Controls.ApplicationWindow {
     }
 
     Item {
+        id: keys
         anchors.fill: parent
         focus: true
         // The full player's keys: Space pauses, the arrows seek
@@ -240,93 +268,153 @@ Controls.ApplicationWindow {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: pip.edgeWidth
-                height: pip.panelSize
-                RowLayout {
-                    id: controls
+                height: pip.twoRows ? pip.buttonSize * 2 + Kirigami.Units.smallSpacing + pip.panelPadding * 2 : pip.panelSize
+                ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: pip.panelPadding
                     spacing: Kirigami.Units.smallSpacing
-                    PipButton {
-                        id: skipBackButton
-                        objectName: "pictureInPictureSkipBackButton"
-                        visible: pip.skipsShown
-                        text: KI18n.i18nc("@action:button", "Skip Back 10 Seconds")
-                        // Breeze has no icon for a step in time: its media-seek pair reads as the previous and next item
-                        icon.name: "kinefin-skip-back-10"
-                        enabled: !!pip.player?.canSeek
-                        onClicked: {
-                            pip.touched();
-                            pip.seekRelative(-10);
+                    // The timeline and the time above the buttons, in a window high enough for two rows
+                    RowLayout {
+                        id: timelineRow
+                        visible: pip.twoRows
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: pip.buttonSize
+                        spacing: Kirigami.Units.smallSpacing
+                    }
+                    RowLayout {
+                        id: controls
+                        objectName: "pictureInPictureControlRow"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: pip.buttonSize
+                        spacing: Kirigami.Units.smallSpacing
+                        PipButton {
+                            id: skipBackButton
+                            objectName: "pictureInPictureSkipBackButton"
+                            visible: pip.skipsShown
+                            text: KI18n.i18nc("@action:button", "Skip Back 10 Seconds")
+                            // Breeze has no icon for a step in time: its media-seek pair reads as the previous and next item
+                            icon.name: "kinefin-skip-back-10"
+                            enabled: !!pip.player?.canSeek
+                            onClicked: {
+                                pip.touched();
+                                pip.seekRelative(-10);
+                            }
+                        }
+                        PipButton {
+                            id: playButton
+                            objectName: "pictureInPicturePauseButton"
+                            text: pip.player?.paused ? KI18n.i18n("Resume") : KI18n.i18n("Pause")
+                            icon.name: pip.player?.paused ? "media-playback-start" : "media-playback-pause"
+                            enabled: !!pip.player?.active && !pip.player.loading
+                            onClicked: {
+                                pip.touched();
+                                pip.shell.playerAction("playpause");
+                            }
+                        }
+                        PipButton {
+                            id: skipForwardButton
+                            objectName: "pictureInPictureSkipForwardButton"
+                            visible: pip.skipsShown
+                            text: KI18n.i18nc("@action:button", "Skip Forward 10 Seconds")
+                            icon.name: "kinefin-skip-forward-10"
+                            enabled: !!pip.player?.canSeek
+                            onClicked: {
+                                pip.touched();
+                                pip.seekRelative(10);
+                            }
+                        }
+                        PipButton {
+                            id: muteButton
+                            objectName: "pictureInPictureMuteButton"
+                            // In the second row the speaker and its slider stand apart from Pause and the skips
+                            Layout.leftMargin: pip.twoRows ? Kirigami.Units.largeSpacing : 0
+                            text: pip.player?.muted ? KI18n.i18n("Unmute") : KI18n.i18n("Mute")
+                            icon.name: pip.volumeIcon
+                            enabled: !!pip.player?.active
+                            onClicked: {
+                                pip.touched();
+                                pip.shell.playerAction("togglemute");
+                            }
+                        }
+                        // The full player's volume slider, on the panel rather than in a popup, which the small window has no room for
+                        Controls.Slider {
+                            id: volumeSlider
+                            objectName: "pictureInPictureVolumeSlider"
+                            visible: pip.volumeShown
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                            // A gap wider than the one to the speaker, so the two sliders of one row do not read as one
+                            Layout.rightMargin: pip.twoRows ? 0 : Kirigami.Units.gridUnit
+                            focusPolicy: Qt.TabFocus
+                            enabled: !!pip.player?.active
+                            from: 0
+                            to: pip.player?.maxVolume ?? 100
+                            // The level moves by five; the style would draw a tick mark at every step
+                            stepSize: 5
+                            Kirigami.StyleHints.tickMarkStepSize: -1
+                            value: pip.player?.volume ?? 0
+                            onMoved: {
+                                pip.touched();
+                                pip.player?.setVolume(Math.round(value));
+                            }
+                            // The level while it is dragged, as the full player's popup shows it
+                            Controls.ToolTip.visible: pressed
+                            Controls.ToolTip.text: KI18n.i18nc("@label volume level", "%1%", Math.round(value))
+                            // Left and Right move the slider; Up and Down step the volume too, as on the full player's speaker, and do not seek
+                            Keys.onUpPressed: event => {
+                                pip.player?.setVolume(Math.min(to, value + 5));
+                                event.accepted = true;
+                            }
+                            Keys.onDownPressed: event => {
+                                pip.player?.setVolume(Math.max(from, value - 5));
+                                event.accepted = true;
+                            }
+                            Accessible.name: KI18n.i18n("Volume")
+                        }
+                        // The room between the transport and the menu buttons at the right end of the second row
+                        Item {
+                            visible: pip.twoRows
+                            Layout.fillWidth: true
+                        }
+                        PipButton {
+                            id: subtitlesButton
+                            objectName: "pictureInPictureSubtitlesButton"
+                            visible: pip.menusShown
+                            Accessible.role: Accessible.ButtonMenu
+                            icon.name: "media-view-subtitles-symbolic"
+                            text: KI18n.i18nc("@action:button subtitle tracks", "Subtitles")
+                            // The tooltip gives way to the menu it opens
+                            Controls.ToolTip.visible: (hovered || visualFocus) && !subtitlesMenu.visible
+                            // Off and the tracks are all its menu holds: the other choices are the full player's
+                            enabled: (pip.player?.subtitleTracks?.length ?? 0) > 0 && !(pip.player?.casting ?? false)
+                            onClicked: {
+                                pip.touched();
+                                subtitlesMenu.open();
+                            }
+                        }
+                        PipButton {
+                            id: speedButton
+                            objectName: "pictureInPictureSpeedButton"
+                            visible: pip.menusShown
+                            Accessible.role: Accessible.ButtonMenu
+                            icon.name: "speedometer-symbolic"
+                            text: speedMenu.title
+                            Controls.ToolTip.visible: (hovered || visualFocus) && !speedMenu.visible
+                            enabled: speedMenu.available
+                            onClicked: {
+                                pip.touched();
+                                speedMenu.open();
+                            }
                         }
                     }
-                    PipButton {
-                        id: playButton
-                        objectName: "pictureInPicturePauseButton"
-                        text: pip.player?.paused ? KI18n.i18n("Resume") : KI18n.i18n("Pause")
-                        icon.name: pip.player?.paused ? "media-playback-start" : "media-playback-pause"
-                        enabled: !!pip.player?.active && !pip.player.loading
-                        onClicked: {
-                            pip.touched();
-                            pip.shell.playerAction("playpause");
-                        }
-                    }
-                    PipButton {
-                        id: skipForwardButton
-                        objectName: "pictureInPictureSkipForwardButton"
-                        visible: pip.skipsShown
-                        text: KI18n.i18nc("@action:button", "Skip Forward 10 Seconds")
-                        icon.name: "kinefin-skip-forward-10"
-                        enabled: !!pip.player?.canSeek
-                        onClicked: {
-                            pip.touched();
-                            pip.seekRelative(10);
-                        }
-                    }
-                    PipButton {
-                        id: muteButton
-                        objectName: "pictureInPictureMuteButton"
-                        text: pip.player?.muted ? KI18n.i18n("Unmute") : KI18n.i18n("Mute")
-                        icon.name: pip.volumeIcon
-                        enabled: !!pip.player?.active
-                        onClicked: {
-                            pip.touched();
-                            pip.shell.playerAction("togglemute");
-                        }
-                    }
-                    // The full player's volume slider, on the panel rather than in a popup, which the small window has no room for
-                    Controls.Slider {
-                        id: volumeSlider
-                        objectName: "pictureInPictureVolumeSlider"
-                        visible: pip.volumeShown
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 4
-                        // A gap wider than the one to the speaker, so the two sliders do not read as one
-                        Layout.rightMargin: Kirigami.Units.gridUnit
-                        focusPolicy: Qt.TabFocus
-                        enabled: !!pip.player?.active
-                        from: 0
-                        to: pip.player?.maxVolume ?? 100
-                        // The level moves by five; the style would draw a tick mark at every step
-                        stepSize: 5
-                        Kirigami.StyleHints.tickMarkStepSize: -1
-                        value: pip.player?.volume ?? 0
-                        onMoved: {
-                            pip.touched();
-                            pip.player?.setVolume(Math.round(value));
-                        }
-                        // The level while it is dragged, as the full player's popup shows it
-                        Controls.ToolTip.visible: pressed
-                        Controls.ToolTip.text: KI18n.i18nc("@label volume level", "%1%", Math.round(value))
-                        // Left and Right move the slider; Up and Down step the volume too, as on the full player's speaker, and do not seek
-                        Keys.onUpPressed: event => {
-                            pip.player?.setVolume(Math.min(to, value + 5));
-                            event.accepted = true;
-                        }
-                        Keys.onDownPressed: event => {
-                            pip.player?.setVolume(Math.max(from, value - 5));
-                            event.accepted = true;
-                        }
-                        Accessible.name: KI18n.i18n("Volume")
-                    }
+                }
+                // The timeline and the time: the last of the one row of a low window, a row of their own above the buttons in a higher one; moved as one block, so the timeline stays before the time and Tab reaches them where they show
+                RowLayout {
+                    id: timelineGroup
+                    parent: pip.twoRows ? timelineRow : controls
+                    Layout.fillWidth: true
+                    // Above the buttons, the groove starts under the first icon
+                    Layout.leftMargin: pip.twoRows ? Kirigami.Units.largeSpacing : 0
+                    spacing: Kirigami.Units.smallSpacing
                     // The full player's timeline without its previews: a drag seeks where it is let go, the arrow keys seek as the full player's do
                     Controls.Slider {
                         id: timeline
@@ -420,6 +508,30 @@ Controls.ApplicationWindow {
                 }
             }
         }
+
+        // Inside the window, never windows of their own: the picture-in-picture surface is Kinefin's own role, which a popup window could not hang from. Above their buttons, cut to the room there, where they scroll
+        SubtitleTracksMenu {
+            id: subtitlesMenu
+            objectName: "pictureInPictureSubtitlesMenu"
+            namePrefix: "pictureInPicture"
+            player: pip.player
+            popupType: Controls.Popup.Item
+            width: Math.min(implicitWidth, pip.width - 2 * pip.edgeWidth)
+            onOpened: pip.showChecked(subtitlesMenu)
+            onClosed: pip.menuClosed(speedMenu)
+        }
+        PopupPlacement { popup: subtitlesMenu; anchor: subtitlesButton; preferAbove: true }
+        SpeedMenu {
+            id: speedMenu
+            objectName: "pictureInPictureSpeedMenu"
+            player: pip.player
+            groupFollowing: pip.shell.groupRouting
+            popupType: Controls.Popup.Item
+            width: Math.min(implicitWidth, pip.width - 2 * pip.edgeWidth)
+            onOpened: pip.showChecked(speedMenu)
+            onClosed: pip.menuClosed(subtitlesMenu)
+        }
+        PopupPlacement { popup: speedMenu; anchor: speedButton; preferAbove: true }
 
         // While the controls are hidden, a touch only shows them: nothing under it acts unseen (a touch drag moves the window once they show)
         Item {
