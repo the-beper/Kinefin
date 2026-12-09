@@ -84,8 +84,16 @@ Kirigami.Page {
     }
     // The item's chapters, read from the player once per change rather than by each binding that needs them
     readonly property var chapters: page.player.chapters
-    // Narrower, the volume slider beside the speaker would cover Audio; PgUp, PgDown and the Chapters menu stay
-    readonly property bool chapterButtons: chapters.length > 0 && availableWidth >= Kirigami.Units.gridUnit * 27
+    // The chapter buttons show only where the volume slider beside the speaker keeps its least width after them, so that it covers none of the controls after it, whatever the font and the language; PgUp, PgDown and the Chapters menu stay. The room is the row less its other shown controls, which the chapter buttons do not change
+    readonly property bool chapterButtons: {
+        if (chapters.length === 0)
+            return false;
+        const others = [previousButton, playButton, nextButton, muteButton, endsAtLabel, audioButton, subtitlesButton, fullScreenButton, moreButton].filter(item => item.visible);
+        const taken = others.reduce((sum, item) => sum + item.width, endsAtLabel.visible ? endsAtLabel.Layout.rightMargin : 0);
+        const room = controlRow.width - taken - controlRow.spacing * others.length;
+        const slider = volumePopup.leftPadding + volumePopup.rightPadding + Kirigami.Units.gridUnit * 3 + volumeRow.spacing + volumeLevel.Layout.preferredWidth;
+        return room - 2 * (playButton.width + controlRow.spacing) >= slider;
+    }
     // An open menu or the queue panel keeps the bars up
     readonly property bool menuOpen: queuePanel.opened || audioMenu.opened || subtitlesMenu.opened || moreMenu.opened || contextMenu.opened
     // The lock keeps the bars up until it is opened again
@@ -1367,10 +1375,12 @@ Kirigami.Page {
                     }
                 }
                 RowLayout {
+                    id: controlRow
                     objectName: "playerControlRow"
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
                     OsdButton {
+                        id: previousButton
                         objectName: "playerPreviousButton"
                         visible: page.player.hasPrevious
                         icon.name: "media-skip-backward"
@@ -1405,6 +1415,7 @@ Kirigami.Page {
                         onClicked: { page.player.stepChapter(1); page.wakeChrome(); }
                     }
                     OsdButton {
+                        id: nextButton
                         objectName: "playerNextButton"
                         visible: page.player.hasNext
                         icon.name: "media-skip-forward"
@@ -1439,6 +1450,7 @@ Kirigami.Page {
                         Layout.fillWidth: true
                     }
                     Controls.Label {
+                        id: endsAtLabel
                         objectName: "playerEndsAtLabel"
                         // The icon-only row of a narrow window has no room for it
                         visible: text.length > 0 && !page.narrow
@@ -1468,6 +1480,7 @@ Kirigami.Page {
                         onClicked: subtitlesMenu.open()
                     }
                     OsdButton {
+                        id: fullScreenButton
                         objectName: "playerFullScreenButton"
                         icon.name: page.fullScreen ? "view-restore" : "view-fullscreen"
                         text: page.fullScreenText

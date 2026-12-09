@@ -1078,11 +1078,12 @@ class TestUiPlayer : public UiTestCase {
                    && sceneRect(next).right() <= sceneRect(more).left();
         };
         QTRY_VERIFY(inOrder());
-        const int chapterWidth = int(std::ceil(gridUnitOf(ui) * 27));
-        QVERIFY(ui.opensWindowOfWidth(chapterWidth));
+        // The widest window whose row is the icon-only one
+        const int narrowWidth = int(std::floor(ui.window->property("wideLimit").toReal())) - 1;
+        QVERIFY(ui.opensWindowOfWidth(narrowWidth));
         QTRY_VERIFY(page->property("narrow").toBool());
         QTRY_VERIFY(inOrder());
-        // Narrower, the volume slider needs their room: the keys and the Chapters menu stay
+        // In the narrowest window the volume slider needs their room: the keys and the Chapters menu stay
         QVERIFY(ui.opensWindowOfWidth(ui.window->minimumWidth()));
         QTRY_VERIFY(!previousChapter->isVisible() && !nextChapter->isVisible());
         QVERIFY(ui.opensWindowOfWidth(1000));
@@ -2830,7 +2831,7 @@ class TestUiPlayer : public UiTestCase {
         QTest::newRow("right to left") << true;
     }
 
-    // The volume popup stands beside the speaker on the side of the reading direction and keeps to the room there: with Previous, Next and the chapter buttons shown it covers none of the controls after it, down to the least width of the window; the two times take the same room, so the timeline stays centred either way
+    // The volume popup stands beside the speaker on the side of the reading direction and keeps to the room there: with Previous and Next shown and an item with chapters it covers none of the controls after it at any width down to the least one of the window, the chapter buttons giving way where they would leave it too little; the two times take the same room, so the timeline stays centred either way
     void playerVolumePopupLeavesTheNextControlsFree()
     {
         QFETCH(bool, rightToLeft);
@@ -2866,12 +2867,22 @@ class TestUiPlayer : public UiTestCase {
             return rightToLeft ? sceneRect(control).right() <= sceneRect(speaker).left()
                                : sceneRect(control).left() >= sceneRect(speaker).right();
         };
-        // The narrowest window with the chapter buttons, then one without them
-        const int chapterWidth = int(std::ceil(gridUnitOf(ui) * 27));
-        for (const int width : {1000, 700, chapterWidth, ui.window->minimumWidth()}) {
+        // Every width from the least one up, the wide row with the labels included: the chapter buttons give way where the slider would not fit, and show in a wide window
+        const QQuickItem *nextChapter = ui.item(QStringLiteral("playerNextChapterButton"));
+        QVERIFY(nextChapter);
+        QList<int> widths;
+        for (int width = ui.window->minimumWidth(); width < 1000; width += 16)
+            widths.append(width);
+        widths.append(1000);
+        for (const int width : std::as_const(widths)) {
             QVERIFY(ui.opensWindowOfWidth(width));
-            QTRY_COMPARE(ui.item(QStringLiteral("playerNextChapterButton"))->isVisible(),
-                         width >= chapterWidth);
+            // The row and the chapter buttons settle on the new width before the popup opens
+            QTRY_VERIFY(sceneRect(row).right() <= ui.window->width() + 1);
+            QTest::qWait(20);
+            if (width == ui.window->minimumWidth())
+                QTRY_VERIFY(!nextChapter->isVisible());
+            if (width == 1000)
+                QTRY_VERIFY(nextChapter->isVisible());
             QVERIFY(QMetaObject::invokeMethod(popup, "open"));
             QTRY_VERIFY(popup->property("opened").toBool());
             QTRY_VERIFY(sceneRect(row).right() <= ui.window->width() + 1);
