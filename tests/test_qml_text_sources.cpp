@@ -50,6 +50,9 @@ const QList<std::pair<QString, QString>> &knownTooltipBindings()
         {QStringLiteral("DownloadsPage.qml"), QStringLiteral("text")},
         {QStringLiteral("ShellHeader.qml"),
          QStringLiteral("display === QQC2.AbstractButton.IconOnly ? text : \"\"")},
+        // The level of the picture-in-picture volume slider while it is dragged: a number of the player
+        {QStringLiteral("PictureInPictureWindow.qml"),
+         QStringLiteral("KI18n.i18nc(\"@label volume level\", \"%1%\", Math.round(value))")},
         // Properties that hold a translated string
         {QStringLiteral("ShellHeader.qml"), QStringLiteral("label")},
         {QStringLiteral("UserTile.qml"), QStringLiteral("lockedText")},

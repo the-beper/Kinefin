@@ -1344,7 +1344,7 @@ class TestUiMiniPlayer : public UiTestCase {
         QTest::newRow("3:4") << 0.75;
     }
 
-    // At the least width, in the common shape and in the widest and the tallest, and at the width where the total time joins the elapsed one, with the times of a film of an hour or more: the two corner boxes, which are the buttons themselves, and the bottom panel keep clear of each other and stand the box margin from the edges, each control of the bottom panel is on it and touches no other, the time is not cut, and the timeline keeps at least four grid units
+    // At the least width, in the common shape and in the widest and the tallest, and at the widths where the total time, the ten-second skips and the volume slider join, with the times of a film of an hour or more: the two corner boxes, which are the buttons themselves, and the bottom panel keep clear of each other and stand the box margin from the edges, each control of the bottom panel shows from its width on, is on the panel and touches no other, the time is not cut, and the timeline keeps at least four grid units
     void pictureInPictureControlsFitTheSmallestWindow()
     {
         QFETCH(double, aspect);
@@ -1373,12 +1373,15 @@ class TestUiMiniPlayer : public UiTestCase {
         QVERIFY(side >= qRound(unit * 1.75));
         const QString timelineName = QStringLiteral("pictureInPictureTimeline");
         const QString timeName = QStringLiteral("pictureInPictureTime");
-        // Each control with the panel it sits on
-        const QList<std::pair<QString, QString>> controls{
-            {QStringLiteral("pictureInPicturePauseButton"), panels.at(2)},
-            {QStringLiteral("pictureInPictureMuteButton"), panels.at(2)},
-            {timelineName, panels.at(2)},
-            {timeName, panels.at(2)},
+        // Each control of the bottom panel, with the least width in grid units it shows at
+        const QList<std::pair<QString, int>> controls{
+            {QStringLiteral("pictureInPictureSkipBackButton"), 22},
+            {QStringLiteral("pictureInPicturePauseButton"), 0},
+            {QStringLiteral("pictureInPictureSkipForwardButton"), 22},
+            {QStringLiteral("pictureInPictureMuteButton"), 0},
+            {QStringLiteral("pictureInPictureVolumeSlider"), 28},
+            {timelineName, 0},
+            {timeName, 0},
         };
         // What is wrong with the layout at this size, or nothing
         const auto problem = [&](const QSize &size) -> QString {
@@ -1415,11 +1418,15 @@ class TestUiMiniPlayer : public UiTestCase {
                 placed.append(rect);
             }
             QList<QRectF> taken;
-            for (const auto &[name, panelName] : controls) {
+            const QQuickItem *panel = pictureInPictureItem(pip, panels.at(2));
+            for (const auto &[name, least] : controls) {
                 const QQuickItem *item = pictureInPictureItem(pip, name);
-                const QQuickItem *panel = pictureInPictureItem(pip, panelName);
-                if (!item || !panel)
+                if (!item)
                     return name + QStringLiteral(" is missing");
+                if (item->isVisible() != (size.width() >= least * unit))
+                    return QStringLiteral("shown %1: ").arg(item->isVisible()) + where(name, item);
+                if (!item->isVisible())
+                    continue;
                 const QRectF rect = sceneRect(item);
                 if (rect.width() <= 0 || rect.height() <= 0
                     || !sceneRect(panel).adjusted(-0.1, -0.1, 0.1, 0.1).contains(rect))
@@ -1441,7 +1448,7 @@ class TestUiMiniPlayer : public UiTestCase {
         };
         QQuickItem *time = pictureInPictureItem(pip, timeName);
         QVERIFY(time);
-        for (const int width : {unit * 16, unit * 20}) {
+        for (const int width : {unit * 16, unit * 20, unit * 22, unit * 28}) {
             const QSize size(width, qRound(width / aspect));
             pip->resize(size);
             QTRY_COMPARE(pip->size(), size);
@@ -1620,6 +1627,89 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.positionTicks = qRound64(clicked * 10'000'000) + 4'000'000;
         Q_EMIT stub.changed();
         QTRY_VERIFY(qAbs(timeline->property("value").toDouble() - (clicked + 0.4)) < 0.001);
+        QCOMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("pip"));
+    }
+
+    // A window wide enough has the ten-second skips beside Pause and the volume slider beside the speaker, and the timeline marks the chapters as the full player's does
+    void pictureInPictureSkipsSetsTheVolumeAndMarksTheChapters()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        stub.durationTicks = 600 * 10000000LL;
+        stub.positionTicks = 60 * 10000000LL;
+        stub.canSeek = true;
+        stub.volume = 50;
+        stub.chapters = {playerChapter(QStringLiteral("Opening"), 0, QStringLiteral("00:00")),
+                         playerChapter(QStringLiteral("Heist"), 300, QStringLiteral("05:00")),
+                         playerChapter(QStringLiteral("Ending"), 450, QStringLiteral("07:30"))};
+        Q_EMIT stub.changed();
+        QQuickWindow *pip = openPictureInPicture(ui, stub);
+        QVERIFY(pip);
+        const int unit = pip->property("minimumShapeWidth").toInt() / 16;
+        const QSize wide(unit * 28, qRound(unit * 28 * 9.0 / 16));
+        pip->resize(wide);
+        QTRY_COMPARE(pip->size(), wide);
+        QQuickItem *back =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureSkipBackButton"));
+        QQuickItem *forward =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureSkipForwardButton"));
+        QQuickItem *volume =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureVolumeSlider"));
+        QVERIFY(back && forward && volume);
+        QTRY_VERIFY(back->isVisible() && forward->isVisible() && volume->isVisible());
+        QCOMPARE(back->property("text").toString(), QStringLiteral("Skip Back 10 Seconds"));
+        QCOMPARE(forward->property("text").toString(), QStringLiteral("Skip Forward 10 Seconds"));
+        QCOMPARE(volume->property("value").toDouble(), 50.0);
+        QCOMPARE(volume->property("to").toDouble(), 100.0);
+        // Allow Volume Above 100% widens it
+        stub.maxVolume = 200;
+        Q_EMIT stub.changed();
+        QTRY_COMPARE(volume->property("to").toDouble(), 200.0);
+        // With the focus on the slider, Up steps the volume and seeks nothing
+        stub.calls.clear();
+        volume->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(volume->hasActiveFocus());
+        const int before = stub.volume;
+        QTest::keyClick(pip, Qt::Key_Up);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume %1").arg(before + 5)));
+        QVERIFY(!stub.calls.contains(QStringLiteral("seekRelative 60")));
+        stub.calls.clear();
+        QVERIFY(
+            clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSkipBackButton")));
+        QVERIFY(
+            clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSkipForwardButton")));
+        QTRY_COMPARE(stub.calls, QStringList({QStringLiteral("seekRelative -10"),
+                                              QStringLiteral("seekRelative 10")}));
+        // A click near the slider's end sets the volume there
+        stub.calls.clear();
+        const QPoint high =
+            volume->mapToScene(QPointF(volume->width() - 2, volume->height() / 2)).toPoint();
+        QTest::mouseClick(pip, Qt::LeftButton, Qt::NoModifier, high);
+        QTRY_VERIFY(std::any_of(stub.calls.cbegin(), stub.calls.cend(), [](const QString &call) {
+            return call.startsWith(QLatin1String("setVolume "))
+                   && call.section(u' ', 1).toInt() > 80;
+        }));
+        // Where nothing can seek, the skips are off
+        stub.canSeek = false;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!back->isEnabled() && !forward->isEnabled());
+        // A mark for each chapter but the first
+        QQuickItem *timeline =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureTimeline"));
+        QVERIFY(timeline);
+        const auto shownMarks = [timeline] {
+            int shown = 0;
+            for (QQuickItem *mark : allItems(timeline)) {
+                if (mark->objectName() == QLatin1String("pictureInPictureChapterMark")
+                    && mark->isVisible())
+                    ++shown;
+            }
+            return shown;
+        };
+        QTRY_COMPARE(shownMarks(), 2);
         QCOMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("pip"));
     }
 

@@ -5,6 +5,8 @@
 
 namespace {
 const QString kPlaylistsView = QStringLiteral("e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0");
+// The episode of `episode_item.json`
+const QString kFixtureEpisodeId = QStringLiteral("c2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7");
 
 // The tiles of a server with every kind of library, the playlists view and a music library among them
 void serveEveryKindOfLibrary(Ui &ui)
@@ -500,7 +502,7 @@ class TestUiHome : public UiTestCase {
         ui.serveMovie();
         ui.serveShow();
         ui.server.listingRawBody.insert(QStringLiteral("NextUp"), envelope({}));
-        const QString episodeId = QStringLiteral("c2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7");
+        const QString episodeId = kFixtureEpisodeId;
         ui.server.listingRawBody.insert(
             QStringLiteral("Items"),
             envelope(QJsonArray{fixtureObject(QStringLiteral("movie_item")),
@@ -1724,25 +1726,57 @@ class TestUiHome : public UiTestCase {
         QCOMPARE(ui.stackDepth(), 1);
     }
 
-    void continueWatchingCardIsTheOnlyOneWithTheQuickPlay()
+    // A Next Up card plays its episode from the disc over its poster, without the details page
+    void nextUpCardPlayButtonPlaysTheEpisode()
     {
         Ui ui(m_home->path());
         ui.serveMovie();
+        const QString episodeId = kFixtureEpisodeId;
         ui.server.listingRawBody.insert(
             QStringLiteral("NextUp"),
-            envelope(QJsonArray{fixtureObject(QStringLiteral("movie_item"))}));
+            envelope(QJsonArray{fixtureObject(QStringLiteral("episode_item"))}));
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
-        QQuickItem *resumeCard = nullptr;
-        QQuickItem *nextUpCard = nullptr;
-        QTRY_VERIFY((resumeCard = homeRowMovieCard(ui, 0)) != nullptr);
-        QTRY_VERIFY((nextUpCard = homeRowMovieCard(ui, 1)) != nullptr);
-        QVERIFY(resumeCard->property("quickPlay").toBool());
-        QVERIFY(!nextUpCard->property("quickPlay").toBool());
-        QVERIFY(revealCard(ui, nextUpCard));
-        QTest::mouseMove(ui.window, cardPoint(nextUpCard));
-        QTRY_VERIFY(nextUpCard->property("hovered").toBool());
-        QVERIFY(!Ui::cardShows(nextUpCard, QStringLiteral("cardQuickPlay")));
+        QuickPlayStub stub;
+        QVERIFY(ui.engine.rootObjects().constFirst()->setProperty(
+            "player", QVariant::fromValue<QObject *>(&stub)));
+        QQuickItem *card = nullptr;
+        QTRY_VERIFY((card = Ui::itemIn(ui.item(QStringLiteral("homeRowList_1")),
+                                       QStringLiteral("mediaCard_") + episodeId))
+                    != nullptr);
+        QVERIFY(card->property("quickPlay").toBool());
+        // Only Continue Watching marks an item watched from the poster
+        QVERIFY(!card->property("quickMarkWatched").toBool());
+        // The rows after these two have no disc
+        QList<QQuickItem *> others;
+        const auto laterCards = [&ui, &others] {
+            others.clear();
+            for (int row = 2; row < 8; ++row) {
+                const QString list = QStringLiteral("homeRowList_") + QString::number(row);
+                for (QQuickItem *item : allItems(ui.item(list))) {
+                    if (item->objectName().startsWith(QStringLiteral("mediaCard_")))
+                        others.append(item);
+                }
+            }
+            return !others.isEmpty();
+        };
+        QTRY_VERIFY(laterCards());
+        for (QQuickItem *other : std::as_const(others))
+            QVERIFY(!other->property("quickPlay").toBool());
+        QQuickItem *button = nullptr;
+        QTRY_VERIFY((button = Ui::itemIn(card, QStringLiteral("cardQuickPlay"))) != nullptr);
+        QCOMPARE(button->property("text").toString(), QStringLiteral("Play"));
+        QVERIFY(revealCard(ui, card));
+        QTest::mouseMove(ui.window, cardPoint(card));
+        QTRY_VERIFY(button->isVisible());
+        const QPoint center =
+            button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint();
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, center);
+        QTRY_COMPARE(stub.calls.size(), 1);
+        QCOMPARE(stub.calls.constFirst().id, episodeId);
+        QCOMPARE(stub.calls.constFirst().resumeTicks, qint64(0));
+        QVERIFY(!ui.item(QStringLiteral("itemDetailsPage")));
+        QCOMPARE(ui.stackDepth(), 1);
     }
 
     // The card under the pointer grows over its neighbours, inside its row, and its neighbours stay where they were; the pointer leaving puts it back
@@ -1776,13 +1810,15 @@ class TestUiHome : public UiTestCase {
         QTRY_VERIFY(cardAtRest(first));
     }
 
-    void continueWatchingCardMenuHasResumeOnlyThere()
+    // The menu of a Continue Watching or Next Up card starts with the action of its Play disc
+    void homeCardMenusStartWithTheQuickPlay()
     {
         Ui ui(m_home->path());
         ui.serveMovie();
+        const QString episodeId = kFixtureEpisodeId;
         ui.server.listingRawBody.insert(
             QStringLiteral("NextUp"),
-            envelope(QJsonArray{fixtureObject(QStringLiteral("movie_item"))}));
+            envelope(QJsonArray{fixtureObject(QStringLiteral("episode_item"))}));
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
         QuickPlayStub stub;
@@ -1810,7 +1846,7 @@ class TestUiHome : public UiTestCase {
         QCOMPARE(stub.calls.constFirst().id, kMovieId);
         QCOMPARE(stub.calls.constFirst().resumeTicks, qint64(2340000000));
         QTRY_VERIFY(!menuVisible());
-        // The Next Up row has no such entry
+        // An unstarted episode of Next Up: Play, and no Play Now beside it
         QQuickItem *nextUp = nullptr;
         QTRY_VERIFY((nextUp = ui.item(QStringLiteral("homeRowList_1"))) != nullptr);
         QTRY_VERIFY(nextUp->property("currentItem").value<QObject *>() != nullptr);
@@ -1818,12 +1854,15 @@ class TestUiHome : public UiTestCase {
         QTRY_VERIFY(nextUp->hasActiveFocus());
         QTest::keyClick(ui.window, Qt::Key_Menu);
         QTRY_VERIFY(menuVisible());
-        QQuickItem *playNow = nullptr;
-        QTRY_VERIFY((playNow = ui.item(QStringLiteral("cardMenuPlayNow"))) != nullptr);
-        QTRY_VERIFY(playNow->isVisible());
-        QQuickItem *resume = ui.item(QStringLiteral("cardMenuResume"));
-        QVERIFY(!resume || !resume->isVisible());
-        QCOMPARE(stub.calls.size(), 1);
+        QTRY_VERIFY((entry = ui.item(QStringLiteral("cardMenuResume"))) != nullptr);
+        QTRY_VERIFY(entry->isVisible() && entry->isEnabled());
+        QCOMPARE(entry->property("text").toString(), QStringLiteral("Play"));
+        QQuickItem *playNow = ui.item(QStringLiteral("cardMenuPlayNow"));
+        QVERIFY(!playNow || !playNow->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(entry, "click"));
+        QTRY_COMPARE(stub.calls.size(), 2);
+        QCOMPARE(stub.calls.at(1).id, episodeId);
+        QCOMPARE(stub.calls.at(1).resumeTicks, qint64(0));
     }
 
     void homeLibrariesFollowTheSetting()

@@ -308,7 +308,7 @@ The overflow button in the corner of a tile, a right click, a press held on a to
 
 **Shuffle** works as on the library's page (see [Movies and Shows](#movies-and-shows)), **Select Items** opens that page ready to select items (see [Select several items](#select-several-items)), **Add to Playlist…** adds the library's videos to a playlist (see [Playlists](#playlists)), **Edit Metadata…** changes the library's overview (its name is a setting of the server, which you change in the server's dashboard), **Edit Images…** opens the library's picture, the one its tile shows (see [Edit images](#edit-images)), and **Refresh Metadata…** asks the server to refresh the whole library (see [Refresh metadata](#refresh-metadata)). The Playlists tile has only **Edit Images…**, so it has no menu for a user who is not an administrator, and a tile Kinefin cannot open has none.
 
-Cards show a rating, the minutes left, a played check or the number of unplayed episodes, and a **New** chip for items added in the last 7 days that you have not played. A series card also shows its seasons, episodes and a watched-episode bar. Hovering a Continue Watching card shows a **Play** disc and a **Mark as Watched** button.
+Cards show a rating, the minutes left, a played check or the number of unplayed episodes, and a **New** chip for items added in the last 7 days that you have not played. A series card also shows its seasons, episodes and a watched-episode bar. Hovering a Continue Watching or Next Up card shows a **Play** disc (**Resume** for an item with a saved position), which plays without opening the details page; the menu of the card has the same action as its first entry. A Continue Watching card also shows a **Mark as Watched** button.
 
 The **Favorites** row, the **Libraries** tiles, the **New** chip and the library sub-tabs can be switched off in **Settings**, **Library**.
 
@@ -316,7 +316,7 @@ The **Favorites** row, the **Libraries** tiles, the **New** chip and the library
 
 The overflow button on a card, a right click, a press held on a touch screen, the Menu key or Shift+F10 open the card menu:
 
-- **Open**, **Play Now** and **Cast…** for playable items; a Continue Watching card has **Resume** and **Play from Beginning** in place of **Play Now**
+- **Open**, **Play Now** and **Cast…** for playable items; a Continue Watching or Next Up card starts with **Play** in place of **Play Now**, or with **Resume** and has **Play from Beginning** in place of **Play Now** when it has a saved position
 - **Go to Series** on an episode
 - **Play Next** and **Add to Queue**
 - **Add to Favorites** or **Remove from Favorites**
@@ -570,7 +570,7 @@ An episode played on its own is not added to the queue. The player still lets yo
 
 ## Play
 
-To play, press **Play** or **Resume** on a card or details page, or press Return on a focused card. Kinefin direct-plays the file when the server allows it and the file passes the device rules. Otherwise the server transcodes. **Media Info** and the player's **Playback Info** panel show which one is happening. A file that is a playlist, such as an `.m3u` or `.pls` file in a library, does not play: Kinefin plays only the stream the server sends and never opens the addresses listed in it.
+To play, press **Play** or **Resume** on a card or details page. Kinefin direct-plays the file when the server allows it and the file passes the device rules. Otherwise the server transcodes. **Media Info** and the player's **Playback Info** panel show which one is happening. A file that is a playlist, such as an `.m3u` or `.pls` file in a library, does not play: Kinefin plays only the stream the server sends and never opens the addresses listed in it.
 
 The video fills the window. The controls float over it: a line at the top and a rounded panel at the bottom, with the picture visible around them. They appear when you move the pointer, tap the video or press one of the player's keys other than Space, and hide 3 seconds later, together with the pointer. They stay while the video opens or plays on another device, while playback is paused, while the pointer rests on them and while a menu is open. Once a pause ends they go after a second, unless you moved the pointer, clicked or pressed another key in the last 3 seconds. Playback, volume and full screen commands from other Jellyfin clients, media keys and gamepad buttons do not bring them up; arrows and other navigation input from a gamepad or another client do, as keys do. A pause from any of them keeps the controls up while it lasts.
 
@@ -583,7 +583,7 @@ The video fills the window. The controls float over it: a line at the top and a 
 
 The top line starts with **Back** (leaves the player, playback continues in the mini player), a square box that lights up as a whole under the pointer. The title and episode line sit beside it as plain text, shortened to fit in a narrow window. Beside it, as tall as the box, are **Cast…**, **Picture-in-Picture** and, in a SyncPlay group, **Show SyncPlay Group**, as ordinary buttons that show their icons only in a narrow window.
 
-The bottom panel has the timeline with a thumbnail preview while you drag, **Previous** and **Next** (when there is one), **Pause** or **Resume**, a speaker button whose volume slider opens beside it, with the level at its end, **Audio**, **Subtitles**, **Full Screen Mode** and **More Actions**. The time at the left of the timeline is the current position. The one at the right toggles total and remaining time. A box above the timeline shows the time under the pointer, and the chapter there when the item has chapters; it also shows while you drag. A faint copy of the handle marks where a click would seek. **Ends at** shows the clock time the item ends at the current speed. **Skip Intro**, **Skip Recap** or **Skip Outro** appears during a segment the server knows, and the timeline marks each of them as a grey band; the box above the timeline names the segment under the pointer.
+The bottom panel has the timeline with a thumbnail preview while you drag, **Previous** and **Next** (when there is one) with, between them when the item has chapters and the panel has room beside the volume slider, **Previous Chapter** and **Next Chapter** on each side of **Pause** or **Resume**, a speaker button whose volume slider opens beside it, with the level at its end, **Audio**, **Subtitles**, **Full Screen Mode** and **More Actions**. The time at the left of the timeline is the current position. The one at the right toggles total and remaining time. A box above the timeline shows the time under the pointer, and the chapter there when the item has chapters; it also shows while you drag. A faint copy of the handle marks where a click would seek. **Ends at** shows the clock time the item ends at the current speed. **Skip Intro**, **Skip Recap** or **Skip Outro** appears during a segment the server knows, and the timeline marks each of them as a grey band; the box above the timeline names the segment under the pointer.
 
 A right click on the video, the Menu key or Shift+F10 open a context menu with the main actions: **Pause** or **Resume**, **Previous**, **Next**, **Audio**, **Subtitles**, **Full Screen Mode**, **Show Mini Player** and **More Actions**. A double click on the video toggles full screen. A single click pauses or resumes, unless **Click Video to Play/Pause** in **Settings**, **General** is off. The mouse wheel anywhere over the player changes the volume by 5. The volume stops at 100%; with **Allow Volume Above 100%** on in **Settings**, **Audio** (see the [settings reference](settings.md#audio-audio)), the slider, the keys, the wheel and a gamepad reach 200% on this computer. While you cast, the maximum stays 100%, and remote control from another Jellyfin client and MPRIS controls of the desktop stay within 0 to 100%.
 
@@ -641,7 +641,7 @@ The Audio menu ends with **Night Mode**, which raises quiet dialogue and lowers 
   <img alt="The Subtitles menu of the player, listing the tracks and Add Subtitle File" src="images/player-subtitles.png">
 </picture>
 
-The **Audio** and **Subtitles** menus list the tracks of the file. **Subtitles** also lists the external subtitle files the server has for the item, and **Off**. Each entry names the track's language in the language of the interface, with the region when the track has one ("Portuguese (BR)"), followed by the track's own title unless that title already names the language, as in "Italian · AC3".
+The **Audio** and **Subtitles** menus list the tracks of the file. **Subtitles** also lists the external subtitle files the server has for the item, and **Off**. A track the server lists, which is every track of a direct play and each of the server's subtitle files, has the name the details page gives it, the server's own ("English - SUBRIP"). The other tracks keep the language and title mpv reads from the stream: the language in the language of the interface, with the region when the track has one ("Portuguese (BR)"), followed by the title unless that title already names the language, as in "Italian · AC3". Two entries that read the same and differ in format end with it ("English · SUBRIP", "English · ASS").
 
 To show a second subtitle line, for example a translation, choose a text track in **Secondary Subtitles** at the end of the Subtitles menu. The second line sits at the opposite edge of the screen from the first. One delay setting moves both.
 
@@ -670,7 +670,9 @@ The **Back** button, Escape, Alt+Left and the mouse back button leave the player
 | **Back to Player** (top left)                    | The video returns to the full player and playback goes on                                                                                |
 | **Stop Playback and Close** (top right)          | Stops the playback and closes the window; closing the window the usual way does the same                                                 |
 | **Pause** or **Resume**, **Mute** or **Unmute** | Bottom panel buttons that pause or resume and mute or unmute                                                                             |
-| Timeline (bottom)                                | Seeks; the time beside it is elapsed and total, or only elapsed when the window is narrower than 20 grid units (about 360 px with the default font) |
+| **Skip Back 10 Seconds**, **Skip Forward 10 Seconds** | On each side of **Pause** from 22 grid units (about 400 px with the default font) wide; the Left and Right keys do the same at any size, unless the volume slider has the focus |
+| Volume slider                                    | Beside **Mute** from 28 grid units (about 500 px with the default font) wide; with the focus on it, the arrow keys change the volume |
+| Timeline (bottom)                                | Seeks, with a mark where each chapter but the first starts; the time beside it is elapsed and total, or only elapsed when the window is narrower than 20 grid units (about 360 px with the default font) |
 | Space                                            | Pause or resume; a click on the video does not                                                                                           |
 | Double click on the video, Ctrl+Shift+P          | Return to the full player with playback going on                                                                                         |
 
@@ -690,7 +692,7 @@ To skip intros without pressing **Skip**, switch on **Skip Intros Automatically*
 
 ### Jump between chapters
 
-Chapters come from the server. Each one but the first is a mark on the timeline, and the box over the timeline names the chapter under the pointer, as the drag preview does. The **Chapters** submenu of **More Actions** lists them with their time. PgUp and PgDown step between them. PgDown goes to the start of the current chapter when you are more than 3 seconds into it. Chapters have no images.
+Chapters come from the server. Each one but the first is a mark on the timeline, and the box over the timeline names the chapter under the pointer, as the drag preview does. The **Chapters** submenu of **More Actions** lists them with their time. **Previous Chapter** and **Next Chapter** in the bottom panel, or PgDown and PgUp, step between them. **Previous Chapter** goes to the start of the current chapter when you are more than 3 seconds into it, and **Next Chapter** is disabled in the last one. Chapters have no images.
 
 ### Choose a quality
 

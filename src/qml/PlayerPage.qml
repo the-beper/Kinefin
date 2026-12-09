@@ -84,6 +84,16 @@ Kirigami.Page {
     }
     // The item's chapters, read from the player once per change rather than by each binding that needs them
     readonly property var chapters: page.player.chapters
+    // The chapter buttons show only where the volume slider beside the speaker keeps its least width after them, so that it covers none of the controls after it, whatever the font and the language; PgUp, PgDown and the Chapters menu stay. The room is the row less its other shown controls, which the chapter buttons do not change
+    readonly property bool chapterButtons: {
+        if (chapters.length === 0)
+            return false;
+        const others = [previousButton, playButton, nextButton, muteButton, endsAtLabel, audioButton, subtitlesButton, fullScreenButton, moreButton].filter(item => item.visible);
+        const taken = others.reduce((sum, item) => sum + item.width, endsAtLabel.visible ? endsAtLabel.Layout.rightMargin : 0);
+        const room = controlRow.width - taken - controlRow.spacing * others.length;
+        const slider = volumePopup.leftPadding + volumePopup.rightPadding + Kirigami.Units.gridUnit * 3 + volumeRow.spacing + volumeLevel.Layout.preferredWidth;
+        return room - 2 * (playButton.width + controlRow.spacing) >= slider;
+    }
     // An open menu or the queue panel keeps the bars up
     readonly property bool menuOpen: queuePanel.opened || audioMenu.opened || subtitlesMenu.opened || moreMenu.opened || contextMenu.opened
     // The lock keeps the bars up until it is opened again
@@ -1238,30 +1248,11 @@ Kirigami.Page {
                             color: Qt.alpha(Kirigami.Theme.highlightColor, 0.35)
                             Accessible.ignored: true
                         }
-                        // A thin cut in the groove where each chapter but the first starts, at the handle's middle for that time; the one under the handle hides with it, and the bar's own tick marks stay off
-                        Item {
-                            id: chapterMarks
-                            // Read once here: the player notifies its duration with every position
-                            readonly property real duration: page.player.durationTicks
-                            anchors.fill: parent
-                            Kirigami.Theme.colorSet: Kirigami.Theme.Window
-                            Kirigami.Theme.inherit: false
-                            Accessible.ignored: true
-                            Repeater {
-                                model: page.chapters
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    readonly property real fraction: chapterMarks.duration > 0 ? Math.min(1, modelData.startTicks / chapterMarks.duration) : 0
-                                    readonly property real middle: timeline.leftPadding + timeline.handle.width / 2 + (timeline.mirrored ? 1 - fraction : fraction) * (timeline.availableWidth - timeline.handle.width)
-                                    objectName: "playerChapterMark"
-                                    visible: fraction > 0 && Math.abs(middle - timeline.handle.x - timeline.handle.width / 2) > timeline.handle.width / 2
-                                    x: Math.round(middle)
-                                    y: Math.round(timeline.topPadding + (timeline.availableHeight - height) / 2)
-                                    width: 1
-                                    height: Kirigami.Units.smallSpacing * 2
-                                    color: Kirigami.Theme.backgroundColor
-                                }
-                            }
+                        ChapterMarks {
+                            slider: timeline
+                            chapters: page.chapters
+                            duration: page.player.durationTicks
+                            markName: "playerChapterMark"
                         }
                         // A faint copy of the handle where a click would seek, under the pointer and kept to the groove, over the bands and marks; gone while the handle is dragged and near the real handle, which the style paints in the background, under every child
                         Rectangle {
@@ -1384,15 +1375,27 @@ Kirigami.Page {
                     }
                 }
                 RowLayout {
+                    id: controlRow
                     objectName: "playerControlRow"
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
                     OsdButton {
+                        id: previousButton
                         objectName: "playerPreviousButton"
                         visible: page.player.hasPrevious
                         icon.name: "media-skip-backward"
                         text: KI18n.i18n("Previous")
                         onClicked: page.skipPrevious()
+                    }
+                    OsdButton {
+                        objectName: "playerPreviousChapterButton"
+                        visible: page.chapterButtons
+                        // As the timeline: a step is a seek
+                        enabled: page.player.canSeek
+                        // Not media-seek-backward, which is Rewind in the remote sessions
+                        icon.name: "go-previous-skip"
+                        text: KI18n.i18nc("@action:button", "Previous Chapter")
+                        onClicked: { page.player.stepChapter(-1); page.wakeChrome(); }
                     }
                     OsdButton {
                         id: playButton
@@ -1403,6 +1406,16 @@ Kirigami.Page {
                         onClicked: page.togglePlayback()
                     }
                     OsdButton {
+                        objectName: "playerNextChapterButton"
+                        visible: page.chapterButtons
+                        // The last chapter has none after it, one second early as in chapterStepTarget (PlayerController.cpp), which counts a seek that lands just short of a start as there
+                        enabled: page.player.canSeek && page.chapters.length > 0 && page.player.positionTicks + 10000000 < page.chapters[page.chapters.length - 1].startTicks
+                        icon.name: "go-next-skip"
+                        text: KI18n.i18nc("@action:button", "Next Chapter")
+                        onClicked: { page.player.stepChapter(1); page.wakeChrome(); }
+                    }
+                    OsdButton {
+                        id: nextButton
                         objectName: "playerNextButton"
                         visible: page.player.hasNext
                         icon.name: "media-skip-forward"
@@ -1437,6 +1450,7 @@ Kirigami.Page {
                         Layout.fillWidth: true
                     }
                     Controls.Label {
+                        id: endsAtLabel
                         objectName: "playerEndsAtLabel"
                         // The icon-only row of a narrow window has no room for it
                         visible: text.length > 0 && !page.narrow
@@ -1466,6 +1480,7 @@ Kirigami.Page {
                         onClicked: subtitlesMenu.open()
                     }
                     OsdButton {
+                        id: fullScreenButton
                         objectName: "playerFullScreenButton"
                         icon.name: page.fullScreen ? "view-restore" : "view-fullscreen"
                         text: page.fullScreenText
