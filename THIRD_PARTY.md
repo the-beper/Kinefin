@@ -37,9 +37,8 @@ The manifest, `build/flatpak/io.github.the_beper.Kinefin.yml`, builds these from
 | [libass](https://github.com/libass/libass) | 0.17.5 | Styled subtitles in mpv | ISC |
 | [uchardet](https://www.freedesktop.org/wiki/Software/uchardet/) | 0.0.8 | Character set detection of subtitle files in mpv | MPL-1.1 OR GPL-2.0-or-later OR LGPL-2.1-or-later |
 | [QtKeychain](https://github.com/frankosterfeld/qtkeychain) | 0.18.0 | The token store (libsecret in the Flatpak, KWallet or the Secret Service in a native build); the runtime does not ship it | BSD-3-Clause |
-| [mpvqt](https://invent.kde.org/libraries/mpvqt) | 1.2.1 | The Qt Quick item that shows mpv's video; compiled into Kinefin, not installed on its own | LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL |
 
-A native build takes the same libraries from the system, except mpvqt, which CMake always fetches at the pinned version.
+A native build takes the same libraries from the system.
 
 ## Bundled in the AppImage
 
@@ -64,7 +63,7 @@ The GPU drivers are the host's, as [CONTRIBUTING.md](CONTRIBUTING.md#appimage) e
 
 | Files | From | Changed | License |
 | --- | --- | --- | --- |
-| `third_party/mpvqt/mpvrenderer.{h,cpp}`, `third_party/mpvqt/mpvcontroller.cpp` | mpvqt 1.2.1 | Yes: the renderer and the controller replace mpvqt's own at configure time | LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL |
+| `third_party/mpvqt/` | [mpvqt](https://invent.kde.org/libraries/mpvqt) 1.2.1, the Qt Quick item that shows mpv's video, compiled into Kinefin and never installed | Yes: the renderer (`mpvrenderer.{h,cpp}`) and the controller (`mpvcontroller.cpp`), with the changes listed at the top of each file; the other files are unchanged | LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL |
 | `third_party/openscreen/*.der` | The Cast and Eureka root certificates of Chromium's [Open Screen](https://chromium.googlesource.com/openscreen/), where the certificate chain of a Google Cast device must end ([details](third_party/openscreen/README.md)) | No | BSD-3-Clause, The Chromium Authors |
 | `third_party/wayland/xx-pip-v1.xml` | KWin's picture-in-picture Wayland protocol, which the KDE runtime does not ship | No | MIT, Vlad Zahorodnii |
 

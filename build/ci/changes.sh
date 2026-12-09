@@ -19,7 +19,7 @@ is_doc() {
 # Packaging inputs: every source that can change the build artifact, including C++ and headers, dependencies, shell scripts, resources, translation catalogs and CI/configuration.
 is_packaging() {
     case $1 in
-        build/* | .github/* | cmake/* | CMakeLists.txt | */CMakeLists.txt | src/* | data/* | po/* | REUSE.toml | LICENSES/*) return 0 ;;
+        build/* | .github/* | cmake/* | CMakeLists.txt | */CMakeLists.txt | src/* | third_party/* | data/* | po/* | REUSE.toml | LICENSES/*) return 0 ;;
     esac
     return 1
 }

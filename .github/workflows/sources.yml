@@ -1,6 +1,6 @@
 name: Sources
 
-# Weekly, and on demand: fails when a module of the Flatpak manifest that carries an x-checker-data marker has a newer upstream release (what it does on a moved tag or an unreachable upstream is not verified). It only reads: the manifest is never edited and nothing is pushed. No pull request trigger, so a flaky upstream never blocks a merge. The checker image is pinned by digest and bumped by hand
+# Weekly, and on demand: fails when a module of the Flatpak manifest that carries an x-checker-data marker, or the mpvqt vendored in third_party/mpvqt, has a newer upstream release (what the manifest check does on a moved tag or an unreachable upstream is not verified). It only reads: the manifest is never edited and nothing is pushed. No pull request trigger, so a flaky upstream never blocks a merge. The checker image is pinned by digest and bumped by hand
 on:
   schedule:
     - cron: "41 5 * * 1"
@@ -23,3 +23,7 @@ jobs:
         uses: docker://ghcr.io/flathub/flatpak-external-data-checker@sha256:67795ba22a8bd5d895ba28817face1388fc29cec3843b39d90d2efe72f2d08cc
         with:
           args: --check-outdated build/flatpak/io.github.the_beper.Kinefin.yml
+
+      - name: Check the vendored mpvqt for a newer release
+        if: ${{ !cancelled() }}
+        run: python3 -I build/ci/check_mpvqt_release.py

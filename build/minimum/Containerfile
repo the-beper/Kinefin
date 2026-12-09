@@ -6,7 +6,7 @@ FROM docker.io/library/ubuntu:26.04
 #   - Since Qt 6.10 QtWaylandClient is part of qtbase: its CMake packages and Qt's copy of xdg-shell.xml are in `qt6-base-dev`, its private headers (color-management-v1 included) in `qt6-base-private-dev` and qtwaylandscanner in `qt6-base-dev-tools`; with wayland-scanner (`libwayland-bin`) the picture-in-picture surface and the HDR output build ON, which check.sh requires (KINEFIN_REQUIRE_WAYLAND_FEATURES)
 #   - The offscreen platform plugin is in `libqt6gui6`, which `qt6-base-dev` pulls in
 #   - Recommends are not installed, as with install_weak_deps=False in the Fedora image, so every QML module that the UI tests and qmllint load is listed
-#   - `ca-certificates` lets FetchContent download the pinned mpvqt tarball over HTTPS, and with `zstd` actions/cache compresses the compiler cache in CI as it does in the Fedora image
+#   - `ca-certificates` lets git, which actions/checkout runs inside the container, reach GitHub over HTTPS, and with `zstd` actions/cache compresses the compiler cache in CI as it does in the Fedora image
 #   - `dbus-run-session` is in `dbus-daemon`, its session.conf in `dbus-session-bus-common`
 #   - The Breeze icons are `kf6-breeze-icon-theme`, the org.kde.desktop style is `qml6-module-org-kde-desktop`
 #   - `locales` and `locale-gen it_IT.UTF-8` give the locale that the translation UI test runs under: glibc ignores LANGUAGE under the C locale

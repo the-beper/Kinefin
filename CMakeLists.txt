@@ -38,40 +38,34 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 qt_standard_project_setup(REQUIRES 6.10)
 # The QML files are flattened with resource aliases, so there is no extra directory whose qmldir the new behaviour of this policy would generate; set after the setup call, which turns on the policies of the Qt it requires
 qt_policy(SET QTP0004 OLD)
-set(KINEFIN_MPVQT_URL "https://download.kde.org/stable/mpvqt/mpvqt-1.2.1.tar.xz"
-    CACHE STRING "URL of the pinned mpvqt 1.2.1 tarball (see the Flatpak manifest)")
-include(FetchContent)
-# The hashes of the vendored sources are part of the patch step, so an edit of third_party/mpvqt reaches an existing build tree too
-file(SHA256 ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mpvqt/mpvrenderer.cpp KINEFIN_MPVQT_RENDERER_CPP)
-file(SHA256 ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mpvqt/mpvrenderer.h KINEFIN_MPVQT_RENDERER_H)
-file(SHA256 ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mpvqt/mpvcontroller.cpp KINEFIN_MPVQT_CONTROLLER_CPP)
-FetchContent_Declare(mpvqt
-    URL "${KINEFIN_MPVQT_URL}"
-    URL_HASH SHA256=6ff5f56a0edd8248073446e5cc038f47d4b17c46b6af43cf438123d0ac911189
-    # The renderer and controller sources of third_party/mpvqt replace the tarball's (the build image has no patch tool); copy_if_different keeps a repeated populate harmless. A new mpvqt version needs each of them diffed against its own copy first
-    PATCH_COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mpvqt/mpvrenderer.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mpvqt/mpvrenderer.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mpvqt/mpvcontroller.cpp
-        <SOURCE_DIR>/src/
-    # mpvqt 1.2.1 extracts its metatypes only with ECM 6.27 or newer; without them the type registrar of kinefin_ui cannot find MpvAbstractItem, the base of MpvVideoItem (the minimum image has ECM 6.24)
-    COMMAND ${CMAKE_COMMAND} -DFILE=<SOURCE_DIR>/src/CMakeLists.txt -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/MpvQtMetatypes.cmake
-    COMMAND ${CMAKE_COMMAND} -E echo "vendored mpvqt sources ${KINEFIN_MPVQT_RENDERER_CPP} ${KINEFIN_MPVQT_RENDERER_H} ${KINEFIN_MPVQT_CONTROLLER_CPP}"
+
+# mpvqt, vendored in third_party/mpvqt (version and changes in THIRD_PARTY.md): Kinefin changes its renderer and controller, so a system mpvqt cannot replace it. A static library with no install rules, so nothing collides with a distribution's own mpvqt
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBMPV REQUIRED IMPORTED_TARGET mpv)
+add_library(MpvQt STATIC
+    third_party/mpvqt/mpvabstractitem.cpp
+    third_party/mpvqt/mpvabstractitem.h
+    third_party/mpvqt/mpvabstractitem_p.h
+    third_party/mpvqt/mpvcontroller.cpp
+    third_party/mpvqt/mpvcontroller.h
+    third_party/mpvqt/mpvcontroller_p.h
+    third_party/mpvqt/mpvrenderer.cpp
+    third_party/mpvqt/mpvrenderer.h
 )
-set(BUILD_SHARED_LIBS OFF)
-if(POLICY CMP0169)
-    cmake_policy(SET CMP0169 OLD)
-endif()
-FetchContent_GetProperties(mpvqt)
-if(NOT mpvqt_POPULATED)
-    FetchContent_Populate(mpvqt)
-    # The patched mpvqt extracts its metatypes with any ECM and installs them into this directory, which ECM before 6.27 does not name
-    if(NOT KDE_INSTALL_QTMETATYPESDIR)
-        set(KDE_INSTALL_QTMETATYPESDIR "${KDE_INSTALL_LIBDIR}/metatypes")
-    endif()
-    add_subdirectory(${mpvqt_SOURCE_DIR} ${mpvqt_BINARY_DIR} EXCLUDE_FROM_ALL)
-endif()
-unset(BUILD_SHARED_LIBS)
+add_library(MpvQt::MpvQt ALIAS MpvQt)
+include(GenerateExportHeader)
+generate_export_header(MpvQt BASE_NAME MpvQt EXPORT_FILE_NAME ${CMAKE_CURRENT_BINARY_DIR}/mpvqt/mpvqt_export.h)
+# The CamelCase headers that Kinefin includes, as an installed mpvqt has them
+include(ECMGenerateHeaders)
+ecm_generate_headers(MpvQt_HEADERS
+    HEADER_NAMES MpvAbstractItem MpvController
+    RELATIVE third_party/mpvqt
+    OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/mpvqt
+)
+target_include_directories(MpvQt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mpvqt ${CMAKE_CURRENT_BINARY_DIR}/mpvqt)
+target_link_libraries(MpvQt PUBLIC Qt6::Quick PkgConfig::LIBMPV)
+# The type registrar of kinefin_ui needs MpvAbstractItem, the base of MpvVideoItem
+qt_extract_metatypes(MpvQt)
 
 add_library(kinefin_core STATIC
     src/app/ColorSchemeSetting.cpp
@@ -257,9 +251,6 @@ add_library(kinefin_player STATIC
 target_compile_definitions(kinefin_player PRIVATE TRANSLATION_DOMAIN="kinefin")
 target_include_directories(kinefin_player PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(kinefin_player PUBLIC kinefin_core MpvQt::MpvQt Qt6::Gui)
-if(mpvqt_BINARY_DIR)
-    target_include_directories(kinefin_player PRIVATE ${mpvqt_BINARY_DIR}/src)
-endif()
 # The QML module registers SyncPlayController as a foreign type: its type registrar needs this library's metatypes
 qt_extract_metatypes(kinefin_player)
 

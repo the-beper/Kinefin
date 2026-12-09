@@ -134,12 +134,7 @@ modules:
               url-template: https://www.freedesktop.org/software/uchardet/releases/uchardet-$version.tar.xz
 
   # Gamepad input (after the first release) needs no SDL3 module: org.kde.Platform 6.11 ships SDL 3.2.30.
-  # mpvqt is NOT a standalone module: the app's root CMakeLists vendors it via FetchContent
-  # and the build sandbox has no network to fetch with, so the kinefin module below carries
-  # the exact pinned tarball as a local file source (downloaded by flatpak-builder on the
-  # host) and points the KINEFIN_MPVQT_URL cache var at it. Building it as a module would be
-  # pointless anyway: the manifest's global cleanup removes /include and /lib/cmake, so an
-  # app-side find_package(MpvQt) could never see it.
+  # mpvqt has no module: Kinefin vendors it in third_party/mpvqt with its own changes, and builds it as part of the kinefin module
 
   # Qt WebSockets and kirigami-addons (FormCard) have no module: org.kde.Platform 6.11 ships both, and a copy in /app would shadow the runtime's and tie it to one Qt patch release
 
@@ -165,8 +160,6 @@ modules:
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
       - -DBUILD_TESTING=OFF
-      # Vendored mpvqt (the file source below), pinned by both the flatpak-builder source hash and CMake's URL_HASH: the root CMakeLists.txt adds it EXCLUDE_FROM_ALL, so its install rules never run and nothing from mpvqt lands in /app
-      - -DKINEFIN_MPVQT_URL=file:///run/build/kinefin/mpvqt-1.2.1.tar.xz
     # The translations are compiled by the CMake install (ECM PO), no extra step needed here.
     # The scalable SVG stays for native installs, but appstreamcli compose (glycin) fails on SVG icons, so the Flatpak icon bundle must be pure raster: the SVG is removed from the /app icon tree only in this context.
     post-install:
@@ -176,14 +169,3 @@ modules:
       - type: dir
         path: ../..
         skip: [.git, dist]
-      # The exact mpvqt the engine vendors: copied into /run/build/kinefin, and only
-      # read there (the configure-time FetchContent never needs the network from the
-      # sandbox).
-      - type: file
-        url: https://download.kde.org/stable/mpvqt/mpvqt-1.2.1.tar.xz
-        sha256: 6ff5f56a0edd8248073446e5cc038f47d4b17c46b6af43cf438123d0ac911189
-        dest-filename: mpvqt-1.2.1.tar.xz
-        x-checker-data:
-          type: anitya
-          project-id: 370634
-          url-template: https://download.kde.org/stable/mpvqt/mpvqt-$version.tar.xz

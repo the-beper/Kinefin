@@ -55,9 +55,15 @@ class ChangeSelection(unittest.TestCase):
         self.assertIn("code=true packaging=true", self.selection())
 
     def test_a_cmake_module_change_requires_the_packaging_job(self) -> None:
-        self.write("cmake/FindLibmpv.cmake", "# changed\n")
+        self.write("cmake/KinefinTests.cmake", "# changed\n")
         self.git("add", ".")
         self.git("commit", "-qm", "cmake module")
+        self.assertIn("code=true packaging=true", self.selection())
+
+    def test_a_vendored_source_change_requires_the_packaging_job(self) -> None:
+        self.write("third_party/mpvqt/mpvrenderer.cpp", "// changed\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "vendored mpvqt")
         self.assertIn("code=true packaging=true", self.selection())
 
     def test_readme_only_change_can_skip_both(self) -> None:

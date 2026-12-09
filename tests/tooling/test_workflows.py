@@ -215,6 +215,8 @@ class Workflows(unittest.TestCase):
         self.assertEqual(set(jobs), {"outdated"})
         self.assertEqual(permissions_of(jobs["outdated"]), {"contents": "read"})
 
+        # The vendored mpvqt has no manifest source: its own step stands for the checker's marker
+        self.assertIn("python3 -I build/ci/check_mpvqt_release.py", [run_of(step).strip() for step in steps_of(jobs["outdated"])])
         checks = [step for step in steps_of(jobs["outdated"]) if "uses: docker://" in step]
         self.assertEqual(len(checks), 1)
         self.assertRegex(checks[0], r"(?m)^(?: {8})?uses: docker://ghcr\.io/flathub/flatpak-external-data-checker@sha256:[0-9a-f]{64}$")

@@ -23,9 +23,15 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Kinefin contributors"
 SPDX-License-Identifier = "CC0-1.0"
 
-# The vendored mpvqt renderer and controller sources are LGPL, not GPL (copied over the fetched mpvqt tree at configure time)
+# The vendored mpvqt is LGPL, not GPL; the second table, which REUSE applies over the first, names the files with Kinefin changes
 [[annotations]]
 path = "third_party/mpvqt/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2023 George Florea Bănuș <georgefb899@gmail.com>"
+SPDX-License-Identifier = "LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL"
+
+[[annotations]]
+path = ["third_party/mpvqt/mpvrenderer.cpp", "third_party/mpvqt/mpvrenderer.h", "third_party/mpvqt/mpvcontroller.cpp"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2023 George Florea Bănuș <georgefb899@gmail.com>", "2026 Kinefin contributors"]
 SPDX-License-Identifier = "LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL"

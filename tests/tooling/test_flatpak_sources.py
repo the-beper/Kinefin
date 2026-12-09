@@ -49,7 +49,7 @@ class FlatpakSourcesTest(unittest.TestCase):
         original = self.manifest.read_bytes()
         result = self.run_verify()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("8 immutable or approved local sources", result.stdout)
+        self.assertIn("7 immutable or approved local sources", result.stdout)
         self.assertEqual(self.manifest.read_bytes(), original)
 
     def test_the_kinefin_module_builds_the_checkout_not_a_git_source(self) -> None:
@@ -90,8 +90,13 @@ class FlatpakSourcesTest(unittest.TestCase):
                 self.fails("missing value for sha256" if not bad else "downloaded sources require a nonzero lowercase SHA-256")
 
     def test_file_sources_are_audited_not_just_archives(self) -> None:
-        self.replace("sha256: 6ff5f56a0edd8248073446e5cc038f47d4b17c46b6af43cf438123d0ac911189", "sha256: absent")
+        self.replace("      - type: archive\n        url: https://github.com/frankosterfeld/qtkeychain", "      - type: file\n        url: https://github.com/frankosterfeld/qtkeychain")
+        self.replace("sha256: 837af59f2b950760a73eff81ccae817f7d3051183b447438dc610bb984a41691", "sha256: absent")
         self.fails("downloaded sources require a nonzero lowercase SHA-256")
+
+    def test_the_kinefin_module_downloads_nothing_beside_the_checkout(self) -> None:
+        self.replace("        skip: [.git, dist]\n", "        skip: [.git, dist]\n      - type: file\n        url: https://download.kde.org/stable/mpvqt/mpvqt-1.2.1.tar.xz\n        sha256: " + "a" * 64 + "\n")
+        self.fails("the Kinefin module builds the checked-out tree only")
 
     def test_non_https_or_ambiguous_source_url_rejected(self) -> None:
         original = self.manifest.read_text(encoding="utf-8")
@@ -127,6 +132,11 @@ class FlatpakSourcesTest(unittest.TestCase):
 
     def test_missing_application_source_is_rejected(self) -> None:
         self.replace("      - type: dir\n        path: ../..\n        skip: [.git, dist]", "      # application source missing")
+        self.fails("empty sources list")
+
+    def test_a_second_application_source_is_rejected(self) -> None:
+        checkout = "      - type: dir\n        path: ../..\n        skip: [.git, dist]"
+        self.replace(checkout, checkout + "\n" + checkout)
         self.fails("expected exactly one approved Kinefin application source")
 
 

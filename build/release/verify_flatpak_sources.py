@@ -202,9 +202,7 @@ def check(manifest: str) -> int:
             if not SHA256.fullmatch(checksum) or set(checksum) == {"0"}:
                 source.fail("downloaded sources require a nonzero lowercase SHA-256")
             if source.app_module:
-                # The Kinefin module also contains a pinned mpvqt archive.
-                if source.kind != "file":
-                    source.fail("unexpected source in the application module")
+                source.fail("the Kinefin module builds the checked-out tree only")
     if local_directories != 1:
         raise SourceError("expected exactly one approved Kinefin application source")
     return len(sources)
