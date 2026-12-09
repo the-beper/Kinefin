@@ -84,6 +84,8 @@ Kirigami.Page {
     }
     // The item's chapters, read from the player once per change rather than by each binding that needs them
     readonly property var chapters: page.player.chapters
+    // Narrower, the volume slider beside the speaker would cover Audio; PgUp, PgDown and the Chapters menu stay
+    readonly property bool chapterButtons: chapters.length > 0 && availableWidth >= Kirigami.Units.gridUnit * 27
     // An open menu or the queue panel keeps the bars up
     readonly property bool menuOpen: queuePanel.opened || audioMenu.opened || subtitlesMenu.opened || moreMenu.opened || contextMenu.opened
     // The lock keeps the bars up until it is opened again
@@ -1395,12 +1397,31 @@ Kirigami.Page {
                         onClicked: page.skipPrevious()
                     }
                     OsdButton {
+                        objectName: "playerPreviousChapterButton"
+                        visible: page.chapterButtons
+                        // As the timeline: a step is a seek
+                        enabled: page.player.canSeek
+                        // Not media-seek-backward, which is Rewind in the remote sessions
+                        icon.name: "go-previous-skip"
+                        text: KI18n.i18nc("@action:button", "Previous Chapter")
+                        onClicked: { page.player.stepChapter(-1); page.wakeChrome(); }
+                    }
+                    OsdButton {
                         id: playButton
                         objectName: "playerPauseButton"
                         text: page.pauseText
                         icon.name: page.pauseIcon
                         enabled: page.canTogglePause
                         onClicked: page.togglePlayback()
+                    }
+                    OsdButton {
+                        objectName: "playerNextChapterButton"
+                        visible: page.chapterButtons
+                        // The last chapter has none after it, one second early as in chapterStepTarget (PlayerController.cpp), which counts a seek that lands just short of a start as there
+                        enabled: page.player.canSeek && page.chapters.length > 0 && page.player.positionTicks + 10000000 < page.chapters[page.chapters.length - 1].startTicks
+                        icon.name: "go-next-skip"
+                        text: KI18n.i18nc("@action:button", "Next Chapter")
+                        onClicked: { page.player.stepChapter(1); page.wakeChrome(); }
                     }
                     OsdButton {
                         objectName: "playerNextButton"

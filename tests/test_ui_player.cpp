@@ -1029,6 +1029,92 @@ class TestUiPlayer : public UiTestCase {
             QVERIFY(item->property("text").toString() != QLatin1String("Stop"));
     }
 
+    // An item with chapters has Previous Chapter and Next Chapter on each side of Pause, inside Previous and Next; Next Chapter is off in the last chapter
+    void playerChapterButtonsStepTheChapters()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        QQuickItem *previousChapter = ui.item(QStringLiteral("playerPreviousChapterButton"));
+        QQuickItem *nextChapter = ui.item(QStringLiteral("playerNextChapterButton"));
+        QQuickItem *pause = ui.item(QStringLiteral("playerPauseButton"));
+        QQuickItem *previous = ui.item(QStringLiteral("playerPreviousButton"));
+        QQuickItem *next = ui.item(QStringLiteral("playerNextButton"));
+        QVERIFY(previousChapter && nextChapter && pause && previous && next);
+        // None without chapters
+        QVERIFY(!previousChapter->isVisible() && !nextChapter->isVisible());
+        stub.chapters = {playerChapter(QStringLiteral("Opening"), 0, QStringLiteral("00:00:00")),
+                         playerChapter(QStringLiteral("Heist"), 1800, QStringLiteral("00:30:00")),
+                         playerChapter(QStringLiteral("Ending"), 5400, QStringLiteral("01:30:00"))};
+        stub.currentChapter = 1;
+        stub.hasPrevious = true;
+        stub.hasNext = true;
+        Q_EMIT stub.chaptersChanged();
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(previousChapter->isVisible() && nextChapter->isVisible());
+        QTRY_VERIFY(previous->isVisible() && next->isVisible());
+        QCOMPARE(previousChapter->property("text").toString(), QStringLiteral("Previous Chapter"));
+        QCOMPARE(nextChapter->property("text").toString(), QStringLiteral("Next Chapter"));
+        // Previous, Previous Chapter, Pause, Next Chapter, Next, each clear of the next, all on the panel, in a narrow window too
+        QQuickItem *bottom = ui.item(QStringLiteral("playerBottomBar"));
+        QVERIFY(bottom);
+        const auto inOrder = [&] {
+            const QList<QQuickItem *> row{previous, previousChapter, pause, nextChapter, next};
+            for (qsizetype i = 0; i < row.size(); ++i) {
+                const QRectF rect = sceneRect(row.at(i));
+                if (rect.width() <= 0 || !sceneRect(bottom).contains(rect))
+                    return false;
+                if (i > 0 && sceneRect(row.at(i - 1)).right() > rect.left())
+                    return false;
+            }
+            const QQuickItem *more = ui.item(QStringLiteral("playerMoreButton"));
+            return more && sceneRect(bottom).contains(sceneRect(more))
+                   && sceneRect(next).right() <= sceneRect(more).left();
+        };
+        QTRY_VERIFY(inOrder());
+        const int chapterWidth = int(std::ceil(gridUnitOf(ui) * 27));
+        QVERIFY(ui.opensWindowOfWidth(chapterWidth));
+        QTRY_VERIFY(page->property("narrow").toBool());
+        QTRY_VERIFY(inOrder());
+        // Narrower, the volume slider needs their room: the keys and the Chapters menu stay
+        QVERIFY(ui.opensWindowOfWidth(ui.window->minimumWidth()));
+        QTRY_VERIFY(!previousChapter->isVisible() && !nextChapter->isVisible());
+        QVERIFY(ui.opensWindowOfWidth(1000));
+        QTRY_VERIFY(previousChapter->isVisible() && nextChapter->isVisible());
+        // They step the chapters
+        stub.calls.clear();
+        ui.clickCenter(previousChapter);
+        ui.clickCenter(nextChapter);
+        QTRY_COMPARE(stub.calls, QStringList({QStringLiteral("stepChapter -1"),
+                                              QStringLiteral("stepChapter 1")}));
+        // The last chapter has nothing after it, from a second before its start
+        QVERIFY(nextChapter->isEnabled());
+        stub.positionTicks = qint64(5399) * 10'000'000;
+        stub.currentChapter = 1;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!nextChapter->isEnabled());
+        QVERIFY(previousChapter->isEnabled());
+        stub.positionTicks = qint64(5398) * 10'000'000;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(nextChapter->isEnabled());
+        // Where the timeline cannot seek, neither can they
+        stub.canSeek = false;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!previousChapter->isEnabled() && !nextChapter->isEnabled());
+        stub.canSeek = true;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(previousChapter->isEnabled() && nextChapter->isEnabled());
+        stub.chapters.clear();
+        Q_EMIT stub.chaptersChanged();
+        QTRY_VERIFY(!previousChapter->isVisible() && !nextChapter->isVisible());
+    }
+
     void playerMoreMenuHoldsShuffleRepeatAndSpeed()
     {
         PlayerStub stub;
@@ -2744,7 +2830,7 @@ class TestUiPlayer : public UiTestCase {
         QTest::newRow("right to left") << true;
     }
 
-    // The volume popup stands beside the speaker on the side of the reading direction and keeps to the room there: with Previous and Next shown it covers none of the controls after it, down to the least width of the window; the two times take the same room, so the timeline stays centred either way
+    // The volume popup stands beside the speaker on the side of the reading direction and keeps to the room there: with Previous, Next and the chapter buttons shown it covers none of the controls after it, down to the least width of the window; the two times take the same room, so the timeline stays centred either way
     void playerVolumePopupLeavesTheNextControlsFree()
     {
         QFETCH(bool, rightToLeft);
@@ -2756,6 +2842,8 @@ class TestUiPlayer : public UiTestCase {
         stub.hasPrevious = true;
         stub.hasNext = true;
         stub.durationTicks = 72000000000;
+        stub.chapters = {playerChapter(QStringLiteral("Opening"), 0, QStringLiteral("00:00:00")),
+                         playerChapter(QStringLiteral("Ending"), 3600, QStringLiteral("01:00:00"))};
         Ui ui(m_home->path());
         ui.serveMovie();
         QVERIFY(ui.load());
@@ -2778,8 +2866,12 @@ class TestUiPlayer : public UiTestCase {
             return rightToLeft ? sceneRect(control).right() <= sceneRect(speaker).left()
                                : sceneRect(control).left() >= sceneRect(speaker).right();
         };
-        for (const int width : {1000, 700, ui.window->minimumWidth()}) {
+        // The narrowest window with the chapter buttons, then one without them
+        const int chapterWidth = int(std::ceil(gridUnitOf(ui) * 27));
+        for (const int width : {1000, 700, chapterWidth, ui.window->minimumWidth()}) {
             QVERIFY(ui.opensWindowOfWidth(width));
+            QTRY_COMPARE(ui.item(QStringLiteral("playerNextChapterButton"))->isVisible(),
+                         width >= chapterWidth);
             QVERIFY(QMetaObject::invokeMethod(popup, "open"));
             QTRY_VERIFY(popup->property("opened").toBool());
             QTRY_VERIFY(sceneRect(row).right() <= ui.window->width() + 1);
