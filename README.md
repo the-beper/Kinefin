@@ -55,7 +55,7 @@ Kinefin is written for Plasma instead. The interface is Kirigami and follows the
 
 - MPRIS (media keys and the Plasma media controls), KRunner search, download progress in Plasma's notifications, and the screen kept on while a video plays.
 - Keyboard shortcuts throughout, and an experimental gamepad mode.
-- English and Italian interface.
+- English, Italian and Russian interface.
 
 ### Not included
 
