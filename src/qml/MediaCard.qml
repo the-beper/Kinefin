@@ -47,7 +47,7 @@ Controls.ItemDelegate {
     property string spokenSubtitle: subtitle
     // How a library page presents the card: the height of the image area over its width (0: from `landscape`), the image fitted instead of cropped, the title and year lines, and the text footer at all
     property real imageAspect: 0
-    // A playable card of Continue Watching: a Play button shows over the poster while the mouse is over the card, and the card menu has the same action
+    // A playable card of Continue Watching or Next Up: a Play button shows over the poster while the mouse is over the card, and the card menu has the same action
     property bool quickPlay: false
     // Continue Watching: a button in the poster's corner, shown with the Play button, marks the item watched and so takes it off the row; the card menu has the same action
     property bool quickMarkWatched: false
@@ -532,7 +532,7 @@ Controls.ItemDelegate {
                 }
             }
 
-            // Only a Continue Watching card has the button
+            // Only a Continue Watching or Next Up card has the button
             Loader {
                 readonly property real diameter: Math.round(Math.min(parent.width, parent.height) * 0.4)
                 anchors.centerIn: parent

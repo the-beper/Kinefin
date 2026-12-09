@@ -297,7 +297,7 @@ Kirigami.ScrollablePage {
                         loaded: true
                         highlighted: ListView.isCurrentItem && ListView.view.activeFocus
                         onClicked: page.shell.openItem(itemId, page)
-                        quickPlay: row.kind === HomeRowsModel.ContinueWatching
+                        quickPlay: row.kind === HomeRowsModel.ContinueWatching || row.kind === HomeRowsModel.NextUp
                         onQuickPlayRequested: page.shell.playItem(itemId, resumeTicks)
                         quickMarkWatched: row.kind === HomeRowsModel.ContinueWatching
                         onMarkWatchedRequested: page.shell.setItemPlayed(itemId, true, resumeTicks, played)

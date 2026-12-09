@@ -308,7 +308,7 @@ The overflow button in the corner of a tile, a right click, a press held on a to
 
 **Shuffle** works as on the library's page (see [Movies and Shows](#movies-and-shows)), **Select Items** opens that page ready to select items (see [Select several items](#select-several-items)), **Add to Playlist…** adds the library's videos to a playlist (see [Playlists](#playlists)), **Edit Metadata…** changes the library's overview (its name is a setting of the server, which you change in the server's dashboard), **Edit Images…** opens the library's picture, the one its tile shows (see [Edit images](#edit-images)), and **Refresh Metadata…** asks the server to refresh the whole library (see [Refresh metadata](#refresh-metadata)). The Playlists tile has only **Edit Images…**, so it has no menu for a user who is not an administrator, and a tile Kinefin cannot open has none.
 
-Cards show a rating, the minutes left, a played check or the number of unplayed episodes, and a **New** chip for items added in the last 7 days that you have not played. A series card also shows its seasons, episodes and a watched-episode bar. Hovering a Continue Watching card shows a **Play** disc and a **Mark as Watched** button.
+Cards show a rating, the minutes left, a played check or the number of unplayed episodes, and a **New** chip for items added in the last 7 days that you have not played. A series card also shows its seasons, episodes and a watched-episode bar. Hovering a Continue Watching or Next Up card shows a **Play** disc (**Resume** for an item with a saved position), which plays without opening the details page; the menu of the card has the same action as its first entry. A Continue Watching card also shows a **Mark as Watched** button.
 
 The **Favorites** row, the **Libraries** tiles, the **New** chip and the library sub-tabs can be switched off in **Settings**, **Library**.
 
@@ -316,7 +316,7 @@ The **Favorites** row, the **Libraries** tiles, the **New** chip and the library
 
 The overflow button on a card, a right click, a press held on a touch screen, the Menu key or Shift+F10 open the card menu:
 
-- **Open**, **Play Now** and **Cast…** for playable items; a Continue Watching card has **Resume** and **Play from Beginning** in place of **Play Now**
+- **Open**, **Play Now** and **Cast…** for playable items; a Continue Watching or Next Up card starts with **Play** in place of **Play Now**, or with **Resume** and has **Play from Beginning** in place of **Play Now** when it has a saved position
 - **Go to Series** on an episode
 - **Play Next** and **Add to Queue**
 - **Add to Favorites** or **Remove from Favorites**
@@ -570,7 +570,7 @@ An episode played on its own is not added to the queue. The player still lets yo
 
 ## Play
 
-To play, press **Play** or **Resume** on a card or details page, or press Return on a focused card. Kinefin direct-plays the file when the server allows it and the file passes the device rules. Otherwise the server transcodes. **Media Info** and the player's **Playback Info** panel show which one is happening. A file that is a playlist, such as an `.m3u` or `.pls` file in a library, does not play: Kinefin plays only the stream the server sends and never opens the addresses listed in it.
+To play, press **Play** or **Resume** on a card or details page. Kinefin direct-plays the file when the server allows it and the file passes the device rules. Otherwise the server transcodes. **Media Info** and the player's **Playback Info** panel show which one is happening. A file that is a playlist, such as an `.m3u` or `.pls` file in a library, does not play: Kinefin plays only the stream the server sends and never opens the addresses listed in it.
 
 The video fills the window. The controls float over it: a line at the top and a rounded panel at the bottom, with the picture visible around them. They appear when you move the pointer, tap the video or press one of the player's keys other than Space, and hide 3 seconds later, together with the pointer. They stay while the video opens or plays on another device, while playback is paused, while the pointer rests on them and while a menu is open. Once a pause ends they go after a second, unless you moved the pointer, clicked or pressed another key in the last 3 seconds. Playback, volume and full screen commands from other Jellyfin clients, media keys and gamepad buttons do not bring them up; arrows and other navigation input from a gamepad or another client do, as keys do. A pause from any of them keeps the controls up while it lasts.
 
