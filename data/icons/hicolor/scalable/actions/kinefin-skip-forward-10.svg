@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Kinefin contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+  <!-- Skip forward ten seconds: the arrow of kinefin-skip-back-10.svg mirrored, the number as it is, original vector artwork on the 22 px grid; the current-color-scheme stylesheet lets KIconLoader recolour it like a Breeze icon -->
+  <style type="text/css" id="current-color-scheme">.ColorScheme-Text { color:#232629; }</style>
+  <g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(22 0) scale(-1 1)">
+      <path d="M6.4 7.4A6.5 6.5 0 1 0 11 5.5"/>
+      <path d="M11 3.5L8.5 5.5L11 7.5"/>
+    </g>
+    <path d="M7 10.5L8.5 9.5V14.5"/>
+    <ellipse cx="13.5" cy="12" rx="2" ry="2.5"/>
+  </g>
+</svg>

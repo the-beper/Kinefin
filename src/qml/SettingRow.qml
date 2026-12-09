@@ -60,6 +60,8 @@ Loader {
                     return KI18n.i18n("In the full player. A double click toggles full screen whether this is on or off");
                 case "newBadge":
                     return KI18n.i18n("Items added within the last 7 days are marked New until they are played");
+                case "cardGrow":
+                    return KI18n.i18n("Also the card with the keyboard focus. The highlight stays whether this is on or off");
                 case "themeSongs":
                     return KI18n.i18n("Plays the item’s theme songs while its details page is open");
                 case "themeVideos":

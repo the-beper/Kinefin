@@ -1661,6 +1661,11 @@ class TestUiMiniPlayer : public UiTestCase {
         QVERIFY(back && forward && volume);
         QTRY_VERIFY(back->isVisible() && forward->isVisible() && volume->isVisible());
         QCOMPARE(back->property("text").toString(), QStringLiteral("Skip Back 10 Seconds"));
+        // The app's own icons of a step in time, not Breeze's previous and next
+        QCOMPARE(QQmlProperty(back, QStringLiteral("icon.name")).read().toString(),
+                 QStringLiteral("kinefin-skip-back-10"));
+        QCOMPARE(QQmlProperty(forward, QStringLiteral("icon.name")).read().toString(),
+                 QStringLiteral("kinefin-skip-forward-10"));
         QCOMPARE(forward->property("text").toString(), QStringLiteral("Skip Forward 10 Seconds"));
         QCOMPARE(volume->property("value").toDouble(), 50.0);
         QCOMPARE(volume->property("to").toDouble(), 100.0);
@@ -1710,6 +1715,29 @@ class TestUiMiniPlayer : public UiTestCase {
             return shown;
         };
         QTRY_COMPARE(shownMarks(), 2);
+        // A chapter every five seconds would draw a comb: the marks left stand apart, the first one past the start included
+        QVariantList dense;
+        for (int start = 0; start < 600; start += 5)
+            dense.append(playerChapter(QStringLiteral("Part"), start, QStringLiteral("00:00")));
+        stub.chapters = dense;
+        Q_EMIT stub.chaptersChanged();
+        const auto markPlaces = [timeline] {
+            QList<qreal> places;
+            for (QQuickItem *mark : allItems(timeline)) {
+                if (mark->objectName() == QLatin1String("pictureInPictureChapterMark")
+                    && mark->isVisible())
+                    places.append(mark->x());
+            }
+            std::sort(places.begin(), places.end());
+            return places;
+        };
+        QTRY_VERIFY(markPlaces().size() > 10);
+        const QList<qreal> places = markPlaces();
+        QVERIFY2(places.size() < dense.size() - 1, qPrintable(QString::number(places.size())));
+        for (qsizetype i = 1; i < places.size(); ++i)
+            QVERIFY2(
+                places.at(i) - places.at(i - 1) >= 3,
+                qPrintable(QStringLiteral("%1 then %2").arg(places.at(i - 1)).arg(places.at(i))));
         QCOMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("pip"));
     }
 
