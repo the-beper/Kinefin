@@ -1794,6 +1794,59 @@ class TestUiMiniPlayer : public UiTestCase {
                 {QStringLiteral("selected"), selected}};
     }
 
+    // At every size the wheel over the window, the timeline included, steps the volume and never seeks, and M, plus and minus work as in the full player
+    void pictureInPictureWheelAndKeysSetTheVolume()
+    {
+        PlayerStub stub;
+        stub.volume = 50;
+        stub.canSeek = true;
+        stub.durationTicks = 600 * 10000000LL;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        // The least window, which has no volume slider
+        QQuickWindow *pip = pipOfSize(ui, stub, 16, 9);
+        QVERIFY(pip);
+        QVERIFY(!pictureInPictureItem(pip, QStringLiteral("pictureInPictureVolumeSlider"))
+                     ->isVisible());
+        const auto wheel = [pip](const QPoint &at, int delta) {
+            QWheelEvent event(at, pip->mapToGlobal(at), QPoint(), QPoint(0, delta), Qt::NoButton,
+                              Qt::NoModifier, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(pip, &event);
+        };
+        const auto seeked = [&stub] {
+            return std::any_of(stub.calls.cbegin(), stub.calls.cend(), [](const QString &call) {
+                return call.startsWith(QLatin1String("seek"));
+            });
+        };
+        stub.calls.clear();
+        wheel(QPoint(pip->width() / 2, pip->height() / 3), 120);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 55")));
+        // Over the timeline, which the style would move by a tenth of the film
+        QQuickItem *timeline =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureTimeline"));
+        QVERIFY(timeline);
+        QTest::mouseMove(pip, QPoint(pip->width() / 2, pip->height() / 4));
+        QTRY_COMPARE(pictureInPictureItem(pip, QStringLiteral("pictureInPictureOsd"))->opacity(),
+                     1.0);
+        stub.calls.clear();
+        wheel(
+            timeline->mapToScene(QPointF(timeline->width() / 2, timeline->height() / 2)).toPoint(),
+            -120);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 50")));
+        QVERIFY2(!seeked(), qPrintable(stub.calls.join(u' ')));
+        stub.calls.clear();
+        QTest::keyClick(pip, Qt::Key_M);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("toggleMute")));
+        stub.calls.clear();
+        QTest::keyClick(pip, Qt::Key_Minus);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 45")));
+        QTest::keyClick(pip, Qt::Key_Plus);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 50")));
+        QVERIFY(!seeked());
+    }
+
     // In a window of two rows, Subtitles opens above its button and inside the window, with Off and the tracks only, the current one checked; a pick goes to the player, and without tracks there is nothing to open
     void pictureInPictureSubtitlesMenuPicksATrack()
     {

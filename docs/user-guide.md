@@ -676,6 +676,7 @@ The **Back** button, Escape, Alt+Left and the mouse back button leave the player
 | **Playback Speed**                               | From 13 grid units high: the full player's speeds; disabled in a SyncPlay group, which plays at its own pace |
 | Timeline                                         | Seeks, with a mark where each chapter but the first starts; the time beside it is elapsed and total, or only elapsed in one row narrower than 20 grid units (about 360 px) |
 | Space                                            | Pause or resume; a click on the video does not                                                                                           |
+| M, plus and minus, the wheel anywhere over the window | Mute or unmute, and the volume up and down by 5; the wheel over the timeline changes the volume too, never the position |
 | Double click on the video, Ctrl+Shift+P          | Return to the full player with playback going on                                                                                         |
 
 The window opens in the shape of the video (16:9 until it is known; never wider than 3:1 nor taller than 3:4), and the choices of **Aspect Ratio** that force a shape (4:3, 16:9, Widescreen for 4:3 Video) count, where Zoom, Stretch and Original Size do not. On KWin it stays above the others and keeps that shape while you resize it, and takes the new shape when the next video has another. On other compositors it is an ordinary window that you can resize to any shape, and the compositor may let other windows cover it.

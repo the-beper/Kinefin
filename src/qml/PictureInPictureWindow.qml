@@ -179,8 +179,20 @@ Controls.ApplicationWindow {
         id: keys
         anchors.fill: parent
         focus: true
-        // The full player's keys: Space pauses, the arrows seek
+        // The full player's keys: Space pauses, the arrows seek, M mutes, plus and minus step the volume
         Keys.onSpacePressed: pip.shell.playerAction("playpause")
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_M && !event.isAutoRepeat)
+                pip.shell.playerAction("togglemute");
+            else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)
+                pip.shell.playerAction("volumeup");
+            else if (event.key === Qt.Key_Minus)
+                pip.shell.playerAction("volumedown");
+            else
+                return;
+            pip.touched();
+            event.accepted = true;
+        }
         Keys.onLeftPressed: pip.seekRelative(-10)
         Keys.onRightPressed: pip.seekRelative(10)
         Keys.onUpPressed: pip.seekRelative(60)
@@ -217,6 +229,15 @@ Controls.ApplicationWindow {
             id: hover
             objectName: "pictureInPicturePointer"
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        }
+        // The wheel anywhere over the window steps the volume, as in the full player
+        VolumeWheel {
+            objectName: "pictureInPictureWheel"
+            anchors.fill: parent
+            onStepped: steps => {
+                pip.touched();
+                pip.shell.stepVolume(steps);
+            }
         }
 
         // The controls stay in the focus chain while hidden, so Tab reaches them and shows them
@@ -369,6 +390,14 @@ Controls.ApplicationWindow {
                                 event.accepted = true;
                             }
                             Accessible.name: KI18n.i18n("Volume")
+                            // Five per notch, as everywhere else in the window
+                            VolumeWheel {
+                                anchors.fill: parent
+                                onStepped: steps => {
+                                    pip.touched();
+                                    pip.shell.stepVolume(steps);
+                                }
+                            }
                         }
                         // The room between the transport and the menu buttons at the right end of the second row
                         Item {
@@ -477,6 +506,15 @@ Controls.ApplicationWindow {
                             chapters: pip.player?.chapters ?? []
                             duration: pip.player?.durationTicks ?? 0
                             markName: "pictureInPictureChapterMark"
+                        }
+                        // The style would seek a tenth of the film per notch: the wheel is the volume's here as anywhere in the window
+                        VolumeWheel {
+                            objectName: "pictureInPictureTimelineWheel"
+                            anchors.fill: parent
+                            onStepped: steps => {
+                                pip.touched();
+                                pip.shell.stepVolume(steps);
+                            }
                         }
                     }
                     // The time in the full player's text size, bold on the panel so it reads on any picture
