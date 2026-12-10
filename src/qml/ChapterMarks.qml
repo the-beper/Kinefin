@@ -13,8 +13,6 @@ Item {
     required property var chapters
     // Read once by the owner: the player notifies its duration with every position
     required property real duration
-    // The object name of each mark, which the UI tests find them by
-    required property string markName
 
     // Whether each chapter has its mark: a film with dozens of chapters on a short groove would draw a comb, so a mark stands at least this far from the last one drawn
     readonly property real leastGap: Kirigami.Units.smallSpacing
@@ -43,7 +41,7 @@ Item {
             required property int index
             readonly property real fraction: marks.duration > 0 ? Math.min(1, modelData.startTicks / marks.duration) : 0
             readonly property real middle: marks.slider.leftPadding + marks.slider.handle.width / 2 + (marks.slider.mirrored ? 1 - fraction : fraction) * (marks.slider.availableWidth - marks.slider.handle.width)
-            objectName: marks.markName
+            objectName: "playerChapterMark"
             visible: (marks.drawn[index] ?? false) && Math.abs(middle - marks.slider.handle.x - marks.slider.handle.width / 2) > marks.slider.handle.width / 2
             x: Math.round(middle)
             y: Math.round(marks.slider.topPadding + (marks.slider.availableHeight - height) / 2)

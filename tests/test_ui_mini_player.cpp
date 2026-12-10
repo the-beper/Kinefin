@@ -1340,11 +1340,12 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         QTest::addColumn<double>("aspect");
         QTest::newRow("16:9") << 16.0 / 9;
+        QTest::newRow("2.39:1") << 2.39;
         QTest::newRow("3:1") << 3.0;
         QTest::newRow("3:4") << 0.75;
     }
 
-    // At the least width, in the common shape and in the widest and the tallest, and at the widths where the total time, the ten-second skips and the volume slider join, with the times of a film of an hour or more: the two corner boxes, which are the buttons themselves, and the bottom panel keep clear of each other and stand the box margin from the edges, each control of the bottom panel shows from its width on, is on the panel and touches no other, the time is not cut, and the timeline keeps at least four grid units
+    // In the common shape, a film's, the widest and the tallest, from the least width up through the widths where controls join, and at free sizes on each side of the height of two rows, with the times of a film of an hour or more: the two corner boxes, which are the buttons themselves, and the bottom panel keep clear of each other and stand the box margin from the edges; the panel is one row high below 13 grid units, with the timeline and the time in it, and two rows from there, the timeline above the buttons; each control shows from its width in that layout on (the skips of one row also from buttons of 1.5 grid units, the chapter steps for an item with chapters), is on the panel and touches no other, the time is not cut, and the timeline keeps at least four grid units in one row and five in two
     void pictureInPictureControlsFitTheSmallestWindow()
     {
         QFETCH(double, aspect);
@@ -1354,6 +1355,8 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.durationTicks = (3600 + 60 + 40) * 10000000LL;
         stub.positionTicks = 60 * 10000000LL;
         stub.canSeek = true;
+        stub.chapters = {playerChapter(QStringLiteral("Opening"), 0, QStringLiteral("00:00:00")),
+                         playerChapter(QStringLiteral("Ending"), 1800, QStringLiteral("00:30:00"))};
         Ui ui(m_home->path());
         ui.serveMovie();
         QVERIFY(ui.load());
@@ -1369,22 +1372,39 @@ class TestUiMiniPlayer : public UiTestCase {
             QStringLiteral("pictureInPictureCloseButton"),
             QStringLiteral("pictureInPictureBottomPanel"),
         };
-        const qreal side = pip->property("panelSize").toReal();
-        QVERIFY(side >= qRound(unit * 1.75));
         const QString timelineName = QStringLiteral("pictureInPictureTimeline");
         const QString timeName = QStringLiteral("pictureInPictureTime");
-        // Each control of the bottom panel, with the least width in grid units it shows at
-        const QList<std::pair<QString, int>> controls{
-            {QStringLiteral("pictureInPictureSkipBackButton"), 22},
-            {QStringLiteral("pictureInPicturePauseButton"), 0},
-            {QStringLiteral("pictureInPictureSkipForwardButton"), 22},
-            {QStringLiteral("pictureInPictureMuteButton"), 0},
-            {QStringLiteral("pictureInPictureVolumeSlider"), 28},
-            {timelineName, 0},
-            {timeName, 0},
+        // Each control of the bottom panel, with the least width in grid units it shows at in one row and in two; never is past any width, and the menu buttons also need 13 grid units of height
+        constexpr int never = 1000;
+        struct Control {
+            QString name;
+            int oneRow = 0;
+            int twoRows = 0;
+        };
+        const QList<Control> controls{
+            {QStringLiteral("pictureInPicturePreviousChapterButton"), never, 24},
+            {QStringLiteral("pictureInPictureSkipBackButton"), 22, 0},
+            {QStringLiteral("pictureInPicturePauseButton"), 0, 0},
+            {QStringLiteral("pictureInPictureSkipForwardButton"), 22, 0},
+            {QStringLiteral("pictureInPictureNextChapterButton"), never, 24},
+            {QStringLiteral("pictureInPictureMuteButton"), 0, 0},
+            {QStringLiteral("pictureInPictureVolumeSlider"), never, 20},
+            {QStringLiteral("pictureInPictureAudioButton"), never, 0},
+            {QStringLiteral("pictureInPictureSubtitlesButton"), never, 0},
+            {QStringLiteral("pictureInPictureSpeedButton"), never, 0},
+            {timelineName, 0, 0},
+            {timeName, 0, 0},
         };
         // What is wrong with the layout at this size, or nothing
         const auto problem = [&](const QSize &size) -> QString {
+            // The boxes shrink with a low window, from the mini player's 32 px buttons down to 24 px
+            const qreal side = pip->property("panelSize").toReal();
+            const qreal button = pip->property("buttonSize").toReal();
+            if (button < 24 || button > qRound(unit * 1.75) || side < button)
+                return QStringLiteral("a button of %1 px in %2x%3")
+                    .arg(button)
+                    .arg(size.width())
+                    .arg(size.height());
             const auto where = [&](const QString &name, const QQuickItem *item) {
                 const QRectF rect = sceneRect(item);
                 return QStringLiteral("%1 at %2,%3 %4x%5 in %6x%7")
@@ -1407,9 +1427,14 @@ class TestUiMiniPlayer : public UiTestCase {
                 const QRectF rect = sceneRect(panel);
                 if (rect.width() <= 0 || rect.height() <= 0 || !clear.contains(rect))
                     return where(name, panel);
-                // A corner box is a square of the side of a panel, and the bottom panel is as high
-                if (qAbs(rect.height() - side) > 0.5
-                    || (name != panels.at(2) && qAbs(rect.width() - side) > 0.5))
+                // A corner box is a square of the side of a panel; the bottom panel is as high in one row, higher in two
+                const bool bottom = name == panels.at(2);
+                const bool twoRows = size.height() >= 13 * unit;
+                if ((!bottom || !twoRows) && qAbs(rect.height() - side) > 0.5)
+                    return QStringLiteral("not of the side %1: ").arg(side) + where(name, panel);
+                if (bottom && twoRows && rect.height() <= side)
+                    return QStringLiteral("not two rows high: ") + where(name, panel);
+                if (!bottom && qAbs(rect.width() - side) > 0.5)
                     return QStringLiteral("not of the side %1: ").arg(side) + where(name, panel);
                 for (const QRectF &other : std::as_const(placed)) {
                     if (rect.adjusted(0.1, 0.1, -0.1, -0.1).intersects(other))
@@ -1419,11 +1444,16 @@ class TestUiMiniPlayer : public UiTestCase {
             }
             QList<QRectF> taken;
             const QQuickItem *panel = pictureInPictureItem(pip, panels.at(2));
-            for (const auto &[name, least] : controls) {
+            const bool twoRows = size.height() >= 13 * unit;
+            for (const auto &[name, oneRow, twoRow] : controls) {
                 const QQuickItem *item = pictureInPictureItem(pip, name);
                 if (!item)
                     return name + QStringLiteral(" is missing");
-                if (item->isVisible() != (size.width() >= least * unit))
+                bool expected = size.width() >= (twoRows ? twoRow : oneRow) * unit;
+                // The 10 of the skips' icons needs their larger size, which a low row of one has not
+                if (!twoRows && name.contains(QLatin1String("Skip")) && button < 1.5 * unit)
+                    expected = false;
+                if (item->isVisible() != expected)
                     return QStringLiteral("shown %1: ").arg(item->isVisible()) + where(name, item);
                 if (!item->isVisible())
                     continue;
@@ -1438,24 +1468,42 @@ class TestUiMiniPlayer : public UiTestCase {
                 taken.append(rect);
             }
             const QQuickItem *shownTime = pictureInPictureItem(pip, timeName);
-            if (shownTime->property("contentWidth").toReal() > shownTime->width() + 0.5)
+            if (shownTime->isVisible()
+                && shownTime->property("contentWidth").toReal() > shownTime->width() + 0.5)
                 return QStringLiteral("the time is cut: ") + where(timeName, shownTime);
             const QQuickItem *timeline = pictureInPictureItem(pip, timelineName);
-            if (timeline->width() < 4 * unit)
+            if (timeline->width() < (twoRows ? 5 : 4) * unit)
                 return QStringLiteral("the timeline is too short: ")
+                       + where(timelineName, timeline);
+            // Two rows put the timeline and the time above the buttons, one row beside them
+            const QRectF buttons =
+                sceneRect(pictureInPictureItem(pip, QStringLiteral("pictureInPictureControlRow")));
+            const QRectF line = sceneRect(timeline);
+            if (twoRows ? line.bottom() > buttons.top() + 0.5
+                        : qAbs(line.center().y() - buttons.center().y()) > 0.5)
+                return QStringLiteral("the timeline is not where its row is: ")
                        + where(timelineName, timeline);
             return {};
         };
         QQuickItem *time = pictureInPictureItem(pip, timeName);
         QVERIFY(time);
-        for (const int width : {unit * 16, unit * 20, unit * 22, unit * 28}) {
-            const QSize size(width, qRound(width / aspect));
+        // The window in the video's shape at the widths where controls join, then free sizes, as off KWin, on each side of the height of two rows
+        QList<QSize> sizes;
+        for (const int width : {16, 19, 20, 22, 28, 34})
+            sizes.append(QSize(unit * width, qRound(unit * width / aspect)));
+        sizes.append({QSize(unit * 16, unit * 13), QSize(unit * 20, unit * 13 - 1),
+                      QSize(unit * 20, unit * 13), QSize(unit * 28, unit * 13 - 1),
+                      QSize(unit * 20, unit * 13 - 1), QSize(unit * 20, unit * 13),
+                      QSize(unit * 22, unit * 10), QSize(unit * 24 - 1, unit * 14),
+                      QSize(unit * 24, unit * 14)});
+        for (const QSize &size : std::as_const(sizes)) {
             pip->resize(size);
             QTRY_COMPARE(pip->size(), size);
-            // Elapsed time alone below twenty grid units, with the total from there
+            // Elapsed time alone in one row below twenty grid units, with the total from there and in two rows
+            const bool total = size.height() >= unit * 13 || size.width() >= unit * 20;
             QTRY_COMPARE(time->property("text").toString(),
-                         width < unit * 20 ? QStringLiteral("00:01:00")
-                                           : QStringLiteral("00:01:00 / 01:01:40"));
+                         total ? QStringLiteral("00:01:00 / 01:01:40")
+                               : QStringLiteral("00:01:00"));
             QTRY_VERIFY2(problem(size).isEmpty(), qPrintable(problem(size)));
         }
     }
@@ -1630,8 +1678,8 @@ class TestUiMiniPlayer : public UiTestCase {
         QCOMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("pip"));
     }
 
-    // A window wide enough has the ten-second skips beside Pause and the volume slider beside the speaker, and the timeline marks the chapters as the full player's does
-    void pictureInPictureSkipsSetsTheVolumeAndMarksTheChapters()
+    // A window wide enough has the ten-second skips beside Pause and the volume slider beside the speaker; the timeline has no chapter marks, which the full player's has
+    void pictureInPictureHasSkipsAndAVolumeSlider()
     {
         PlayerStub stub;
         Ui ui(m_home->path());
@@ -1701,44 +1749,590 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.canSeek = false;
         Q_EMIT stub.changed();
         QTRY_VERIFY(!back->isEnabled() && !forward->isEnabled());
-        // A mark for each chapter but the first
         QQuickItem *timeline =
             pictureInPictureItem(pip, QStringLiteral("pictureInPictureTimeline"));
         QVERIFY(timeline);
-        const auto shownMarks = [timeline] {
-            int shown = 0;
-            for (QQuickItem *mark : allItems(timeline)) {
-                if (mark->objectName() == QLatin1String("pictureInPictureChapterMark")
-                    && mark->isVisible())
-                    ++shown;
-            }
-            return shown;
-        };
-        QTRY_COMPARE(shownMarks(), 2);
-        // A chapter every five seconds would draw a comb: the marks left stand apart, the first one past the start included
-        QVariantList dense;
-        for (int start = 0; start < 600; start += 5)
-            dense.append(playerChapter(QStringLiteral("Part"), start, QStringLiteral("00:00")));
-        stub.chapters = dense;
-        Q_EMIT stub.chaptersChanged();
-        const auto markPlaces = [timeline] {
-            QList<qreal> places;
-            for (QQuickItem *mark : allItems(timeline)) {
-                if (mark->objectName() == QLatin1String("pictureInPictureChapterMark")
-                    && mark->isVisible())
-                    places.append(mark->x());
-            }
-            std::sort(places.begin(), places.end());
-            return places;
-        };
-        QTRY_VERIFY(markPlaces().size() > 10);
-        const QList<qreal> places = markPlaces();
-        QVERIFY2(places.size() < dense.size() - 1, qPrintable(QString::number(places.size())));
-        for (qsizetype i = 1; i < places.size(); ++i)
-            QVERIFY2(
-                places.at(i) - places.at(i - 1) >= 3,
-                qPrintable(QStringLiteral("%1 then %2").arg(places.at(i - 1)).arg(places.at(i))));
+        const QList<QQuickItem *> items = allItems(timeline);
+        QVERIFY(std::none_of(items.cbegin(), items.cend(), [](const QQuickItem *item) {
+            return item->objectName().endsWith(QLatin1String("ChapterMark"));
+        }));
         QCOMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("pip"));
+    }
+
+    // A picture-in-picture window of `width` by `height` grid units over the stub's playback, or null
+    static QQuickWindow *pipOfSize(Ui &ui, PlayerStub &stub, int width, int height)
+    {
+        QQuickWindow *pip = openPictureInPicture(ui, stub);
+        if (!pip)
+            return nullptr;
+        const int unit = pip->property("minimumShapeWidth").toInt() / 16;
+        const QSize size(unit * width, unit * height);
+        pip->resize(size);
+        if (!qWaitForScaled([&] { return pip->size() == size; }))
+            return nullptr;
+        // The size reads at once, the bindings follow once the window system delivers the new geometry
+        QCoreApplication::processEvents();
+        return pip;
+    }
+    static QVariantMap subtitleTrack(int id, const QString &name, bool selected)
+    {
+        return {{QStringLiteral("id"), id},
+                {QStringLiteral("name"), name},
+                {QStringLiteral("selected"), selected}};
+    }
+
+    // The controls go 3 s after the pointer last moved, as the full player's bars: a pointer resting on the picture lets them go, one resting on a box keeps them, a move brings them back, and a pause holds them
+    void pictureInPictureControlsGoWhenThePointerRests()
+    {
+        PlayerStub stub;
+        stub.paused = false;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 12);
+        QVERIFY(pip);
+        QObject *idle = pip->findChild<QObject *>(QStringLiteral("pictureInPictureIdleTimer"));
+        QVERIFY(idle);
+        idle->setProperty("interval", 300);
+        const auto shown = [pip] { return pip->property("controlsShown").toBool(); };
+        const QPoint picture(pip->width() / 2, pip->height() / 3);
+        QTest::mouseMove(pip, picture);
+        QTRY_VERIFY(shown());
+        QTRY_VERIFY(!shown());
+        QTest::mouseMove(pip, picture + QPoint(5, 0));
+        QTRY_VERIFY(shown());
+        // At rest on the bottom panel, past the wait
+        const QQuickItem *panel =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureBottomPanel"));
+        QVERIFY(panel);
+        QTest::mouseMove(pip, sceneRect(panel).center().toPoint());
+        QTest::qWait(700);
+        QVERIFY(shown());
+        // Back on the picture it goes again, and a pause brings it back without a move
+        QTest::mouseMove(pip, picture);
+        QTRY_VERIFY(!shown());
+        stub.paused = true;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(shown());
+    }
+
+    // At every size the wheel over the window, the timeline included, steps the volume and never seeks, and M, plus and minus work as in the full player
+    void pictureInPictureWheelAndKeysSetTheVolume()
+    {
+        PlayerStub stub;
+        stub.volume = 50;
+        stub.canSeek = true;
+        stub.durationTicks = 600 * 10000000LL;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        // The least window, which has no volume slider
+        QQuickWindow *pip = pipOfSize(ui, stub, 16, 9);
+        QVERIFY(pip);
+        QVERIFY(!pictureInPictureItem(pip, QStringLiteral("pictureInPictureVolumeSlider"))
+                     ->isVisible());
+        const auto wheel = [pip](const QPoint &at, int delta) {
+            QWheelEvent event(at, pip->mapToGlobal(at), QPoint(), QPoint(0, delta), Qt::NoButton,
+                              Qt::NoModifier, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(pip, &event);
+        };
+        const auto seeked = [&stub] {
+            return std::any_of(stub.calls.cbegin(), stub.calls.cend(), [](const QString &call) {
+                return call.startsWith(QLatin1String("seek"));
+            });
+        };
+        stub.calls.clear();
+        wheel(QPoint(pip->width() / 2, pip->height() / 3), 120);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 55")));
+        // Over the timeline, which the style would move by a tenth of the film
+        QQuickItem *timeline =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureTimeline"));
+        QVERIFY(timeline);
+        QTest::mouseMove(pip, QPoint(pip->width() / 2, pip->height() / 4));
+        QTRY_COMPARE(pictureInPictureItem(pip, QStringLiteral("pictureInPictureOsd"))->opacity(),
+                     1.0);
+        stub.calls.clear();
+        wheel(
+            timeline->mapToScene(QPointF(timeline->width() / 2, timeline->height() / 2)).toPoint(),
+            -120);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 50")));
+        QVERIFY2(!seeked(), qPrintable(stub.calls.join(u' ')));
+        stub.calls.clear();
+        QTest::keyClick(pip, Qt::Key_M);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("toggleMute")));
+        stub.calls.clear();
+        QTest::keyClick(pip, Qt::Key_Minus);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 45")));
+        QTest::keyClick(pip, Qt::Key_Plus);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 50")));
+        QVERIFY(!seeked());
+    }
+
+    // A volume step from the wheel or a key wakes hidden controls as a move of the pointer does and, with the volume slider out of sight, a short percentage says the new level; a seek and M wake them without it, with the slider in sight there is none, and a combination with Ctrl or Alt does nothing
+    void pictureInPictureVolumeStepShowsItself()
+    {
+        PlayerStub stub;
+        stub.volume = 50;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 16, 9);
+        QVERIFY(pip);
+        QObject *idle = pip->findChild<QObject *>(QStringLiteral("pictureInPictureIdleTimer"));
+        const QQuickItem *notice =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureVolumeNotice"));
+        QVERIFY(idle && notice);
+        idle->setProperty("interval", 300);
+        const auto shown = [pip] { return pip->property("controlsShown").toBool(); };
+        // The pointer at rest on the picture, wherever the last test left it
+        const QPoint picture(pip->width() / 2, pip->height() / 3);
+        QTest::mouseMove(pip, picture);
+        QTRY_VERIFY(shown());
+        QTRY_VERIFY(!shown());
+        QTest::keyClick(pip, Qt::Key_Minus);
+        QTRY_VERIFY(shown());
+        QTRY_VERIFY(notice->isVisible());
+        QCOMPARE(notice->property("text").toString(), QStringLiteral("Volume 45%"));
+        QTRY_VERIFY(!notice->isVisible());
+        QTRY_VERIFY(!shown());
+        QWheelEvent up(picture, pip->mapToGlobal(picture), QPoint(), QPoint(0, 120), Qt::NoButton,
+                       Qt::NoModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(pip, &up);
+        QTRY_VERIFY(shown());
+        QTRY_VERIFY(notice->isVisible());
+        QCOMPARE(notice->property("text").toString(), QStringLiteral("Volume 50%"));
+        // The seeks and M wake them too
+        for (const Qt::Key key : {Qt::Key_Right, Qt::Key_M}) {
+            QTRY_VERIFY(!notice->isVisible());
+            QTRY_VERIFY(!shown());
+            QTest::keyClick(pip, key);
+            QTRY_VERIFY2(shown(), qPrintable(QString::number(key, 16)));
+            QVERIFY(!notice->isVisible());
+        }
+        // A combination with Ctrl or Alt neither steps the volume nor seeks
+        stub.calls.clear();
+        QTest::keyClick(pip, Qt::Key_Minus, Qt::ControlModifier);
+        QTest::keyClick(pip, Qt::Key_Left, Qt::AltModifier);
+        QTest::qWait(100);
+        QVERIFY2(stub.calls.isEmpty(), qPrintable(stub.calls.join(u' ')));
+        // High enough for the second row, and wide enough for its slider, which says the level itself
+        const int unit = pip->property("minimumShapeWidth").toInt() / 16;
+        const QSize wide(unit * 22, unit * 14);
+        pip->resize(wide);
+        // The size reads at once, the bindings follow once the window has its new geometry
+        QTRY_VERIFY(
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureVolumeSlider"))->isVisible());
+        QVERIFY(!notice->isVisible());
+        QTest::keyClick(pip, Qt::Key_Plus);
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 55")));
+        QTest::qWait(100);
+        QVERIFY(!notice->isVisible());
+    }
+
+    // A control that gives way to a smaller window hands the keyboard focus to Pause, so the keys never press a button that is out of sight
+    void pictureInPictureFocusLeavesAControlThatGoes()
+    {
+        PlayerStub stub;
+        stub.canSeek = true;
+        stub.durationTicks = 600 * 10000000LL;
+        stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true)};
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 14);
+        QVERIFY(pip);
+        const QQuickItem *pause =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPicturePauseButton"));
+        QVERIFY(pause);
+        const int unit = pip->property("minimumShapeWidth").toInt() / 16;
+        // Each control, shown at 22 by 14 grid units, with a size it goes at: one row, two rows too narrow for the slider, one row too low for the skips' icons
+        const QList<std::pair<QString, QSize>> cases{
+            {QStringLiteral("pictureInPictureSubtitlesButton"), QSize(22, 12)},
+            {QStringLiteral("pictureInPictureVolumeSlider"), QSize(19, 14)},
+            {QStringLiteral("pictureInPictureSkipForwardButton"), QSize(22, 9)},
+        };
+        for (const auto &[name, size] : cases) {
+            const QSize full(unit * 22, unit * 14);
+            pip->resize(full);
+            QTRY_COMPARE(pip->size(), full);
+            QQuickItem *control = pictureInPictureItem(pip, name);
+            QVERIFY(control);
+            QTRY_VERIFY(control->isVisible());
+            control->forceActiveFocus(Qt::TabFocusReason);
+            QTRY_VERIFY(control->hasActiveFocus());
+            const QSize smaller(unit * size.width(), unit * size.height());
+            pip->resize(smaller);
+            QTRY_COMPARE(pip->size(), smaller);
+            QTRY_VERIFY(!control->isVisible());
+            QTRY_VERIFY2(pause->hasActiveFocus(), qPrintable(name));
+        }
+    }
+
+    // In a window of two rows wide enough, an item with chapters has the full player's chapter steps around the skips, the next one off in the last chapter, and Page Up and Page Down as theirs; and Audio opens above its button with the tracks only, the current one checked, without the full player's Night Mode
+    void pictureInPictureStepsTheChaptersAndPicksAnAudioTrack()
+    {
+        PlayerStub stub;
+        stub.canSeek = true;
+        stub.durationTicks = 600 * 10000000LL;
+        stub.positionTicks = 60 * 10000000LL;
+        stub.chapters = {playerChapter(QStringLiteral("Opening"), 0, QStringLiteral("00:00")),
+                         playerChapter(QStringLiteral("Heist"), 300, QStringLiteral("05:00")),
+                         playerChapter(QStringLiteral("Ending"), 450, QStringLiteral("07:30"))};
+        stub.audioTracks = {subtitleTrack(1, QStringLiteral("English"), true),
+                            subtitleTrack(2, QStringLiteral("Italian"), false)};
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 24, 14);
+        QVERIFY(pip);
+        QQuickItem *previous =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPicturePreviousChapterButton"));
+        QQuickItem *next =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureNextChapterButton"));
+        QVERIFY(previous && next);
+        QTRY_VERIFY(previous->isVisible() && next->isVisible());
+        QCOMPARE(previous->property("text").toString(), QStringLiteral("Previous Chapter"));
+        QCOMPARE(next->property("text").toString(), QStringLiteral("Next Chapter"));
+        stub.calls.clear();
+        QVERIFY(clickPictureInPictureControl(
+            pip, QStringLiteral("pictureInPicturePreviousChapterButton")));
+        QVERIFY(
+            clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureNextChapterButton")));
+        QTRY_COMPARE(stub.calls, QStringList({QStringLiteral("stepChapter -1"),
+                                              QStringLiteral("stepChapter 1")}));
+        // Page Up and Page Down, as in the full player
+        stub.calls.clear();
+        QTest::keyClick(pip, Qt::Key_PageUp);
+        QTest::keyClick(pip, Qt::Key_PageDown);
+        QTRY_COMPARE(stub.calls, QStringList({QStringLiteral("stepChapter 1"),
+                                              QStringLiteral("stepChapter -1")}));
+        stub.positionTicks = 460 * 10000000LL;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!next->isEnabled());
+        QVERIFY(previous->isEnabled());
+        // An item without chapters has none
+        stub.chapters.clear();
+        Q_EMIT stub.chaptersChanged();
+        QTRY_VERIFY(!previous->isVisible() && !next->isVisible());
+
+        QObject *menu = pip->findChild<QObject *>(QStringLiteral("pictureInPictureAudioMenu"));
+        QQuickItem *button =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureAudioButton"));
+        QVERIFY(menu && button);
+        QCOMPARE(button->property("text").toString(), QStringLiteral("Audio"));
+        QVERIFY(clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureAudioButton")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        const QList<QQuickItem *> entries = Ui::entriesOf(menu);
+        QCOMPARE(entries.size(), 2);
+        QCOMPARE(entries.at(0)->property("plainText").toString(), QStringLiteral("English"));
+        QVERIFY(entries.at(0)->property("checked").toBool());
+        QCOMPARE(entries.at(1)->property("plainText").toString(), QStringLiteral("Italian"));
+        QTRY_VERIFY2(popupProblem(menu, button, pip, true).isEmpty(),
+                     qPrintable(popupProblem(menu, button, pip, true)));
+        stub.calls.clear();
+        QVERIFY(QMetaObject::invokeMethod(entries.at(1), "click"));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("selectAudioTrack 2")));
+        // Gone only once its exit is over: until then it takes the next press
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        stub.audioTracks.clear();
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!button->isEnabled());
+    }
+
+    // In a window of two rows, Subtitles opens above its button and inside the window, with Off and the tracks only, the current one checked; a pick goes to the player, and without tracks there is nothing to open
+    void pictureInPictureSubtitlesMenuPicksATrack()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        const QString longName = QStringLiteral(
+            "English - Commentary by the director and the director of photography - SUBRIP");
+        stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true),
+                               subtitleTrack(4, longName, false)};
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 14);
+        QVERIFY(pip);
+        QObject *menu = pip->findChild<QObject *>(QStringLiteral("pictureInPictureSubtitlesMenu"));
+        QQuickItem *button =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureSubtitlesButton"));
+        QVERIFY(menu && button);
+        QCOMPARE(button->property("text").toString(), QStringLiteral("Subtitles"));
+        QVERIFY(
+            clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSubtitlesButton")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        const QList<QQuickItem *> entries = Ui::entriesOf(menu);
+        QCOMPARE(entries.size(), 3);
+        QCOMPARE(entries.at(0)->objectName(), QStringLiteral("pictureInPictureSubtitlesOff"));
+        QVERIFY(!entries.at(0)->property("checked").toBool());
+        QCOMPARE(entries.at(1)->property("plainText").toString(), QStringLiteral("English"));
+        QVERIFY(entries.at(1)->property("checked").toBool());
+        QCOMPARE(entries.at(2)->property("plainText").toString(), longName);
+        // The full player's other choices stay there
+        for (const QString &name : {QStringLiteral("pictureInPictureSecondarySubtitlesMenu"),
+                                    QStringLiteral("pictureInPictureAddFile"),
+                                    QStringLiteral("pictureInPictureSearchOnline")})
+            QVERIFY2(!pip->findChild<QObject *>(name), qPrintable(name));
+        // Above its button and inside the window, the long name cut to it
+        QTRY_VERIFY2(popupProblem(menu, button, pip, true).isEmpty(),
+                     qPrintable(popupProblem(menu, button, pip, true)));
+        stub.calls.clear();
+        QVERIFY(QMetaObject::invokeMethod(entries.at(2), "click"));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("selectSubtitleTrack 4")));
+        // Gone only once its exit is over: until then it takes the next press
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QVERIFY(
+            clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSubtitlesButton")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(Ui::entriesOf(menu).at(0), "click"));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("selectSubtitleTrack 0")));
+        // Gone only once its exit is over: until then it takes the next press
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        stub.subtitleTracks.clear();
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!button->isEnabled());
+    }
+
+    // Playback Speed offers the full player's speeds, with the player's own one among them when it is no step, and sets the one picked; a SyncPlay group plays at its own pace
+    void pictureInPictureSpeedMenuOffersThePlayerSpeeds()
+    {
+        PlayerStub stub;
+        stub.rate = 1.1;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 14);
+        QVERIFY(pip);
+        const int unit = pip->property("minimumShapeWidth").toInt() / 16;
+        QObject *menu = pip->findChild<QObject *>(QStringLiteral("pictureInPictureSpeedMenu"));
+        QQuickItem *button =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureSpeedButton"));
+        QVERIFY(menu && button);
+        QCOMPARE(button->property("text").toString(), QStringLiteral("Playback Speed"));
+        QVERIFY(clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSpeedButton")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_VERIFY2(popupProblem(menu, button, pip, true).isEmpty(),
+                     qPrintable(popupProblem(menu, button, pip, true)));
+        QStringList texts;
+        QString checked;
+        for (const QQuickItem *entry : Ui::entriesOf(menu)) {
+            texts << entry->property("text").toString();
+            if (entry->property("checked").toBool())
+                checked = texts.constLast();
+        }
+        QCOMPARE(
+            texts,
+            QStringList({QStringLiteral("0.5×"), QStringLiteral("0.75×"), QStringLiteral("1×"),
+                         QStringLiteral("1.1×"), QStringLiteral("1.25×"), QStringLiteral("1.5×"),
+                         QStringLiteral("2×"), QStringLiteral("3×"), QStringLiteral("4×")}));
+        QCOMPARE(checked, QStringLiteral("1.1×"));
+        stub.calls.clear();
+        QVERIFY(QMetaObject::invokeMethod(Ui::entriesOf(menu).at(5), "click"));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setRate 1.5")));
+        // Gone only once its exit is over: until then it takes the next press
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        // In the lowest window with the menu, a checked speed past the room above the button is scrolled to
+        stub.rate = 4;
+        Q_EMIT stub.changed();
+        const QSize low(unit * 22, unit * 13);
+        pip->resize(low);
+        QTRY_COMPARE(pip->size(), low);
+        QVERIFY(clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSpeedButton")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        const QQuickItem *fastest = Ui::entriesOf(menu).constLast();
+        QVERIFY(fastest->property("checked").toBool());
+        QTRY_VERIFY2(
+            popupRect(menu).contains(sceneRect(fastest).center()),
+            qPrintable(
+                QStringLiteral("%1 in %2").arg(sceneRect(fastest).y()).arg(popupRect(menu).y())));
+        QTest::keyClick(pip, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QVERIFY(syncPlayJoined(ui));
+        QTRY_VERIFY(!button->isEnabled());
+        ui.syncPlay.leaveGroup();
+        QTRY_VERIFY(button->isEnabled());
+    }
+
+    // An open menu keeps the controls up; closed, the window has the keys again, so Space pauses; a window that gets too low for two rows closes it with its button
+    void pictureInPictureMenusKeepTheControlsUpAndGoWithTheSecondRow()
+    {
+        PlayerStub stub;
+        stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true)};
+        stub.audioTracks = {subtitleTrack(1, QStringLiteral("English"), true)};
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 14);
+        QVERIFY(pip);
+        QObject *menu = pip->findChild<QObject *>(QStringLiteral("pictureInPictureSubtitlesMenu"));
+        QVERIFY(menu);
+        QVERIFY(
+            clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSubtitlesButton")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(pip->property("menuOpen").toBool());
+        QVERIFY(pip->property("controlsShown").toBool());
+        QTest::keyClick(pip, Qt::Key_Escape);
+        // Gone only once its exit is over: until then it takes the next press
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        stub.calls.clear();
+        QTest::keyClick(pip, Qt::Key_Space);
+        QTRY_COMPARE(stub.calls.count(QStringLiteral("togglePause")), 1);
+        QVERIFY(
+            clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSubtitlesButton")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        const int unit = pip->property("minimumShapeWidth").toInt() / 16;
+        const QSize low(unit * 22, unit * 12);
+        pip->resize(low);
+        QTRY_COMPARE(pip->size(), low);
+        // Gone only once its exit is over: until then it takes the next press
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QVERIFY(!pictureInPictureItem(pip, QStringLiteral("pictureInPictureSubtitlesButton"))
+                     ->isVisible());
+        // Speed goes the same way
+        const QSize high(unit * 22, unit * 14);
+        pip->resize(high);
+        QTRY_COMPARE(pip->size(), high);
+        QObject *speed = pip->findChild<QObject *>(QStringLiteral("pictureInPictureSpeedMenu"));
+        QVERIFY(speed);
+        QVERIFY(clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSpeedButton")));
+        QTRY_VERIFY(speed->property("opened").toBool());
+        pip->resize(low);
+        QTRY_COMPARE(pip->size(), low);
+        QTRY_VERIFY(!speed->property("visible").toBool());
+        // Audio goes the same way, and keeps the controls up while open
+        pip->resize(high);
+        QTRY_COMPARE(pip->size(), high);
+        QObject *audio = pip->findChild<QObject *>(QStringLiteral("pictureInPictureAudioMenu"));
+        QVERIFY(audio);
+        QVERIFY(clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureAudioButton")));
+        QTRY_VERIFY(audio->property("opened").toBool());
+        QVERIFY(pip->property("menuOpen").toBool());
+        pip->resize(low);
+        QTRY_COMPARE(pip->size(), low);
+        QTRY_VERIFY(!audio->property("visible").toBool());
+    }
+
+    void pictureInPictureMenuOpenedFromTheOtherKeepsTheKeys_data()
+    {
+        QTest::addColumn<QString>("first");
+        QTest::addColumn<QString>("second");
+        QTest::newRow("subtitles, then speed")
+            << QStringLiteral("Subtitles") << QStringLiteral("Speed");
+        QTest::newRow("audio, then subtitles")
+            << QStringLiteral("Audio") << QStringLiteral("Subtitles");
+        QTest::newRow("speed, then audio") << QStringLiteral("Speed") << QStringLiteral("Audio");
+    }
+
+    // One menu opened while another closes keeps the keys: Down moves in it and seeks nothing
+    void pictureInPictureMenuOpenedFromTheOtherKeepsTheKeys()
+    {
+        QFETCH(QString, first);
+        QFETCH(QString, second);
+        PlayerStub stub;
+        stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true)};
+        stub.audioTracks = {subtitleTrack(1, QStringLiteral("English"), true)};
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 14);
+        QVERIFY(pip);
+        QObject *opened =
+            pip->findChild<QObject *>(QStringLiteral("pictureInPicture%1Menu").arg(first));
+        QObject *next =
+            pip->findChild<QObject *>(QStringLiteral("pictureInPicture%1Menu").arg(second));
+        QQuickItem *button =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPicture%1Button").arg(second));
+        QVERIFY(opened && next && button);
+        QVERIFY(clickPictureInPictureControl(
+            pip, QStringLiteral("pictureInPicture%1Button").arg(first)));
+        QTRY_VERIFY(opened->property("opened").toBool());
+        // Straight from one menu to the other, without waiting for the first to go
+        QVERIFY(QMetaObject::invokeMethod(opened, "close"));
+        QVERIFY(QMetaObject::invokeMethod(button, "click"));
+        QTRY_VERIFY(next->property("opened").toBool());
+        QTRY_VERIFY(!opened->property("visible").toBool());
+        // Past the first one's closing, the keys are still the open menu's
+        QTest::qWait(100);
+        stub.calls.clear();
+        QTest::keyClick(pip, Qt::Key_Down);
+        QTest::qWait(100);
+        QVERIFY2(!stub.calls.contains(QStringLiteral("seekRelative -60")),
+                 qPrintable(stub.calls.join(u' ')));
+        QVERIFY(next->property("opened").toBool());
+    }
+
+    void pictureInPictureTabFollowsTheShownOrder_data()
+    {
+        QTest::addColumn<int>("height");
+        QTest::addColumn<QStringList>("order");
+        QTest::newRow("one row") << 11
+                                 << QStringList{QStringLiteral("pictureInPictureBackButton"),
+                                                QStringLiteral("pictureInPictureCloseButton"),
+                                                QStringLiteral("pictureInPictureSkipBackButton"),
+                                                QStringLiteral("pictureInPicturePauseButton"),
+                                                QStringLiteral("pictureInPictureSkipForwardButton"),
+                                                QStringLiteral("pictureInPictureMuteButton"),
+                                                QStringLiteral("pictureInPictureTimeline")};
+        QTest::newRow("two rows") << 14
+                                  << QStringList{
+                                         QStringLiteral("pictureInPictureBackButton"),
+                                         QStringLiteral("pictureInPictureCloseButton"),
+                                         QStringLiteral("pictureInPictureTimeline"),
+                                         QStringLiteral("pictureInPicturePreviousChapterButton"),
+                                         QStringLiteral("pictureInPictureSkipBackButton"),
+                                         QStringLiteral("pictureInPicturePauseButton"),
+                                         QStringLiteral("pictureInPictureSkipForwardButton"),
+                                         QStringLiteral("pictureInPictureNextChapterButton"),
+                                         QStringLiteral("pictureInPictureMuteButton"),
+                                         QStringLiteral("pictureInPictureVolumeSlider"),
+                                         QStringLiteral("pictureInPictureAudioButton"),
+                                         QStringLiteral("pictureInPictureSubtitlesButton"),
+                                         QStringLiteral("pictureInPictureSpeedButton")};
+    }
+
+    // Tab goes through the controls in the order they show: in one row the timeline comes after the buttons, in two rows, with the chapter steps of an item with chapters, before them
+    void pictureInPictureTabFollowsTheShownOrder()
+    {
+        QFETCH(int, height);
+        QFETCH(QStringList, order);
+        PlayerStub stub;
+        stub.canSeek = true;
+        stub.durationTicks = 600 * 10000000LL;
+        stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true)};
+        stub.audioTracks = {subtitleTrack(1, QStringLiteral("English"), true)};
+        stub.chapters = {playerChapter(QStringLiteral("Opening"), 0, QStringLiteral("00:00")),
+                         playerChapter(QStringLiteral("Ending"), 300, QStringLiteral("05:00"))};
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 24, height);
+        QVERIFY(pip);
+        QStringList reached;
+        for (int i = 0; i < 2 * order.size() + 2; ++i) {
+            QTest::keyClick(pip, Qt::Key_Tab);
+            const QQuickItem *focused = pip->activeFocusItem();
+            const QString name = focused ? focused->objectName() : QString();
+            if (name.isEmpty() || reached.contains(name)) {
+                if (reached.size() >= order.size())
+                    break;
+                continue;
+            }
+            reached << name;
+        }
+        // The chain loops: start it where the window starts it
+        const qsizetype first = reached.indexOf(order.constFirst());
+        QVERIFY2(first >= 0, qPrintable(reached.join(u' ')));
+        QStringList fromBack = reached.mid(first) + reached.mid(0, first);
+        QCOMPARE(fromBack.join(u' '), order.join(u' '));
     }
 
     // A playback that fails in its own window comes back to the full player with its error, as from the mini player

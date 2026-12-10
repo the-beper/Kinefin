@@ -991,11 +991,16 @@ struct Ui {
     // The tab the first page of the stack stands for
     QString rootTab() const { return window->property("rootTab").toString(); }
 
-    // The items of a menu, in order: QQuickMenu::itemAt is invokable
+    // The items of a menu of the window, in order
     QList<QQuickItem *> menuItems(const QString &menuName) const
     {
+        return entriesOf(popup(menuName));
+    }
+
+    // The items of a menu, in order, whatever window it is in: QQuickMenu::itemAt is invokable
+    static QList<QQuickItem *> entriesOf(QObject *menu)
+    {
         QList<QQuickItem *> found;
-        QObject *menu = popup(menuName);
         if (!menu)
             return found;
         const int count = menu->property("count").toInt();

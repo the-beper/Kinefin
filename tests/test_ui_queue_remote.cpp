@@ -550,6 +550,7 @@ class TestUiQueueRemote : public UiTestCase {
         QTRY_VERIFY(!dialog->property("opened").toBool());
         // The group plays at its own pace; its repeat is the group's, and there is no queue to shuffle yet
         QVERIFY(!ui.popup(QStringLiteral("playerSpeedMenu"))->property("enabled").toBool());
+        QVERIFY(!ui.item(QStringLiteral("playerSpeedButton"))->isEnabled());
         QVERIFY(ui.popup(QStringLiteral("playerRepeatMenu"))->property("enabled").toBool());
         QVERIFY(!ui.popup(QStringLiteral("playerShuffleItem"))->property("enabled").toBool());
         ui.server.lastConnection()->sendText(
@@ -567,6 +568,7 @@ class TestUiQueueRemote : public UiTestCase {
         // Left, the menus are the user's again
         ui.syncPlay.leaveGroup();
         QTRY_VERIFY(ui.popup(QStringLiteral("playerSpeedMenu"))->property("enabled").toBool());
+        QVERIFY(ui.item(QStringLiteral("playerSpeedButton"))->isEnabled());
         QVERIFY(!ui.item(QStringLiteral("playerGroupWaiting"))->isVisible());
     }
 
