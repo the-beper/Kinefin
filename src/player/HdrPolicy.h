@@ -9,11 +9,10 @@
 
 namespace Kinefin {
 
-// What the compositor's wp_color_manager_v1 offers: the HDR path needs the first, second, fourth and fifth; the mastering primaries only decide whether the description carries the mastering display's luminance
+// What the compositor's wp_color_manager_v1 offers: the HDR path needs all of it
 struct HdrCompositorSupport {
     bool parametric = false;
     bool setLuminances = false;
-    bool setMasteringPrimaries = false;
     bool pq = false;
     bool bt2020 = false;
 };
@@ -28,14 +27,10 @@ struct HdrOutputInfo {
     bool pqTransfer = false;
 };
 
-// mpv's video-params (gamma "pq", "hlg" and so on, primaries, and the HDR metadata; 0 when absent)
+// mpv's video-params: gamma ("pq", "hlg" and so on) and primaries. The file's HDR metadata is left out, since the surface declares mpv's tone-mapped output instead
 struct HdrVideoFacts {
     QString gamma;
     QString primaries;
-    double maxCll = 0;
-    double maxFall = 0;
-    double minLuma = 0;
-    double maxLuma = 0;
 
     bool operator==(const HdrVideoFacts &) const = default;
 };
@@ -47,7 +42,6 @@ struct HdrInputs {
     bool mainView = false;
     bool casting = false;
     bool videoIsHdr = false;
-    HdrVideoFacts video;
     HdrOutputInfo output;
     bool failed = false;
 };
@@ -65,15 +59,12 @@ enum class HdrReason {
     Failed
 };
 
-// The image description the surface declares: luminances in cd/m², the mastering and light-level values only when the file's metadata passed the checks
+// The image description the surface declares, luminances in cd/m². `maxCll` is mpv's target peak: KWin tone maps a surface whose max_cll (else mastering maximum, else 10000 cd/m²) lies above the output's peak, which would compress mpv's already tone-mapped picture a second time
 struct HdrSurfaceDescription {
     double minLum = 0;
     uint32_t maxLum = 10000;
     uint32_t refLum = 203;
-    std::optional<double> masteringMin;
-    std::optional<double> masteringMax;
     std::optional<uint32_t> maxCll;
-    std::optional<uint32_t> maxFall;
 };
 
 struct HdrDecision {
@@ -89,7 +80,7 @@ inline constexpr double MinHdrHeadroom = 1.5;
 // MP_REF_WHITE of mpv: what the PQ surface declares as reference white, and where mpv puts SDR white
 inline constexpr double PqReferenceWhite = 203.0;
 
-// Gates in this order: NotBuilt, NoCompositorSupport, SettingOff, Casting, NotMainView, NotHdrVideo, NoOutputInfo, LowHeadroom, Failed. The peak is `targetMaxLum` when present, else `maxLum` when the output is not PQ; the headroom is peak over `refLum` (a `refLum` of 0 or less, or no peak, is NoOutputInfo); `targetPeak` is `peak * 203 / refLum` rounded and clamped to 10..10000. The description takes the output's `minLum` (0.0001 cd/m² precision, 0 when 203 or more), 10000 and 203. The file's metadata is untrusted and the compositor ends the connection on a wrong one, so the description holds only values the protocol accepts, already rounded to its units: mastering luminance needs `compositor.setMasteringPrimaries`, 0 <= minLuma < maxLuma <= 10000 and a maximum that rounds above the minimum; `maxCll` and `maxFall` are kept in (0, 10000] and above the minimum and up to the maximum of the mastering luminance when it is described, else above the output's `minLum` (the PQ volume), `maxFall` also at most `maxCll` when that is kept; NaN, infinite and negative values are dropped
+// Gates in this order: NotBuilt, NoCompositorSupport, SettingOff, Casting, NotMainView, NotHdrVideo, NoOutputInfo, LowHeadroom, Failed. The peak is `targetMaxLum` when present, else `maxLum` when the output is not PQ; the headroom is peak over `refLum` (a `refLum` of 0 or less, or no peak, is NoOutputInfo); `targetPeak` is `peak * 203 / refLum` rounded down and clamped to 10..10000, so that `maxCll * refLum / 203`, the maximum KWin compares with the peak, never exceeds it. The description takes the output's `minLum` (0.0001 cd/m² precision, 0 when 203 or more), 10000, 203 and `targetPeak` as `maxCll`; nothing of the file's metadata
 [[nodiscard]] HdrDecision decideHdr(const HdrInputs &inputs);
 
 // The one owner of "this video is HDR": mpv's gamma ("pq" or "hlg") once it is known, else the server's range type (HDR, HDR10, HDR10Plus, HLG, DOVI*, but not DOVIWithSDR) when `serverHintUsable` (Direct and Offline routes: a transcode's picture is not the source's)

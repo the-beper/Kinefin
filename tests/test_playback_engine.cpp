@@ -1279,22 +1279,21 @@ class TestPlaybackEngine : public QObject {
         Kinefin::HdrVideoFacts facts = chain.engine.hdrVideoFacts();
         QCOMPARE(facts.gamma, QStringLiteral("pq"));
         QCOMPARE(facts.primaries, QStringLiteral("bt.2020"));
-        QCOMPARE(facts.maxCll, 1000.0);
-        QCOMPARE(facts.maxFall, 400.0);
-        QCOMPARE(facts.minLuma, 0.005);
-        QCOMPARE(facts.maxLuma, 1000.0);
         QCOMPARE(changed.count(), 1);
-        // The same facts again are no change
+        // The same facts again are no change, and neither is other HDR metadata
         Q_EMIT mpv->propertyChanged(QStringLiteral("video-params"), hdr10);
+        QVariantMap otherMetadata = hdr10;
+        otherMetadata.insert(QStringLiteral("max-cll"), 4000.0);
+        Q_EMIT mpv->propertyChanged(QStringLiteral("video-params"), otherMetadata);
         QCOMPARE(changed.count(), 1);
 
         // Unavailable: nothing changes
         Q_EMIT mpv->propertyChanged(QStringLiteral("video-params"), QVariant());
         QCOMPARE(chain.engine.hdrVideoFacts().gamma, QStringLiteral("pq"));
-        QCOMPARE(chain.engine.hdrVideoFacts().maxCll, 1000.0);
+        QCOMPARE(chain.engine.hdrVideoFacts().primaries, QStringLiteral("bt.2020"));
         QCOMPARE(changed.count(), 1);
 
-        // Facts that mpv lacks read empty or 0, and the strings are capped
+        // The strings are capped
         Q_EMIT mpv->propertyChanged(
             QStringLiteral("video-params"),
             QVariantMap{{QStringLiteral("gamma"), QString(100, QLatin1Char('x'))},
@@ -1302,8 +1301,6 @@ class TestPlaybackEngine : public QObject {
         facts = chain.engine.hdrVideoFacts();
         QCOMPARE(facts.gamma, QString(64, QLatin1Char('x')));
         QCOMPARE(facts.primaries, QString(64, QLatin1Char('y')));
-        QCOMPARE(facts.maxCll, 0.0);
-        QCOMPARE(facts.maxLuma, 0.0);
         QCOMPARE(changed.count(), 2);
 
         // The facts of a file go with it

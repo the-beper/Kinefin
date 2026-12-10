@@ -49,8 +49,6 @@ class ColorManager : public QWaylandClientExtensionTemplate<ColorManager>,
             m_support.parametric = true;
         else if (feature == feature_set_luminances)
             m_support.setLuminances = true;
-        else if (feature == feature_set_mastering_display_primaries)
-            m_support.setMasteringPrimaries = true;
     }
     void wp_color_manager_v1_supported_tf_named(uint32_t tf) override
     {
@@ -344,30 +342,10 @@ void HdrSurfaceTag::setDescription(const HdrSurfaceDescription &description)
             primaryMin = std::max<uint64_t>(minimum, PqDefaultMinimum);
         }
     }
-    // max_cll and max_fall must lie above the minimum and at most at the maximum of the mastering luminance, which is the primary volume when none is sent: with PQ from the minimum sent (0.005 cd/m² without one) to 10000 cd/m² above it. The higher of the two minimums and 10000 itself hold however a compositor reads that
-    uint64_t rangeMin = primaryMin;
-    uint64_t rangeMax = uint64_t(10000) * 10000;
-    if (m_support.setMasteringPrimaries && description.masteringMin && description.masteringMax
-        && *description.masteringMin >= 0 && *description.masteringMin < *description.masteringMax
-        && *description.masteringMax <= 10000) {
-        const uint32_t masteringMin = scaledMinimum(*description.masteringMin);
-        const auto masteringMax = static_cast<uint32_t>(std::lround(*description.masteringMax));
-        if (uint64_t(masteringMax) * 10000 > masteringMin) {
-            creator.set_mastering_luminance(masteringMin, masteringMax);
-            rangeMin = masteringMin;
-            rangeMax = uint64_t(masteringMax) * 10000;
-        }
-    }
-    const auto inRange = [rangeMin, rangeMax](uint32_t level) {
-        const uint64_t scaled = uint64_t(level) * 10000;
-        return scaled > rangeMin && scaled <= rangeMax;
-    };
-    const bool cllSent = description.maxCll && inRange(*description.maxCll);
-    if (cllSent)
+    // max_cll must lie above the minimum and at most at the maximum of the primary volume, with PQ from the minimum sent (0.005 cd/m² without one) to 10000 cd/m² above it. The higher of the two minimums and 10000 itself hold however a compositor reads that
+    if (description.maxCll && uint64_t(*description.maxCll) * 10000 > primaryMin
+        && *description.maxCll <= 10000)
         creator.set_max_cll(*description.maxCll);
-    if (description.maxFall && inRange(*description.maxFall)
-        && (!cllSent || *description.maxFall <= *description.maxCll))
-        creator.set_max_fall(*description.maxFall);
     // create() destroys the creator
     m_pending = std::make_unique<PendingDescription>(
         creator.create(), [this](PendingDescription *pending, bool ready, const QString &message) {

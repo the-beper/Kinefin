@@ -526,7 +526,6 @@ class PlayerController final : public QObject {
     void changed();
     void videoAspectChanged();
     void videoIsHdrChanged();
-    void hdrVideoFactsChanged();
     void hdrOutputSettingChanged();
     void localPlaybackChanged();
     // A local file's position, and whether it reached its end; the shell stores it on the download
