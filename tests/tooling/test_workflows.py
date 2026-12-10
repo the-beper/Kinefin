@@ -93,6 +93,16 @@ class Workflows(unittest.TestCase):
             with self.subTest(sample=sample):
                 self.assertFalse(installs_flatpak(sample))
 
+    def test_the_ubuntu_26_04_jobs_repair_an_empty_ubuntu_sources_before_apt(self) -> None:
+        # actions/runner-images#15501: some of these runners start with an empty ubuntu.sources, and apt then finds no Ubuntu package
+        for qualified in sorted(FLATPAK_JOBS):
+            workflow, name = qualified.split(":")
+            with self.subTest(job=qualified):
+                job = split_jobs((WORKFLOWS / workflow).read_text(encoding="utf-8"))[name]
+                script = run_of(steps_of(job)[step_index(steps_of(job), "apt-get update")])
+                self.assertIn("sh build/ci/apt-sources.sh\n", script)
+                self.assertLess(script.index("build/ci/apt-sources.sh"), script.index("apt-get update"))
+
     def test_the_flatpak_job_builds_each_arch_on_its_native_runner(self) -> None:
         job = split_jobs(CI)["flatpak"]
         self.assertEqual({row["arch"]: row["runner"] for row in matrix_rows(job)}, FLATPAK_ARCHES)

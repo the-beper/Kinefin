@@ -375,6 +375,7 @@ jobs:
           persist-credentials: false
       - name: Install flatpak and ostree
         run: |
+          sh build/ci/apt-sources.sh
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends flatpak ostree appstream librsvg2-common
           flatpak --version
