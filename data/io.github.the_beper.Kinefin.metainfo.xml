@@ -24,31 +24,31 @@
   <screenshots>
     <screenshot type="default">
       <caption>A movie library with filters and sorting</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/4187f778407599216a16fbb5b4ca29779998bb0b/docs/images/library.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/library.png</image>
     </screenshot>
     <screenshot>
       <caption>The details page of a movie</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/4187f778407599216a16fbb5b4ca29779998bb0b/docs/images/details.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/details.png</image>
     </screenshot>
     <screenshot>
       <caption>The player with its controls</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/4187f778407599216a16fbb5b4ca29779998bb0b/docs/images/player.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/player.png</image>
     </screenshot>
     <screenshot>
       <caption>A series with its next episode</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/4187f778407599216a16fbb5b4ca29779998bb0b/docs/images/series.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/series.png</image>
     </screenshot>
     <screenshot>
       <caption>Home with libraries, Continue Watching, and Next Up</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/4187f778407599216a16fbb5b4ca29779998bb0b/docs/images/home.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/home.png</image>
     </screenshot>
     <screenshot>
       <caption>The subtitle menu in the player</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/4187f778407599216a16fbb5b4ca29779998bb0b/docs/images/player-subtitles.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/player-subtitles.png</image>
     </screenshot>
     <screenshot environment="plasma:dark">
       <caption>A movie library in the dark color scheme</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/4187f778407599216a16fbb5b4ca29779998bb0b/docs/images/dark/library.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/dark/library.png</image>
     </screenshot>
   </screenshots>
   <url type="homepage">https://github.com/the-beper/Kinefin</url>
@@ -60,6 +60,57 @@
     <color type="primary" scheme_preference="dark">#3a2463</color>
   </branding>
   <releases>
+    <release version="1.2.0" date="2026-12-10">
+      <description>
+        <p>Kinefin 1.2.0 fits the picture-in-picture controls to the size of the window and adds chapter, skip and speed buttons to the player. It also has a Play button on Next Up cards, cards that grow under the pointer, a / shortcut for Search, Return and Enter on buttons, and a Russian translation.</p>
+        <p>Player:</p>
+        <ul>
+          <li>For an item with chapters, Previous Chapter and Next Chapter buttons sit on each side of Pause</li>
+          <li>In a wide window, Skip Back 10 Seconds and Skip Forward 10 Seconds buttons sit right beside Pause. Each pair of buttons shows only when the volume slider still fits</li>
+          <li>A Playback Speed button follows Subtitles; in the narrowest windows it is hidden and the speeds stay in More Actions</li>
+          <li>More space separates the speaker button from the playback buttons</li>
+          <li>The Audio and Subtitles menus name tracks as the details page does, so a subtitle loaded in the player no longer shows a temporary file name; two tracks with the same name get their format added, such as "English · SUBRIP" and "English · ASS"</li>
+          <li>A movie with dozens of chapters no longer fills a short timeline with marks: a mark is drawn only 4 px or more after the previous one, and every chapter stays in the Chapters menu</li>
+        </ul>
+        <p>Picture-in-picture:</p>
+        <ul>
+          <li>From 13 grid units high (about 235 px) the timeline has a thin row of its own, and the buttons under it are the full player's: the chapter steps, the 10-second skips, Pause, Mute with the volume slider, Audio, Subtitles and Playback Speed</li>
+          <li>A lower window keeps one row with Pause, Mute, the timeline and the elapsed time, and the skips once it is wide enough; below 12 grid units high (about 215 px) the buttons get smaller with the window, down to 24 px</li>
+          <li>The controls hide 3 seconds after the pointer stops moving; before, they covered the picture for as long as the pointer was over the window. They stay while the pointer rests on them, the playback is paused, a menu is open or a control has the keyboard focus</li>
+          <li>The wheel anywhere over the window, the timeline included, changes the volume by 5% instead of seeking</li>
+          <li>M mutes, the plus and minus keys change the volume, and Page Up and Page Down step the chapters</li>
+          <li>Where the volume slider is not shown, a change of volume shows the new level in the middle of the picture</li>
+          <li>The 10-second skips have their own icons, an arrow around "10", here and in the full player</li>
+        </ul>
+        <p>Cards:</p>
+        <ul>
+          <li>Hovering a Next Up card shows the Play disc of Continue Watching cards (Resume for an episode with a saved position), and the card menu starts with the same entry</li>
+          <li>The card under the pointer, or with the keyboard focus ring, grows by 6% without moving the cards beside it; turn it off with Grow the Card Under the Pointer in Settings, Library</li>
+        </ul>
+        <p>Keyboard:</p>
+        <ul>
+          <li>The / key opens Search, like Ctrl+F, outside the full player and while no text field has the keyboard focus</li>
+          <li>Return and Enter press the focused button, as Space does; cards, search results and text fields keep their own use of the keys</li>
+          <li>On a details page that has just opened, Return or Space starts playback, also when the page was opened from a search result or its layout changed while it loaded; before, the keyboard focus could land elsewhere than on Play</li>
+        </ul>
+        <p>Remote Sessions and SyncPlay:</p>
+        <ul>
+          <li>Both dialogs open on the spinner and show the refreshed list when it arrives, instead of the previous one first; Refresh is at the right end of their footer</li>
+          <li>A session's card shows the device and, for an episode, its season and episode label as badges</li>
+          <li>The Pause or Resume, Stop and, for an episode, Previous buttons have a frame</li>
+          <li>The elapsed time no longer shifts the position bar as it changes</li>
+          <li>A paused session shows the pause mark only when you cannot resume it from the dialog</li>
+        </ul>
+        <p>Translations:</p>
+        <ul>
+          <li>Kinefin is translated into Russian, by RevengeRip</li>
+        </ul>
+        <p>Building from source:</p>
+        <ul>
+          <li>mpvqt is part of Kinefin's source tree, so a build needs no network access</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.1.0" date="2026-12-08">
       <description>
         <p>Kinefin 1.1.0 connects to servers that a reverse proxy publishes under a path, such as example.org/jellyfin, and shows what other sessions play and how. It also fixes the side rail, the Settings page before you sign in, the player with HDR output, and the Flatpak and the AppImage on desktops other than Plasma.</p>
