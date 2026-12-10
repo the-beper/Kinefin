@@ -778,10 +778,8 @@ PlayerController::PlayerController(JellyfinClient &client, PlayQueue &queue,
     });
     connect(&m_engine, &PlaybackEngine::videoParamsChanged, &m_mpvSettings,
             &PlayerSettings::applyLoadedAspect);
-    connect(&m_engine, &PlaybackEngine::hdrVideoFactsChanged, this, [this] {
-        refreshVideoIsHdr();
-        Q_EMIT hdrVideoFactsChanged();
-    });
+    connect(&m_engine, &PlaybackEngine::hdrVideoFactsChanged, this,
+            &PlayerController::refreshVideoIsHdr);
     connect(&m_engine, &PlaybackEngine::videoSizeChanged, this, [this] {
         // dwidth and dheight arrive one after the other: the aspect is read once both are in, not from a mix of the old size and the new
         if (m_videoAspectPending)

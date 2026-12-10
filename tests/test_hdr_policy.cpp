@@ -4,8 +4,6 @@
 #include "player/HdrPolicy.h"
 
 #include <QtTest/QtTest>
-#include <cmath>
-#include <limits>
 
 using Kinefin::HdrInputs;
 using Kinefin::HdrReason;
@@ -18,15 +16,12 @@ HdrInputs hdrReady()
     in.buildSupported = true;
     in.compositor.parametric = true;
     in.compositor.setLuminances = true;
-    in.compositor.setMasteringPrimaries = true;
     in.compositor.pq = true;
     in.compositor.bt2020 = true;
     in.settingAuto = true;
     in.mainView = true;
     in.casting = false;
     in.videoIsHdr = true;
-    in.video.gamma = QStringLiteral("pq");
-    in.video.primaries = QStringLiteral("bt.2020");
     in.output.known = true;
     in.output.minLum = 0.005;
     in.output.maxLum = 400;
@@ -98,6 +93,8 @@ class TestHdrPolicy : public QObject {
     {
         QCOMPARE(Kinefin::decideHdr(withOutput(600, 200)).targetPeak, 609);
         QCOMPARE(Kinefin::decideHdr(withOutput(1000, 203)).targetPeak, 1000);
+        // Rounded down: 845.8
+        QCOMPARE(Kinefin::decideHdr(withOutput(1000, 240)).targetPeak, 845);
         // Clamped to what mpv accepts
         const Kinefin::HdrDecision high = Kinefin::decideHdr(withOutput(6000, 100));
         QVERIFY(high.on);
@@ -126,170 +123,46 @@ class TestHdrPolicy : public QObject {
         QCOMPARE(d.description.minLum, 0.005);
         QCOMPARE(d.description.maxLum, uint32_t(10000));
         QCOMPARE(d.description.refLum, uint32_t(203));
-        // No mastering data in the file: none is described
-        QVERIFY(!d.description.masteringMin);
-        QVERIFY(!d.description.masteringMax);
-        QVERIFY(!d.description.maxCll);
-        QVERIFY(!d.description.maxFall);
-    }
-
-    void masteringAndCll()
-    {
-        HdrInputs in = hdrReady();
-        in.video.minLuma = 0.01;
-        in.video.maxLuma = 1000;
-        in.video.maxCll = 1000;
-        in.video.maxFall = 400;
-        Kinefin::HdrDecision d = Kinefin::decideHdr(in);
-        QVERIFY(d.on);
-        QVERIFY(d.description.masteringMin && d.description.masteringMax);
-        QCOMPARE(*d.description.masteringMin, 0.01);
-        QCOMPARE(*d.description.masteringMax, 1000.0);
-        QVERIFY(d.description.maxCll && d.description.maxFall);
-        QCOMPARE(*d.description.maxCll, uint32_t(1000));
-        QCOMPARE(*d.description.maxFall, uint32_t(400));
-
-        // Mastering luminance needs the compositor's mastering feature
-        HdrInputs noFeature = in;
-        noFeature.compositor.setMasteringPrimaries = false;
-        d = Kinefin::decideHdr(noFeature);
-        QVERIFY(d.on);
-        QVERIFY(!d.description.masteringMin && !d.description.masteringMax);
         QVERIFY(d.description.maxCll);
-
-        // A max_fall above max_cll is dropped, max_cll stays
-        HdrInputs fall = in;
-        fall.video.maxFall = 1200;
-        d = Kinefin::decideHdr(fall);
-        QVERIFY(d.description.maxCll);
-        QVERIFY(!d.description.maxFall);
-
-        // Without a max_cll only the range limits max_fall
-        HdrInputs alone = in;
-        alone.video.maxCll = 0;
-        d = Kinefin::decideHdr(alone);
-        QVERIFY(!d.description.maxCll);
-        QVERIFY(d.description.maxFall);
-
-        // Mastering max not above min
-        HdrInputs inverted = in;
-        inverted.video.minLuma = 1000;
-        d = Kinefin::decideHdr(inverted);
-        QVERIFY(!d.description.masteringMin && !d.description.masteringMax);
+        QCOMPARE(*d.description.maxCll, uint32_t(d.targetPeak));
     }
 
-    // The compositor ends the connection when max_cll or max_fall lies outside the mastering range (or, without one, the PQ volume from the minimum luminance sent)
-    void lightLevelsOutsideTheMasteringRangeAreDropped()
+    // KWin tone maps a surface whose max_cll, scaled from the 203 cd/m² reference white to the output's, exceeds the output's peak by 0.1 %: mpv's picture, already tone mapped to the target peak, must stay below that
+    void maxCllNeverAboveTheOutputPeak()
     {
-        HdrInputs in = hdrReady();
-        in.video.minLuma = 0.005;
-        in.video.maxLuma = 1000;
-        in.video.maxCll = 4000;
-        in.video.maxFall = 500;
-        Kinefin::HdrDecision d = Kinefin::decideHdr(in);
-        QVERIFY(d.on);
-        QVERIFY(d.description.masteringMax);
-        QVERIFY(!d.description.maxCll);
-        // max_fall within the range stays on its own
-        QVERIFY(d.description.maxFall);
-        QCOMPARE(*d.description.maxFall, uint32_t(500));
-
-        // max_fall above the mastering maximum
-        in.video.maxCll = 0;
-        in.video.maxFall = 1200;
-        d = Kinefin::decideHdr(in);
-        QVERIFY(!d.description.maxCll);
-        QVERIFY(!d.description.maxFall);
-        // Without mastering luminance the range is the PQ volume: both stay
-        in.compositor.setMasteringPrimaries = false;
-        in.video.maxCll = 4000;
-        d = Kinefin::decideHdr(in);
-        QVERIFY(d.description.maxCll && d.description.maxFall);
-        QCOMPARE(*d.description.maxCll, uint32_t(4000));
-        QCOMPARE(*d.description.maxFall, uint32_t(1200));
+        for (const double peak : {300.0, 400.0, 600.0, 799.6, 1000.0, 1499.5, 4000.0}) {
+            for (const double ref : {80.0, 100.0, 199.9, 200.0, 203.4, 250.0}) {
+                const Kinefin::HdrDecision d = Kinefin::decideHdr(withOutput(peak, ref));
+                if (!d.on)
+                    continue;
+                const QByteArray what = QByteArray::number(peak) + '/' + QByteArray::number(ref);
+                QVERIFY2(d.description.maxCll, what.constData());
+                QVERIFY2(*d.description.maxCll == uint32_t(d.targetPeak), what.constData());
+                // Up to floating-point error: 799.6 * 203 / 199.9 is 812 exactly
+                QVERIFY2(*d.description.maxCll * ref / 203.0 <= peak * (1 + 1e-9),
+                         what.constData());
+                // Rounded down, not lower
+                QVERIFY2(d.targetPeak == 10000 || (*d.description.maxCll + 1) * ref / 203.0 > peak,
+                         what.constData());
+                // Above the minimum luminance, or the compositor ends the connection
+                QVERIFY2(*d.description.maxCll > d.description.minLum, what.constData());
+            }
+        }
+        // The lowest headroom that turns the path on still gives a target well above any minimum sent
+        QCOMPARE(Kinefin::decideHdr(withOutput(300, 200)).targetPeak, 304);
     }
 
-    // A mastering maximum that rounds to the minimum or below is not sent: the range is then the PQ volume
-    void masteringDroppedByRoundingKeepsThePqRange()
-    {
-        HdrInputs in = hdrReady();
-        in.video.minLuma = 1.4;
-        in.video.maxLuma = 1.45;
-        in.video.maxCll = 1000;
-        in.video.maxFall = 400;
-        const Kinefin::HdrDecision d = Kinefin::decideHdr(in);
-        QVERIFY(d.on);
-        QVERIFY(!d.description.masteringMin && !d.description.masteringMax);
-        QVERIFY(d.description.maxCll && d.description.maxFall);
-        QCOMPARE(*d.description.maxCll, uint32_t(1000));
-        QCOMPARE(*d.description.maxFall, uint32_t(400));
-    }
-
-    // The values in the description are the rounded ones the protocol compares
-    void descriptionHoldsTheRoundedValues()
+    // The minimum in the description is the rounded one the protocol compares
+    void descriptionHoldsTheRoundedMinimum()
     {
         HdrInputs in = hdrReady();
         in.output.minLum = 0.00123456;
-        in.video.minLuma = 0.00014;
-        in.video.maxLuma = 999.6;
         const Kinefin::HdrDecision d = Kinefin::decideHdr(in);
         QVERIFY(d.on);
         QCOMPARE(d.description.minLum, 0.0012);
-        QVERIFY(d.description.masteringMin && d.description.masteringMax);
-        QCOMPARE(*d.description.masteringMin, 0.0001);
-        QCOMPARE(*d.description.masteringMax, 1000.0);
         // A minimum at or above the reference white would make the description invalid
         in.output.minLum = 250;
         QCOMPARE(Kinefin::decideHdr(in).description.minLum, 0.0);
-    }
-
-    void lightLevelsAtOrBelowTheMinimumAreDropped()
-    {
-        const auto levels = [](double outputMin, double masteringMin, double masteringMax,
-                               double cll) {
-            HdrInputs in = hdrReady();
-            in.output.minLum = outputMin;
-            in.video.minLuma = masteringMin;
-            in.video.maxLuma = masteringMax;
-            in.video.maxCll = cll;
-            return Kinefin::decideHdr(in).description;
-        };
-        // The PQ volume's minimum is the output's
-        QVERIFY(!levels(5, 0, 0, 4).maxCll);
-        QVERIFY(!levels(5, 0, 0, 5).maxCll);
-        QVERIFY(levels(5, 0, 0, 6).maxCll);
-        // The minimum counts after its rounding to 0.0001 cd/m2
-        QVERIFY(!levels(0.99996, 0, 0, 1).maxCll);
-        QVERIFY(levels(0.99994, 0, 0, 1).maxCll);
-        // The mastering minimum, when it is sent
-        QVERIFY(!levels(0.005, 3, 1000, 3).maxCll);
-        QVERIFY(levels(0.005, 3, 1000, 4).maxCll);
-        QVERIFY(levels(0.005, 3, 1000, 1000).maxCll);
-        QVERIFY(!levels(0.005, 3, 1000, 1001).maxCll);
-    }
-
-    void untrustedFileValuesAreDropped()
-    {
-        const double nan = std::numeric_limits<double>::quiet_NaN();
-        const double inf = std::numeric_limits<double>::infinity();
-        for (const double bad : {nan, inf, -inf, -1.0, 10001.0, 1e12}) {
-            HdrInputs in = hdrReady();
-            in.video.minLuma = 0.01;
-            in.video.maxLuma = bad;
-            in.video.maxCll = bad;
-            in.video.maxFall = bad;
-            const Kinefin::HdrDecision d = Kinefin::decideHdr(in);
-            QVERIFY2(d.on, qPrintable(QString::number(bad)));
-            QVERIFY2(!d.description.masteringMax && !d.description.masteringMin,
-                     qPrintable(QString::number(bad)));
-            QVERIFY2(!d.description.maxCll, qPrintable(QString::number(bad)));
-            QVERIFY2(!d.description.maxFall, qPrintable(QString::number(bad)));
-        }
-        HdrInputs negativeMin = hdrReady();
-        negativeMin.video.minLuma = -0.5;
-        negativeMin.video.maxLuma = 1000;
-        const Kinefin::HdrDecision d = Kinefin::decideHdr(negativeMin);
-        QVERIFY(!d.description.masteringMin && !d.description.masteringMax);
     }
 
     void missingFeatureUnavailable()
@@ -312,23 +185,6 @@ class TestHdrPolicy : public QObject {
             QVERIFY(!d.on);
             QCOMPARE(d.reason, HdrReason::NoCompositorSupport);
         }
-        // Mastering primaries are optional
-        QVERIFY(
-            missing([](Kinefin::HdrCompositorSupport &c) { c.setMasteringPrimaries = false; }).on);
-    }
-
-    void hlgInputPq()
-    {
-        // The output is always PQ: HLG video needs the PQ feature, not an HLG one
-        HdrInputs in = hdrReady();
-        in.video.gamma = QStringLiteral("hlg");
-        const Kinefin::HdrDecision d = Kinefin::decideHdr(in);
-        QVERIFY(d.on);
-        QCOMPARE(d.targetPeak, 609);
-        QCOMPARE(d.description.maxLum, uint32_t(10000));
-        QCOMPARE(d.description.refLum, uint32_t(203));
-        in.compositor.pq = false;
-        QCOMPARE(Kinefin::decideHdr(in).reason, HdrReason::NoCompositorSupport);
     }
 
     void gateOrder()

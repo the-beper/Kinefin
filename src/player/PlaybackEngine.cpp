@@ -524,10 +524,6 @@ void PlaybackEngine::onPropertyChanged(const QString &property, const QVariant &
         HdrVideoFacts facts;
         facts.gamma = params.value(QStringLiteral("gamma")).toString().left(64);
         facts.primaries = params.value(QStringLiteral("primaries")).toString().left(64);
-        facts.maxCll = params.value(QStringLiteral("max-cll")).toDouble();
-        facts.maxFall = params.value(QStringLiteral("max-fall")).toDouble();
-        facts.minLuma = params.value(QStringLiteral("min-luma")).toDouble();
-        facts.maxLuma = params.value(QStringLiteral("max-luma")).toDouble();
         setHdrVideoFacts(facts);
     } else if (property == QLatin1String("vid")) {
         // Only a selected track is remembered: the off state is what restoreVideo repairs

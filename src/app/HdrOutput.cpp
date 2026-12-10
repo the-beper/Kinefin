@@ -58,8 +58,7 @@ bool buildSupported()
 bool sameDescription(const HdrSurfaceDescription &a, const HdrSurfaceDescription &b)
 {
     return a.minLum == b.minLum && a.maxLum == b.maxLum && a.refLum == b.refLum
-           && a.masteringMin == b.masteringMin && a.masteringMax == b.masteringMax
-           && a.maxCll == b.maxCll && a.maxFall == b.maxFall;
+           && a.maxCll == b.maxCll;
 }
 #endif
 
@@ -245,7 +244,6 @@ void HdrOutput::setPlayer(QObject *object)
     m_failed = false;
     if (m_player) {
         connect(m_player, &PlayerController::videoIsHdrChanged, this, &HdrOutput::evaluate);
-        connect(m_player, &PlayerController::hdrVideoFactsChanged, this, &HdrOutput::evaluate);
         // Turning the setting Off and back to Auto is the way to try again after a failure
         connect(m_player, &PlayerController::hdrOutputSettingChanged, this, [this] {
             m_failed = false;
@@ -328,7 +326,6 @@ void HdrOutput::decide()
         inputs.casting = m_player->casting() || !m_player->castTargetId().isEmpty()
                          || m_player->canContinueHere();
         inputs.videoIsHdr = m_player->videoIsHdr();
-        inputs.video = m_player->hdrVideoFacts();
     }
     inputs.failed = m_failed;
     m_decision = decideHdr(inputs);

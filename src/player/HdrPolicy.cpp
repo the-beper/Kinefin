@@ -19,15 +19,6 @@ uint32_t minimumUnits(double luminance)
     return static_cast<uint32_t>(std::lround(luminance * MinLuminanceUnit));
 }
 
-// The value as the protocol's whole cd/m², or nothing when it is not in (0, 10000] or rounds to 0
-std::optional<uint32_t> wholeLuminance(double value)
-{
-    if (!std::isfinite(value) || value <= 0 || value > MaxLuminance)
-        return std::nullopt;
-    const auto rounded = static_cast<uint32_t>(std::lround(value));
-    return rounded > 0 ? std::optional<uint32_t>(rounded) : std::nullopt;
-}
-
 std::optional<double> outputPeak(const HdrOutputInfo &output)
 {
     std::optional<double> peak = output.targetMaxLum;
@@ -38,41 +29,15 @@ std::optional<double> outputPeak(const HdrOutputInfo &output)
     return peak;
 }
 
-// The values are rounded as the protocol sees them, because create() raises invalid_luminance (a protocol error that ends the connection) for a max_cll or max_fall that is not above the mastering minimum and up to the mastering maximum, or without mastering luminance not above the minimum luminance sent and up to that plus 10000 cd/m²
-HdrSurfaceDescription describeSurface(const HdrInputs &inputs)
+// The minimum is rounded as the protocol sees it. create() raises invalid_luminance, a protocol error that ends the connection, for a max_cll not above that minimum: the headroom gate keeps the target peak at 304 cd/m² or more, above any minimum that is sent
+HdrSurfaceDescription describeSurface(double outputMin, int targetPeak)
 {
     HdrSurfaceDescription description;
-    const double outputMin = inputs.output.minLum;
     // An output minimum at or above the reference white would make set_luminances invalid: it counts as 0
-    uint32_t lowest = 0;
     if (std::isfinite(outputMin) && outputMin > 0 && outputMin < PqReferenceWhite
         && minimumUnits(outputMin) < PqReferenceWhite * MinLuminanceUnit)
-        lowest = minimumUnits(outputMin);
-    description.minLum = lowest / MinLuminanceUnit;
-    // The range, in 0.0001 cd/m², that max_cll and max_fall must lie in: above `lowest`, up to `highest`
-    uint64_t highest = uint64_t(lowest) + uint64_t(MaxLuminance * MinLuminanceUnit);
-    const HdrVideoFacts &video = inputs.video;
-    if (inputs.compositor.setMasteringPrimaries && std::isfinite(video.minLuma)
-        && std::isfinite(video.maxLuma) && video.minLuma >= 0 && video.minLuma < video.maxLuma
-        && video.maxLuma <= MaxLuminance) {
-        const uint32_t masteringMin = minimumUnits(video.minLuma);
-        const auto masteringMax = static_cast<uint32_t>(std::lround(video.maxLuma));
-        if (uint64_t(masteringMax) * uint64_t(MinLuminanceUnit) > masteringMin) {
-            description.masteringMin = masteringMin / MinLuminanceUnit;
-            description.masteringMax = masteringMax;
-            lowest = masteringMin;
-            highest = uint64_t(masteringMax) * uint64_t(MinLuminanceUnit);
-        }
-    }
-    const auto inRange = [lowest, highest](uint32_t luminance) {
-        const uint64_t units = uint64_t(luminance) * uint64_t(MinLuminanceUnit);
-        return units > lowest && units <= highest;
-    };
-    if (const std::optional<uint32_t> cll = wholeLuminance(video.maxCll); cll && inRange(*cll))
-        description.maxCll = cll;
-    if (const std::optional<uint32_t> fall = wholeLuminance(video.maxFall);
-        fall && inRange(*fall) && (!description.maxCll || *fall <= *description.maxCll))
-        description.maxFall = fall;
+        description.minLum = minimumUnits(outputMin) / MinLuminanceUnit;
+    description.maxCll = static_cast<uint32_t>(targetPeak);
     return description;
 }
 
@@ -115,9 +80,10 @@ HdrDecision decideHdr(const HdrInputs &inputs)
         return off(HdrReason::Failed);
     decision.on = true;
     decision.reason = HdrReason::On;
+    // Rounded down: the description's max_cll is this value, and KWin tone maps once max_cll * reference / 203 exceeds the peak by 0.1 %
     decision.targetPeak = static_cast<int>(
-        std::clamp(std::round(*peak * PqReferenceWhite / reference), MinTargetPeak, MaxLuminance));
-    decision.description = describeSurface(inputs);
+        std::clamp(std::floor(*peak * PqReferenceWhite / reference), MinTargetPeak, MaxLuminance));
+    decision.description = describeSurface(inputs.output.minLum, decision.targetPeak);
     return decision;
 }
 
