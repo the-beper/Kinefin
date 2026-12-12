@@ -24,31 +24,31 @@
   <screenshots>
     <screenshot type="default">
       <caption>A movie library with filters and sorting</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/library.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/82b318542df2233640d5f2c62dbed5b65b371086/docs/images/library.png</image>
     </screenshot>
     <screenshot>
       <caption>The details page of a movie</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/details.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/82b318542df2233640d5f2c62dbed5b65b371086/docs/images/details.png</image>
     </screenshot>
     <screenshot>
       <caption>The player with its controls</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/player.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/82b318542df2233640d5f2c62dbed5b65b371086/docs/images/player.png</image>
     </screenshot>
     <screenshot>
       <caption>A series with its next episode</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/series.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/82b318542df2233640d5f2c62dbed5b65b371086/docs/images/series.png</image>
     </screenshot>
     <screenshot>
       <caption>Home with libraries, Continue Watching, and Next Up</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/home.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/82b318542df2233640d5f2c62dbed5b65b371086/docs/images/home.png</image>
     </screenshot>
     <screenshot>
       <caption>The subtitle menu in the player</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/player-subtitles.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/82b318542df2233640d5f2c62dbed5b65b371086/docs/images/player-subtitles.png</image>
     </screenshot>
     <screenshot environment="plasma:dark">
       <caption>A movie library in the dark color scheme</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/558fa81544f5f1f29f478a97adbc309c51b39e2f/docs/images/dark/library.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/82b318542df2233640d5f2c62dbed5b65b371086/docs/images/dark/library.png</image>
     </screenshot>
   </screenshots>
   <url type="homepage">https://github.com/the-beper/Kinefin</url>
@@ -60,6 +60,16 @@
     <color type="primary" scheme_preference="dark">#3a2463</color>
   </branding>
   <releases>
+    <release version="1.2.1" date="2026-12-12">
+      <description>
+        <p>Kinefin 1.2.1 fixes the menu buttons of the player and the user picker while a session opens, and corrects how HDR video is handed to KWin on an HDR display.</p>
+        <ul>
+          <li>A second click on Audio, Subtitles, Playback Speed or More Actions in the player bar closes its menu; before, the press closed the menu and the release opened it again. The Audio, Subtitles and Playback Speed buttons of the picture-in-picture window do the same</li>
+          <li>With more than one saved user, choosing one who was not the last to sign in no longer reorders the tiles of the user picker while Home fades in</li>
+          <li>On an HDR display, the picture should no longer have its brightness compressed twice, by mpv and then by KWin, which flattened it and dimmed its white: Kinefin now tells KWin the peak brightness that mpv already maps the picture to, instead of the file's own light levels</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.2.0" date="2026-12-10">
       <description>
         <p>Kinefin 1.2.0 fits the picture-in-picture controls to the size of the window and adds chapter, skip and speed buttons to the player. It also has a Play button on Next Up cards, cards that grow under the pointer, a / shortcut for Search, Return and Enter on buttons, and a Russian translation.</p>
