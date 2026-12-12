@@ -1508,7 +1508,7 @@ Kirigami.Page {
                         Accessible.role: Accessible.ButtonMenu
                         icon.name: "audio-headphones"
                         text: KI18n.i18nc("@action:button audio tracks", "Audio")
-                        onClicked: audioMenu.open()
+                        onClicked: audioMenu.visible ? audioMenu.close() : audioMenu.open()
                     }
                     OsdButton {
                         id: subtitlesButton
@@ -1518,7 +1518,7 @@ Kirigami.Page {
                         icon.name: "media-view-subtitles-symbolic"
                         text: KI18n.i18nc("@action:button subtitle tracks", "Subtitles")
                         enabled: !page.player.casting
-                        onClicked: subtitlesMenu.open()
+                        onClicked: subtitlesMenu.visible ? subtitlesMenu.close() : subtitlesMenu.open()
                     }
                     // The speeds of More Actions, a click away as in the picture-in-picture window
                     OsdButton {
@@ -1531,7 +1531,7 @@ Kirigami.Page {
                         icon.name: "speedometer-symbolic"
                         text: speedMenu.title
                         enabled: speedMenu.available
-                        onClicked: speedMenu.open()
+                        onClicked: speedMenu.visible ? speedMenu.close() : speedMenu.open()
                     }
                     OsdButton {
                         id: fullScreenButton
@@ -1545,7 +1545,7 @@ Kirigami.Page {
                         objectName: "playerMoreButton"
                         icon.name: "overflow-menu"
                         text: KI18n.i18nc("@action:button", "More Actions")
-                        onClicked: moreMenu.open()
+                        onClicked: moreMenu.visible ? moreMenu.close() : moreMenu.open()
                     }
                 }
             }
@@ -1578,10 +1578,12 @@ Kirigami.Page {
     PopupPlacement { popup: subtitlesMenu; anchor: subtitlesButton; preferAbove: true }
     PopupPlacement { popup: speedMenu; anchor: speedButton; preferAbove: true }
     PopupPlacement { popup: moreMenu; anchor: moreButton; preferAbove: true }
-    // The menus of the bottom bar belong to the page, not to the bars: they keep the window's colours over the dark bars
+    // Each menu of the bottom bar hangs from its button, in the bars' window colours: a press on the button leaves the menu to the button's click, which closes it; closed by the press, the click would open it again
     AudioMenu {
         id: audioMenu
         objectName: "playerAudioMenu"
+        parent: audioButton
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
         onAboutToHide: page.popupGone()
         onClosed: page.popupClosed()
     }
@@ -1633,12 +1635,16 @@ Kirigami.Page {
     SubtitlesMenu {
         id: subtitlesMenu
         objectName: "playerSubtitlesMenu"
+        parent: subtitlesButton
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
         onAboutToHide: page.popupGone()
         onClosed: page.popupClosed()
     }
     SpeedMenu {
         id: speedMenu
         objectName: "playerBarSpeedMenu"
+        parent: speedButton
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
         player: page.player
         groupFollowing: page.groupFollowing
         onAboutToHide: page.popupGone()
@@ -1647,6 +1653,8 @@ Kirigami.Page {
     MoreMenu {
         id: moreMenu
         objectName: "playerMoreMenu"
+        parent: moreButton
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
         onAboutToHide: page.popupGone()
         onClosed: page.popupClosed()
         leading: [

@@ -2219,6 +2219,46 @@ class TestUiMiniPlayer : public UiTestCase {
         QTRY_VERIFY(!audio->property("visible").toBool());
     }
 
+    void pictureInPictureMenuClosesFromItsButton_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::newRow("audio") << QStringLiteral("Audio");
+        QTest::newRow("subtitles") << QStringLiteral("Subtitles");
+        QTest::newRow("speed") << QStringLiteral("Speed");
+    }
+
+    // A second click on the button closes its menu, which a press would close for the click to open it again; the window has the keys again
+    void pictureInPictureMenuClosesFromItsButton()
+    {
+        QFETCH(QString, name);
+        PlayerStub stub;
+        stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true)};
+        stub.audioTracks = {subtitleTrack(1, QStringLiteral("English"), true)};
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 14);
+        QVERIFY(pip);
+        QObject *menu =
+            pip->findChild<QObject *>(QStringLiteral("pictureInPicture%1Menu").arg(name));
+        const QString button = QStringLiteral("pictureInPicture%1Button").arg(name);
+        QVERIFY(menu);
+        QVERIFY(clickPictureInPictureControl(pip, button));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        const QQuickItem *control = pictureInPictureItem(pip, button);
+        QVERIFY(control);
+        clickHeldPastPopup(pip, control, menu);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTest::qWait(400);
+        QVERIFY(!menu->property("visible").toBool());
+        stub.calls.clear();
+        QTest::keyClick(pip, Qt::Key_Space);
+        QTRY_COMPARE(stub.calls.count(QStringLiteral("togglePause")), 1);
+        QVERIFY(clickPictureInPictureControl(pip, button));
+        QTRY_VERIFY(menu->property("opened").toBool());
+    }
+
     void pictureInPictureMenuOpenedFromTheOtherKeepsTheKeys_data()
     {
         QTest::addColumn<QString>("first");

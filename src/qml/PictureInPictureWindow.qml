@@ -501,7 +501,10 @@ Controls.ApplicationWindow {
                             enabled: (pip.player?.audioTracks?.length ?? 0) > 0 && !(pip.player?.casting ?? false)
                             onClicked: {
                                 pip.touched();
-                                audioMenu.open();
+                                if (audioMenu.visible)
+                                    audioMenu.close();
+                                else
+                                    audioMenu.open();
                             }
                         }
                         PipButton {
@@ -517,7 +520,10 @@ Controls.ApplicationWindow {
                             enabled: (pip.player?.subtitleTracks?.length ?? 0) > 0 && !(pip.player?.casting ?? false)
                             onClicked: {
                                 pip.touched();
-                                subtitlesMenu.open();
+                                if (subtitlesMenu.visible)
+                                    subtitlesMenu.close();
+                                else
+                                    subtitlesMenu.open();
                             }
                         }
                         PipButton {
@@ -531,7 +537,10 @@ Controls.ApplicationWindow {
                             enabled: speedMenu.available
                             onClicked: {
                                 pip.touched();
-                                speedMenu.open();
+                                if (speedMenu.visible)
+                                    speedMenu.close();
+                                else
+                                    speedMenu.open();
                             }
                         }
                         // The timeline and the time at the end of the one row
@@ -645,10 +654,12 @@ Controls.ApplicationWindow {
             }
         }
 
-        // Inside the window, never windows of their own: the picture-in-picture surface is Kinefin's own role, which a popup window could not hang from. Above their buttons, cut to the room there, where they scroll
+        // Inside the window, never windows of their own: the picture-in-picture surface is Kinefin's own role, which a popup window could not hang from. Above their buttons, cut to the room there, where they scroll. Each hangs from its button, so a press on the button leaves the menu to the button's click, which closes it; closed by the press, the click would open it again
         AudioTracksMenu {
             id: audioMenu
             objectName: "pictureInPictureAudioMenu"
+            parent: audioButton
+            closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
             player: pip.player
             popupType: Controls.Popup.Item
             width: Math.min(implicitWidth, pip.width - 2 * pip.edgeWidth)
@@ -659,6 +670,8 @@ Controls.ApplicationWindow {
         SubtitleTracksMenu {
             id: subtitlesMenu
             objectName: "pictureInPictureSubtitlesMenu"
+            parent: subtitlesButton
+            closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
             namePrefix: "pictureInPicture"
             player: pip.player
             popupType: Controls.Popup.Item
@@ -670,6 +683,8 @@ Controls.ApplicationWindow {
         SpeedMenu {
             id: speedMenu
             objectName: "pictureInPictureSpeedMenu"
+            parent: speedButton
+            closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
             player: pip.player
             groupFollowing: pip.shell.groupRouting
             popupType: Controls.Popup.Item

@@ -3702,6 +3702,16 @@ inline QQuickItem *pictureInPictureItem(QQuickWindow *pip, const QString &object
     return nullptr;
 }
 
+// Clicks the centre of the button of a popup with the press held, as a hand holds it, until the popup is gone if the press closes it: a release on the heels of the press asks a popup that is still fading out to open, which Qt leaves closed, so a click that reopens it would pass for one that closes it
+inline void clickHeldPastPopup(QQuickWindow *window, const QQuickItem *button, const QObject *popup)
+{
+    const QPoint center =
+        button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint();
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, center);
+    (void)qWaitForScaled([popup] { return !popup->property("visible").toBool(); }, 500);
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, center);
+}
+
 // Puts the pointer over the picture-in-picture window and clicks the centre of one of its controls
 inline bool clickPictureInPictureControl(QQuickWindow *pip, const QString &objectName)
 {

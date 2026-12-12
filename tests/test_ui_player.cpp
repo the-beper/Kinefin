@@ -1202,6 +1202,73 @@ class TestUiPlayer : public UiTestCase {
         QTRY_VERIFY(!previousChapter->isVisible() && !nextChapter->isVisible());
     }
 
+    void playerBarMenuClosesFromItsButton_data()
+    {
+        QTest::addColumn<QString>("menuName");
+        QTest::addColumn<QString>("buttonName");
+        QTest::addColumn<QString>("subMenuName");
+        QTest::newRow("audio") << QStringLiteral("playerAudioMenu")
+                               << QStringLiteral("playerAudioButton") << QString();
+        QTest::newRow("subtitles") << QStringLiteral("playerSubtitlesMenu")
+                                   << QStringLiteral("playerSubtitlesButton") << QString();
+        QTest::newRow("speed") << QStringLiteral("playerBarSpeedMenu")
+                               << QStringLiteral("playerSpeedButton") << QString();
+        QTest::newRow("more") << QStringLiteral("playerMoreMenu")
+                              << QStringLiteral("playerMoreButton")
+                              << QStringLiteral("playerRepeatMenu");
+    }
+
+    // A second click on the button closes its menu, which a press would close for the click to open it again; with a submenu open, both go
+    void playerBarMenuClosesFromItsButton()
+    {
+        QFETCH(QString, menuName);
+        QFETCH(QString, buttonName);
+        QFETCH(QString, subMenuName);
+        PlayerStub stub;
+        stub.audioTracks = {QVariantMap{{QStringLiteral("id"), 1},
+                                        {QStringLiteral("name"), QStringLiteral("English")},
+                                        {QStringLiteral("selected"), true}}};
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1000));
+        QVERIFY(ui.signIn());
+        QVERIFY(openPlayer(ui, stub));
+        QObject *menu = ui.popup(menuName);
+        QQuickItem *button = ui.item(buttonName);
+        QVERIFY(menu && button);
+        QTRY_VERIFY(button->isVisible() && button->isEnabled());
+        ui.clickCenter(button);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        clickHeldPastPopup(ui.window, button, menu);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTest::qWait(400);
+        QVERIFY(!menu->property("visible").toBool());
+        // The page has the keys again: Space pauses
+        stub.calls.clear();
+        QTest::keyClick(ui.window, Qt::Key_Space);
+        QTRY_COMPARE(stub.calls.count(QStringLiteral("togglePause")), 1);
+        ui.clickCenter(button);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        if (subMenuName.isEmpty())
+            return;
+        QObject *subMenu = menu->findChild<QObject *>(subMenuName);
+        QVERIFY(subMenu);
+        QQuickItem *entry = nullptr;
+        for (QQuickItem *item : ui.menuItems(menuName)) {
+            if (item->property("subMenu").value<QObject *>() == subMenu)
+                entry = item;
+        }
+        QVERIFY(entry);
+        ui.clickCenter(entry);
+        QTRY_VERIFY(subMenu->property("opened").toBool());
+        clickHeldPastPopup(ui.window, button, menu);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTRY_VERIFY(!subMenu->property("visible").toBool());
+        QTest::qWait(400);
+        QVERIFY(!menu->property("visible").toBool());
+    }
+
     void playerMoreMenuHoldsShuffleRepeatAndSpeed()
     {
         PlayerStub stub;
