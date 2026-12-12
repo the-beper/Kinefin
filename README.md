@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/the-beper/Kinefin/releases"><img src="https://img.shields.io/badge/Download-Flatpak-3b7086?logo=flatpak&logoColor=white" alt="Flatpak" /></a>
+  <a href="https://the-beper.github.io/Kinefin/kinefin.flatpakref"><img src="https://img.shields.io/badge/Download-Flatpak-3b7086?logo=flatpak&logoColor=white" alt="Flatpak" /></a>
   <a href="https://github.com/the-beper/Kinefin/actions/workflows/ci.yml"><img src="https://github.com/the-beper/Kinefin/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue" alt="License" />
 </p>
@@ -94,7 +94,7 @@ Kinefin runs on Linux with Plasma on Wayland and comes in two packages:
 flatpak install https://the-beper.github.io/Kinefin/kinefin.flatpakref
 ```
 
-A signed Flatpak bundle is also available. The [user guide](docs/user-guide.md#install-and-update) covers both packages, updating, uninstalling and checking a download.
+A signed Flatpak bundle is also available, but it does not update itself. The [user guide](docs/user-guide.md#install-and-update) covers both packages, updating, uninstalling and checking a download.
 
 ## Getting started
 
