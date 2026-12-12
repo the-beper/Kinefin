@@ -26,6 +26,13 @@ Kirigami.ScrollablePage {
     readonly property string signedInId: inSession ? connection.currentUserId : ""
     // A chosen user is on its way in (the server is reached, then the session lists its libraries): the page says so and takes no other choice meanwhile, as the sign-in page does
     readonly property bool opening: connection.state === ConnectionController.Connecting || (page.shell?.sessionOpening ?? false)
+    // The users of the tiles, held while a chosen user is on its way in: its restore makes it the last used, first in `connection.users`, and the tiles would swap places before Home fades in
+    property var tileUsers: []
+    Binding on tileUsers {
+        value: page.connection.users
+        when: !page.opening
+        restoreMode: Binding.RestoreNone
+    }
 
     // The row toolbar is ToolBar everywhere (Main.qml): the pre-signin screens keep their identity in the top bar instead
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
@@ -39,7 +46,7 @@ Kirigami.ScrollablePage {
 
     // The menu of a tile (a right click, the Menu key or the button of the tile): it opens at a point of the tile, or from the button when one is given. `ConnectionController::users` entries (`id`, `name`, `imageUrl`, `remembered`, `askPassword`) carry server metadata, rendered as plain text
     function openUserMenu(tile, x, y, button) {
-        const user = page.connection.users[tile.index];
+        const user = page.tileUsers[tile.index];
         userMenu.userId = user.id;
         userMenu.userName = user.name;
         // Only a stored session, or the live one of the signed-in user, has something to sign out
@@ -54,7 +61,7 @@ Kirigami.ScrollablePage {
     }
 
     function indexOfUser(userId) {
-        return page.connection.users.findIndex(entry => entry.id === userId);
+        return page.tileUsers.findIndex(entry => entry.id === userId);
     }
 
     // An entry of the tile menu whose icon stands in the column of the Ask for Password check box: with `icon.name` the style would add a column of icons after the one it keeps for the check box, and the icons would not line up with it
@@ -357,7 +364,7 @@ Kirigami.ScrollablePage {
 
                 Repeater {
                     id: tiles
-                    model: page.connection.users
+                    model: page.tileUsers
                     onItemAdded: Qt.callLater(grid.refreshCurrent)
                     onItemRemoved: Qt.callLater(grid.refreshCurrent)
 

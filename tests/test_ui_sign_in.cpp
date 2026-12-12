@@ -1017,6 +1017,20 @@ class TestUiSignIn : public UiTestCase {
         QVERIFY(ui.load());
         QString kept;
         int views = 0;
+        // The tiles of the picker as they read, row by row
+        const auto tileOrder = [&ui] {
+            QList<QQuickItem *> tiles = ui.itemsStartingWith(QStringLiteral("userTile_"));
+            std::sort(tiles.begin(), tiles.end(), [](const QQuickItem *a, const QQuickItem *b) {
+                const QPointF at = a->mapToScene(QPointF(0, 0));
+                const QPointF bt = b->mapToScene(QPointF(0, 0));
+                return at.y() < bt.y() || (at.y() == bt.y() && at.x() < bt.x());
+            });
+            QStringList names;
+            for (const QQuickItem *tile : std::as_const(tiles))
+                names.append(tile->objectName());
+            return names;
+        };
+        QStringList order;
         if (way == QLatin1String("sign-in")) {
             ui.serveUsers();
             ui.controller.connectTo(address(ui.server));
@@ -1044,6 +1058,10 @@ class TestUiSignIn : public UiTestCase {
                 QTRY_VERIFY((chosen = ui.userTile(kBobId)) != nullptr);
             }
             QTRY_VERIFY(!ui.tabSwitching());
+            order = tileOrder();
+            QCOMPARE(order.size(), 2);
+            // The user chosen is not the one who signed in last
+            QVERIFY(order.constFirst() != chosen->objectName());
             views = ui.server.viewRequests;
             ui.server.holdViews = true;
             ui.clickCenter(chosen);
@@ -1092,10 +1110,11 @@ class TestUiSignIn : public UiTestCase {
             QVERIFY(!ui.item(QStringLiteral("usernameField"))->isEnabled());
             QVERIFY(!ui.item(QStringLiteral("passwordField"))->isEnabled());
         } else {
-            // The tiles keep the layout they had: no caption names the signed-in user
+            // The tiles keep the layout they had: no caption names the signed-in user, and the chosen one, now the last used, does not move to the front
             for (QQuickItem *tile : ui.itemsStartingWith(QStringLiteral("userTile_")))
                 QVERIFY2(tile->property("caption").toString().isEmpty(),
                          qPrintable(tile->objectName()));
+            QCOMPARE(tileOrder(), order);
         }
         // The libraries answer: Home fades in whole, with the rail, in place of what held the window
         PropertyRecorder opacity(stack, "opacity");
