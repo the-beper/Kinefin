@@ -5,17 +5,22 @@ IconName=io.github.the_beper.Kinefin
 DesktopEntry=io.github.the_beper.Kinefin
 Comment=Kinefin
 Comment[it]=Kinefin
+Comment[ru]=Kinefin
 
 [Event/downloadsFinished]
 Name=Downloads finished
 Name[it]=Download completati
+Name[ru]=Загрузки завершены
 Comment=The download queue has nothing left to fetch
 Comment[it]=La coda dei download non ha altro da scaricare
+Comment[ru]=В очереди загрузок больше нечего загружать
 Action=Popup
 
 [Event/downloadsFailed]
 Name=Download failed
 Name[it]=Download non riuscito
+Name[ru]=Ошибка загрузки
 Comment=A download failed and will not be retried by itself
 Comment[it]=Un download non è riuscito e non verrà ritentato da solo
+Comment[ru]=Загрузка не удалась и автоматически не повторится
 Action=Popup
