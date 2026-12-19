@@ -134,9 +134,12 @@ StreamSummary parseStream(const QJsonObject &stream)
     summary.type = token(stream.value(QStringLiteral("Type")));
     summary.codec = token(stream.value(QStringLiteral("Codec")));
     summary.language = text(stream.value(QStringLiteral("Language")), kMaxToken);
-    summary.title = text(stream.value(QStringLiteral("DisplayTitle")), ItemDetails::MaxShort);
+    // Both come from the file's own tags: one line, no control characters
+    summary.ownTitle = oneLine(text(stream.value(QStringLiteral("Title")), ItemDetails::MaxShort));
+    summary.title =
+        oneLine(text(stream.value(QStringLiteral("DisplayTitle")), ItemDetails::MaxShort));
     if (summary.title.isEmpty())
-        summary.title = text(stream.value(QStringLiteral("Title")), ItemDetails::MaxShort);
+        summary.title = summary.ownTitle;
     summary.width = boundedInt(stream.value(QStringLiteral("Width")), 0, 100000, 0);
     summary.height = boundedInt(stream.value(QStringLiteral("Height")), 0, 100000, 0);
     summary.channels = boundedInt(stream.value(QStringLiteral("Channels")), 0, 64, 0);

@@ -6,21 +6,96 @@
 #include <QDesktopServices>
 #include <QScopeGuard>
 
+#include <functional>
+
 namespace {
 // The second source of the `movie_item_versions` fixture; the first one's id is the item's
 const QString kTheatricalSourceId = QStringLiteral("a1b2c3d4e5f60718293a4b5c6d7e8f90");
 
-// The details page of the fixture movie with two versions (`serve` false leaves the server's item as the test set it), with `player` as the window's player
-QQuickItem *openVersionsPage(Ui &ui, QObject &player, bool serve = true)
+// The details page of the movie the server serves now, with `player` as the window's player
+QQuickItem *openServedMoviePage(Ui &ui, QObject &player)
 {
-    if (serve)
-        ui.serveMovie(QStringLiteral("movie_item_versions"));
     if (!ui.load())
         return nullptr;
     QObject *root = ui.engine.rootObjects().constFirst();
     if (!root->setProperty("player", QVariant::fromValue<QObject *>(&player)) || !ui.signIn())
         return nullptr;
     return openDetails(ui, kMovieId);
+}
+
+// The details page of the fixture movie with two versions (`serve` false leaves the server's item as the test set it), with `player` as the window's player
+QQuickItem *openVersionsPage(Ui &ui, QObject &player, bool serve = true)
+{
+    if (serve)
+        ui.serveMovie(QStringLiteral("movie_item_versions"));
+    return openServedMoviePage(ui, player);
+}
+
+// The served movie with its version number `source` (0 is the first) as `edit` leaves it
+void editSource(Ui &ui, int source, const std::function<void(QJsonObject &)> &edit)
+{
+    QJsonObject movie = QJsonDocument::fromJson(ui.server.itemsById.value(kMovieId)).object();
+    QJsonArray sources = movie.value(QStringLiteral("MediaSources")).toArray();
+    QJsonObject object = sources.at(source).toObject();
+    edit(object);
+    sources.replace(source, object);
+    movie.insert(QStringLiteral("MediaSources"), sources);
+    ui.server.itemsById.insert(kMovieId, QJsonDocument(movie).toJson(QJsonDocument::Compact));
+}
+
+// A stream of the server's `MediaStreams`; `more` adds or replaces fields
+QJsonObject track(const QString &type, int index, const QString &codec,
+                  const QString &language = {}, const QJsonObject &more = {})
+{
+    QJsonObject stream{{QStringLiteral("Type"), type},
+                       {QStringLiteral("Index"), index},
+                       {QStringLiteral("Codec"), codec}};
+    if (!language.isEmpty())
+        stream.insert(QStringLiteral("Language"), language);
+    for (auto it = more.begin(); it != more.end(); ++it)
+        stream.insert(it.key(), it.value());
+    return stream;
+}
+
+// A 5.1 audio track
+QJsonObject surround(int index, const QString &codec, const QString &language)
+{
+    return track(QStringLiteral("Audio"), index, codec, language,
+                 {{QStringLiteral("ChannelLayout"), QStringLiteral("5.1")}});
+}
+
+// The stream with its flags set: the file's default, a file of its own, forced
+QJsonObject flagged(QJsonObject stream, bool isDefault, bool isExternal = false,
+                    bool isForced = false)
+{
+    stream.insert(QStringLiteral("IsDefault"), isDefault);
+    stream.insert(QStringLiteral("IsExternal"), isExternal);
+    stream.insert(QStringLiteral("IsForced"), isForced);
+    return stream;
+}
+
+// The served movie with these streams in its version number `source`, after a video stream
+void serveStreams(Ui &ui, int source, const QJsonArray &streams)
+{
+    editSource(ui, source, [&streams](QJsonObject &object) {
+        QJsonArray list{track(QStringLiteral("Video"), 0, QStringLiteral("h264"), {},
+                              {{QStringLiteral("Width"), 1920}, {QStringLiteral("Height"), 1080}})};
+        for (const QJsonValue &stream : streams)
+            list.append(stream);
+        object.insert(QStringLiteral("MediaStreams"), list);
+    });
+}
+
+// The facts of a row under the boxes, joined as the page joins them
+QString joinedFacts(const QStringList &parts)
+{
+    return parts.join(QStringLiteral(" \u00b7 "));
+}
+
+// A bitrate as the page words it, in the locale's number format
+QString megabits(double value)
+{
+    return QStringLiteral("%1 Mbps").arg(QLocale().toString(value, 'f', 1));
 }
 
 // The user's pick of the version entry `index` (0 is Default)
@@ -42,16 +117,29 @@ QStringList choiceTexts(QQuickItem *box)
     return texts;
 }
 
-// The captions of the badges under the hero's title, in order
-QStringList badgeCaptions(QQuickItem *page)
+// The text of a plain row under the boxes (`audioSingle`, `detailsVideo`, `detailsFile`), empty while the row is hidden
+QString rowText(QQuickItem *page, const QString &name)
 {
-    QStringList captions;
-    for (QQuickItem *item : allItems(Ui::itemIn(page, QStringLiteral("detailsBadges")))) {
-        const QVariant caption = item->property("caption");
-        if (caption.metaType().id() == QMetaType::QString)
-            captions << caption.toString();
-    }
-    return captions;
+    const QQuickItem *row = Ui::itemIn(page, name);
+    return row && row->isVisible() ? row->property("text").toString() : QString();
+}
+
+// The rows a track box offers: the page's `audioChoices` or `subtitleChoices`, a list of objects that comes back as a JS array or as a list value
+QVariantList choicesOf(const QQuickItem *page, const char *property)
+{
+    const QVariant value = page->property(property);
+    return value.metaType() == QMetaType::fromType<QJSValue>()
+               ? value.value<QJSValue>().toVariant().toList()
+               : value.toList();
+}
+
+// The short names the closed box shows for its rows, in order
+QStringList shortNames(const QQuickItem *page, const char *property)
+{
+    QStringList names;
+    for (const QVariant &choice : choicesOf(page, property))
+        names << choice.toMap().value(QStringLiteral("short")).toString();
+    return names;
 }
 } // namespace
 
@@ -4097,7 +4185,8 @@ class TestUiDetails : public UiTestCase {
     {
         QuickPlayStub stub;
         Ui ui(m_home->path());
-        ui.serveMovie();
+        // The first version of this fixture has two audio tracks and two subtitle tracks
+        ui.serveMovie(QStringLiteral("movie_item_versions"));
         QVERIFY(ui.load());
         QObject *root = ui.engine.rootObjects().constFirst();
         QVERIFY(root->setProperty("player", QVariant::fromValue<QObject *>(&stub)));
@@ -4119,23 +4208,36 @@ class TestUiDetails : public UiTestCase {
         QVERIFY(subtitles);
         QVERIFY(isChoiceBox(audio) && isChoiceBox(subtitles));
         QTRY_VERIFY(audio->isVisible() && subtitles->isVisible());
-        // The boxes line up at one width; the cap and the full track names in the popup are checked with long names in theTrackListOpensWideEnoughForLongNames
+        // The boxes line up at one width; the cut of a long name and the list that holds it whole are checked in aLongTrackNameIsCutInTheBoxAndWholeInTheList
         QTRY_COMPARE(audio->width(), subtitles->width());
-        // Default, then the fixture's audio track (server index 1)
-        QCOMPARE(audio->property("count").toInt(), 2);
-        QTRY_VERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 1)));
-        // Default, Off, then the fixture's subtitle track (server index 2)
-        QCOMPARE(subtitles->property("count").toInt(), 3);
-        QTRY_VERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 2)));
+        // The tracks alone for audio (server indexes 1 and 4); Off, then the tracks for subtitles (2 and 5)
+        QCOMPARE(choiceTexts(audio), (QStringList{QStringLiteral("English EAC3 5.1"),
+                                                  QStringLiteral("Italian AC3 5.1")}));
+        QCOMPARE(choiceTexts(subtitles),
+                 (QStringList{QStringLiteral("Off"), QStringLiteral("Italian SRT"),
+                              QStringLiteral("English SRT")}));
+        // Nothing picked: the boxes show the audio track the file flags and no subtitles
+        QTRY_COMPARE(audio->property("currentIndex").toInt(), 0);
+        QTRY_COMPARE(subtitles->property("currentIndex").toInt(), 0);
+        QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 1)));
+        QVERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 2)));
+        QTRY_COMPARE(page->property("audioStreamIndex").toInt(), 4);
+        QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), 5);
+        // The boxes show the picks, by their short names
+        QTRY_COMPARE(audio->property("currentIndex").toInt(), 1);
+        QTRY_COMPARE(subtitles->property("currentIndex").toInt(), 2);
+        QTRY_COMPARE(audio->property("shownText").toString(),
+                     QStringLiteral("Italian \u00b7 Dolby Digital 5.1"));
+        QTRY_COMPARE(subtitles->property("shownText").toString(), QStringLiteral("English"));
         QObject *play = page->findChild<QObject *>(QStringLiteral("playAction"));
         QVERIFY(play);
         QTRY_VERIFY(play->property("enabled").toBool());
         QVERIFY(QMetaObject::invokeMethod(play, "trigger"));
         QTRY_VERIFY(!stub.streamCalls.isEmpty());
         QCOMPARE(stub.streamCalls.constLast().id, kMovieId);
-        QCOMPARE(stub.streamCalls.constLast().audio, 1);
-        QCOMPARE(stub.streamCalls.constLast().subtitle, 2);
-        // A narrow window wraps the two onto two lines: the boxes keep one width, each after its own label, inside the window
+        QCOMPARE(stub.streamCalls.constLast().audio, 4);
+        QCOMPARE(stub.streamCalls.constLast().subtitle, 5);
+        // A narrow window stacks the boxes under the full-width buttons: they keep one width, each after its own label, inside the window
         QVERIFY(ui.opensWindowOfWidth(500));
         QTRY_VERIFY(subtitles->mapToScene(QPointF(0, 0)).y()
                     > audio->mapToScene(QPointF(0, 0)).y() + audio->height() / 2);
@@ -4146,65 +4248,424 @@ class TestUiDetails : public UiTestCase {
         QVERIFY(popup);
         QVERIFY(QMetaObject::invokeMethod(popup, "open"));
         QTRY_VERIFY(ui.item(QStringLiteral("audioChoice_1")) != nullptr);
-        // Short names: the list is never narrower than its box
-        QTRY_VERIFY(popup->property("width").toReal() >= audio->width());
+        // As wide as its box
+        QTRY_COMPARE(popup->property("width").toReal(), audio->width());
     }
 
-    // The boxes are capped, so a long track name is cut in the box; the list that opens under it is as wide as the longest name needs, never narrower than the box
-    void theTrackListOpensWideEnoughForLongNames()
+    // While nothing is picked the boxes show what mpv starts with: the audio track the file flags as its default (else the first one), and the subtitle track it flags (else Off); a file of its own is never the default, as mpv loads it only once picked
+    void theBoxesShowTheTracksPlaybackStartsWith_data()
     {
+        QTest::addColumn<QList<int>>("defaults");
+        QTest::addColumn<QList<int>>("externals");
+        QTest::addColumn<int>("audioRow");
+        QTest::addColumn<int>("subtitleRow");
+        QTest::newRow("nothing flagged") << QList<int>{} << QList<int>{} << 0 << 0;
+        QTest::newRow("a flagged audio track") << QList<int>{2} << QList<int>{} << 1 << 0;
+        QTest::newRow("a flagged subtitle track") << QList<int>{5} << QList<int>{} << 0 << 2;
+        QTest::newRow("both flagged") << QList<int>{3, 6} << QList<int>{} << 2 << 3;
+        QTest::newRow("a subtitle file flagged") << QList<int>{4} << QList<int>{4} << 0 << 0;
+        QTest::newRow("an audio file flagged") << QList<int>{3} << QList<int>{3} << 0 << 0;
+        QTest::newRow("a subtitle file and a track flagged")
+            << QList<int>{4, 6} << QList<int>{4} << 0 << 3;
+    }
+
+    void theBoxesShowTheTracksPlaybackStartsWith()
+    {
+        QFETCH(QList<int>, defaults);
+        QFETCH(QList<int>, externals);
+        QFETCH(int, audioRow);
+        QFETCH(int, subtitleRow);
+        QuickPlayStub stub;
         Ui ui(m_home->path());
         ui.serveMovie();
-        QJsonObject movie = QJsonDocument::fromJson(ui.server.itemsById.value(kMovieId)).object();
-        QJsonArray sources = movie.value(QStringLiteral("MediaSources")).toArray();
-        QJsonObject source = sources.at(0).toObject();
-        QJsonArray streams = source.value(QStringLiteral("MediaStreams")).toArray();
-        for (qsizetype i = 0; i < streams.size(); ++i) {
-            QJsonObject stream = streams.at(i).toObject();
-            if (stream.value(QStringLiteral("Type")).toString() == QLatin1String("Audio")) {
-                stream.insert(QStringLiteral("DisplayTitle"),
-                              QStringLiteral("English Dolby Digital Plus 5.1 with Dolby Atmos, "
-                                             "Director's Commentary and Isolated Score Edition"));
-                streams.replace(i, stream);
-            }
+        // Audio 1 to 3, subtitles 4 to 6: the rows are Off first for subtitles, the tracks in order
+        QJsonArray streams;
+        for (const QJsonObject &stream :
+             {surround(1, QStringLiteral("eac3"), QStringLiteral("eng")),
+              surround(2, QStringLiteral("ac3"), QStringLiteral("ita")),
+              surround(3, QStringLiteral("aac"), QStringLiteral("fra")),
+              track(QStringLiteral("Subtitle"), 4, QStringLiteral("subrip"), QStringLiteral("ita")),
+              track(QStringLiteral("Subtitle"), 5, QStringLiteral("subrip"), QStringLiteral("eng")),
+              track(QStringLiteral("Subtitle"), 6, QStringLiteral("subrip"),
+                    QStringLiteral("fra"))}) {
+            const int index = stream.value(QStringLiteral("Index")).toInt();
+            streams.append(flagged(stream, defaults.contains(index), externals.contains(index)));
         }
-        source.insert(QStringLiteral("MediaStreams"), streams);
-        sources.replace(0, source);
-        movie.insert(QStringLiteral("MediaSources"), sources);
-        ui.server.itemsById.insert(kMovieId, QJsonDocument(movie).toJson(QJsonDocument::Compact));
-        QVERIFY(ui.load());
-        QVERIFY(ui.signIn());
-        QTRY_VERIFY(ui.item(QStringLiteral("libraryCard_") + kMovies) != nullptr);
-        QVERIFY(ui.openLibraryTile(kMovies));
-        QQuickItem *card = nullptr;
-        QTRY_VERIFY((card = Ui::itemIn(ui.item(QStringLiteral("libraryPage")),
-                                       QStringLiteral("mediaCard_") + kMovieId))
-                    != nullptr);
-        ui.clickCenter(card);
-        QTRY_VERIFY(ui.item(QStringLiteral("itemDetailsPage")) != nullptr);
-        QTRY_VERIFY(ui.showsText(QStringLiteral("Cast and Crew")));
-        QQuickItem *page = ui.item(QStringLiteral("itemDetailsPage"));
+        serveStreams(ui, 0, streams);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        const QQuickItem *audio = Ui::itemIn(page, QStringLiteral("audioSelector"));
+        const QQuickItem *subtitles = Ui::itemIn(page, QStringLiteral("subtitleSelector"));
+        QVERIFY(audio && subtitles);
+        QTRY_VERIFY(audio->isVisible() && subtitles->isVisible());
+        QTRY_COMPARE(audio->property("currentIndex").toInt(), audioRow);
+        QTRY_COMPARE(subtitles->property("currentIndex").toInt(), subtitleRow);
+        const QStringList audioShown{QStringLiteral("English \u00b7 Dolby Digital Plus 5.1"),
+                                     QStringLiteral("Italian \u00b7 Dolby Digital 5.1"),
+                                     QStringLiteral("French \u00b7 AAC 5.1")};
+        const QStringList subtitleShown{QStringLiteral("Off"), QStringLiteral("Italian"),
+                                        QStringLiteral("English"), QStringLiteral("French")};
+        QTRY_COMPARE(audio->property("shownText").toString(), audioShown.at(audioRow));
+        QTRY_COMPARE(subtitles->property("shownText").toString(), subtitleShown.at(subtitleRow));
+        // Showing a track is no pick: nothing is sent
+        QCOMPARE(page->property("audioStreamIndex").toInt(), -1);
+        QCOMPARE(page->property("subtitleStreamIndex").toInt(), -2);
+    }
+
+    // The row of the track a box shows while none is picked sends nothing, so the player keeps its own choice (the one remembered for the item or its series, mpv's pick); any other row sends its server index, and Off is sent as well, since it says what the user wants
+    void pickingTheShownDefaultSendsNothingAndAnotherRowItsIndex()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        // Audio 1 and 2 (2 is the file's default), subtitles 4 (a file of its own), 5 (the file's default) and 6
+        serveStreams(
+            ui, 0,
+            QJsonArray{surround(1, QStringLiteral("eac3"), QStringLiteral("eng")),
+                       flagged(surround(2, QStringLiteral("ac3"), QStringLiteral("ita")), true),
+                       flagged(track(QStringLiteral("Subtitle"), 4, QStringLiteral("subrip"),
+                                     QStringLiteral("ita")),
+                               false, true),
+                       flagged(track(QStringLiteral("Subtitle"), 5, QStringLiteral("subrip"),
+                                     QStringLiteral("eng")),
+                               true),
+                       track(QStringLiteral("Subtitle"), 6, QStringLiteral("subrip"),
+                             QStringLiteral("fra"))});
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
         QQuickItem *audio = Ui::itemIn(page, QStringLiteral("audioSelector"));
+        QQuickItem *subtitles = Ui::itemIn(page, QStringLiteral("subtitleSelector"));
+        QObject *play = page->findChild<QObject *>(QStringLiteral("playAction"));
+        QVERIFY(audio && subtitles && play);
+        QTRY_VERIFY(audio->isVisible() && subtitles->isVisible());
+        QTRY_VERIFY(play->property("enabled").toBool());
+        QCOMPARE(choiceTexts(subtitles),
+                 (QStringList{QStringLiteral("Off"), QStringLiteral("Italian (External)"),
+                              QStringLiteral("English"), QStringLiteral("French")}));
+        const auto pick = [&](QQuickItem *box, int row) {
+            return QMetaObject::invokeMethod(box, "activated", Q_ARG(int, row));
+        };
+        const auto sent = [&](int audioIndex, int subtitleIndex) {
+            const qsizetype before = stub.streamCalls.size();
+            if (!QMetaObject::invokeMethod(play, "trigger")
+                || !QTest::qWaitFor([&] { return stub.streamCalls.size() == before + 1; }))
+                return false;
+            return stub.streamCalls.constLast().audio == audioIndex
+                   && stub.streamCalls.constLast().subtitle == subtitleIndex
+                   && stub.streamCalls.constLast().sourceId.isEmpty();
+        };
+        // Shown, not picked: the file's default audio track and its default subtitle track
+        QTRY_COMPARE(audio->property("currentIndex").toInt(), 1);
+        QTRY_COMPARE(subtitles->property("currentIndex").toInt(), 2);
+        QVERIFY(sent(-1, -2));
+
+        // Another audio track: its index
+        QVERIFY(pick(audio, 0));
+        QTRY_COMPARE(page->property("audioStreamIndex").toInt(), 1);
+        QTRY_COMPARE(audio->property("currentIndex").toInt(), 0);
+        QVERIFY(sent(1, -2));
+        // The shown default again: nothing is sent
+        QVERIFY(pick(audio, 1));
+        QTRY_COMPARE(page->property("audioStreamIndex").toInt(), -1);
+        QTRY_COMPARE(audio->property("currentIndex").toInt(), 1);
+        QVERIFY(sent(-1, -2));
+
+        // Subtitles: the file of its own and the other track send their indexes
+        QVERIFY(pick(subtitles, 1));
+        QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), 4);
+        QVERIFY(sent(-1, 4));
+        QVERIFY(pick(subtitles, 3));
+        QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), 6);
+        QVERIFY(sent(-1, 6));
+        // Off is sent, the shown default is not
+        QVERIFY(pick(subtitles, 0));
+        QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), -1);
+        QTRY_COMPARE(subtitles->property("currentIndex").toInt(), 0);
+        QVERIFY(sent(-1, -1));
+        QVERIFY(pick(subtitles, 2));
+        QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), -2);
+        QTRY_COMPARE(subtitles->property("currentIndex").toInt(), 2);
+        QVERIFY(sent(-1, -2));
+    }
+
+    // With two or more audio tracks a box offers them; with one the name stands as plain text, nothing to choose; with none, neither
+    void oneAudioTrackIsPlainTextAndSeveralAreABox_data()
+    {
+        QTest::addColumn<int>("tracks");
+        QTest::addColumn<QString>("single");
+        QTest::newRow("no audio track") << 0 << QString();
+        QTest::newRow("one audio track")
+            << 1 << QStringLiteral("English \u00b7 Dolby Digital Plus 5.1");
+        QTest::newRow("two audio tracks") << 2 << QString();
+    }
+
+    void oneAudioTrackIsPlainTextAndSeveralAreABox()
+    {
+        QFETCH(int, tracks);
+        QFETCH(QString, single);
+        QuickPlayStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QJsonArray streams;
+        if (tracks > 0)
+            streams.append(surround(1, QStringLiteral("eac3"), QStringLiteral("eng")));
+        if (tracks > 1)
+            streams.append(surround(2, QStringLiteral("ac3"), QStringLiteral("ita")));
+        streams.append(
+            track(QStringLiteral("Subtitle"), 4, QStringLiteral("subrip"), QStringLiteral("ita")));
+        serveStreams(ui, 0, streams);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        const QQuickItem *audio = Ui::itemIn(page, QStringLiteral("audioSelector"));
+        const QQuickItem *subtitles = Ui::itemIn(page, QStringLiteral("subtitleSelector"));
+        QQuickItem *name = Ui::itemIn(page, QStringLiteral("audioSingle"));
+        QVERIFY(audio && subtitles && name);
+        QTRY_VERIFY(subtitles->isVisible());
+        QTRY_COMPARE(audio->isVisible(), tracks > 1);
+        QTRY_COMPARE(name->isVisible(), tracks == 1);
+        QCOMPARE(rowText(page, QStringLiteral("audioSingle")), single);
+        if (tracks == 1) {
+            // A screen reader reads the row's label with its value
+            QCOMPARE(accessibleNameOf(name), QStringLiteral("Audio track: ") + single);
+            QCOMPARE(name->property("textFormat").toInt(), int(Qt::PlainText));
+        }
+    }
+
+    // The closed box names a track shortly and cuts a long name before its arrow (the whole name is in a tooltip); the list that opens under it is as wide as the box and its rows are the full labels, cut by the row where they do not fit (and given a tooltip while highlighted)
+    void aLongTrackNameIsCutInTheBoxAndWholeInTheList()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie(QStringLiteral("movie_item_versions"));
+        const QString commentary = QStringLiteral(
+            "Director's Commentary with Isolated Score, Dolby Atmos Mix and Production Notes");
+        const QString label = QStringLiteral("English %1 EAC3 5.1").arg(commentary);
+        serveStreams(ui, 0,
+                     QJsonArray{track(QStringLiteral("Audio"), 1, QStringLiteral("eac3"),
+                                      QStringLiteral("eng"),
+                                      {{QStringLiteral("ChannelLayout"), QStringLiteral("5.1")},
+                                       {QStringLiteral("Title"), commentary},
+                                       {QStringLiteral("DisplayTitle"), label}}),
+                                surround(2, QStringLiteral("ac3"), QStringLiteral("ita"))});
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        const QQuickItem *audio = Ui::itemIn(page, QStringLiteral("audioSelector"));
         QVERIFY(audio);
         QTRY_VERIFY(audio->isVisible());
+        // The short name: the language, the track's own title, the format
+        QTRY_VERIFY(!audio->property("shownText").toString().isEmpty());
+        const QString shown = audio->property("shownText").toString();
+        QCOMPARE(shown,
+                 QStringLiteral("English \u00b7 %1 \u00b7 Dolby Digital Plus 5.1").arg(commentary));
+        // What the style paints is that name cut with an ellipsis
+        QTRY_VERIFY(audio->property("displayText").toString().endsWith(QChar(0x2026)));
+        const QString displayed = audio->property("displayText").toString();
+        QVERIFY(displayed.size() > 1 && displayed.size() < shown.size());
+        QVERIFY(shown.startsWith(displayed.chopped(1)));
+        // The list: as wide as the box, its row the full label
         QObject *popup = audio->property("popup").value<QObject *>();
         QVERIFY(popup);
         QVERIFY(QMetaObject::invokeMethod(popup, "open"));
         QQuickItem *choice = nullptr;
-        QTRY_VERIFY((choice = ui.item(QStringLiteral("audioChoice_1"))) != nullptr);
+        QTRY_VERIFY((choice = ui.item(QStringLiteral("audioChoice_0"))) != nullptr);
         QTRY_VERIFY(popup->property("opened").toBool());
-        // The whole name fits in its row: the row's label is not cut
-        const QList<QQuickItem *> labels = allItems(choice);
+        QTRY_COMPARE(popup->property("width").toReal(), audio->width());
+        // The row's own text is the full label too, but only its label can be cut
         bool checked = false;
-        for (QQuickItem *label : labels) {
-            if (label->property("text").toString().contains(QStringLiteral("Isolated Score"))) {
-                QVERIFY(!label->property("truncated").toBool());
-                checked = true;
-            }
+        for (QQuickItem *item : allItems(choice)) {
+            if (!item->property("truncated").isValid()
+                || item->property("text").toString() != label)
+                continue;
+            QTRY_VERIFY(item->property("truncated").toBool());
+            checked = true;
         }
         QVERIFY(checked);
-        QVERIFY(popup->property("width").toReal() > audio->width());
-        QVERIFY(popup->property("width").toReal() <= page->width());
+    }
+
+    // Tracks that read the same in the closed box get their codec, then External, to tell them apart; the forced flag is said once
+    void tracksWithTheSameShortNameAreToldApart_data()
+    {
+        QTest::addColumn<QJsonArray>("streams");
+        QTest::addColumn<QStringList>("shorts");
+        const auto subtitle = [](int index, const QString &codec, const QString &language,
+                                 const QJsonObject &more = {}) {
+            return track(QStringLiteral("Subtitle"), index, codec, language, more);
+        };
+        QTest::newRow("by codec, and the forced flag")
+            << QJsonArray{subtitle(4, QStringLiteral("subrip"), QStringLiteral("ita")),
+                          subtitle(5, QStringLiteral("ass"), QStringLiteral("ita")),
+                          flagged(subtitle(6, QStringLiteral("subrip"), QStringLiteral("eng")),
+                                  false, false, true),
+                          flagged(
+                              subtitle(7, QStringLiteral("subrip"), QStringLiteral("spa"),
+                                       {{QStringLiteral("Title"), QStringLiteral("ESP FORCED")}}),
+                              false, false, true)}
+            << QStringList{QStringLiteral("Off"), QStringLiteral("Italian \u00b7 SUBRIP"),
+                           QStringLiteral("Italian \u00b7 ASS"),
+                           QStringLiteral("English \u00b7 Forced"),
+                           QStringLiteral("Spanish \u00b7 ESP FORCED")};
+        QTest::newRow("by External, when the codec is the same")
+            << QJsonArray{subtitle(4, QStringLiteral("subrip"), QStringLiteral("ita")),
+                          flagged(subtitle(5, QStringLiteral("subrip"), QStringLiteral("ita")),
+                                  false, true)}
+            << QStringList{QStringLiteral("Off"), QStringLiteral("Italian \u00b7 SUBRIP"),
+                           QStringLiteral("Italian \u00b7 SUBRIP \u00b7 External")};
+        QTest::newRow("a name of its own stays as it is")
+            << QJsonArray{subtitle(4, QStringLiteral("subrip"), QStringLiteral("ita")),
+                          subtitle(5, QStringLiteral("subrip"), QStringLiteral("eng"))}
+            << QStringList{QStringLiteral("Off"), QStringLiteral("Italian"),
+                           QStringLiteral("English")};
+    }
+
+    void tracksWithTheSameShortNameAreToldApart()
+    {
+        QFETCH(QJsonArray, streams);
+        QFETCH(QStringList, shorts);
+        QuickPlayStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        serveStreams(ui, 0, streams);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        QQuickItem *subtitles = Ui::itemIn(page, QStringLiteral("subtitleSelector"));
+        QVERIFY(subtitles);
+        QTRY_VERIFY(subtitles->isVisible());
+        QTRY_COMPARE(shortNames(page, "subtitleChoices"), shorts);
+        // The box shows the name of the row picked
+        QVERIFY(
+            QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, int(shorts.size()) - 1)));
+        QTRY_COMPARE(subtitles->property("shownText").toString(), shorts.constLast());
+    }
+
+    // Under the boxes two plain rows read the version shown: the picture (its badges joined) and the file (container, size, bitrate); a row without facts is not there
+    void theVideoAndFileRowsReadTheShownVersion_data()
+    {
+        QTest::addColumn<QString>("container");
+        QTest::addColumn<qint64>("size");
+        QTest::addColumn<qint64>("bitrate");
+        QTest::addColumn<bool>("withVideo");
+        QTest::addColumn<QString>("file");
+        QTest::addColumn<QString>("video");
+        const QString picture =
+            joinedFacts({QStringLiteral("1080p"), QStringLiteral("HDR10"), QStringLiteral("HEVC")});
+        const auto size = [](qint64 bytes) { return QLocale().formattedDataSize(bytes, 1); };
+        QTest::newRow("container, size and bitrate")
+            << QStringLiteral("mkv") << qint64(10'148'168'896) << qint64(7'500'000) << true
+            << joinedFacts({QStringLiteral("MKV"), size(10'148'168'896), megabits(7.5)}) << picture;
+        QTest::newRow("the server lists the aliases of a container")
+            << QStringLiteral("mov,mp4,m4a") << qint64(0) << qint64(0) << true
+            << QStringLiteral("MOV") << picture;
+        QTest::newRow("no bitrate")
+            << QStringLiteral("mp4") << qint64(4'000'000'000) << qint64(0) << true
+            << joinedFacts({QStringLiteral("MP4"), size(4'000'000'000)}) << picture;
+        QTest::newRow("neither a file nor a picture")
+            << QString() << qint64(0) << qint64(0) << false << QString() << QString();
+    }
+
+    void theVideoAndFileRowsReadTheShownVersion()
+    {
+        QFETCH(QString, container);
+        QFETCH(qint64, size);
+        QFETCH(qint64, bitrate);
+        QFETCH(bool, withVideo);
+        QFETCH(QString, file);
+        QFETCH(QString, video);
+        QuickPlayStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        editSource(ui, 0, [&](QJsonObject &source) {
+            for (const char *field : {"Container", "Size", "Bitrate"})
+                source.remove(QLatin1String(field));
+            if (!container.isEmpty())
+                source.insert(QStringLiteral("Container"), container);
+            if (size > 0)
+                source.insert(QStringLiteral("Size"), size);
+            if (bitrate > 0)
+                source.insert(QStringLiteral("Bitrate"), bitrate);
+            if (!withVideo)
+                source.remove(QStringLiteral("MediaStreams"));
+        });
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        QQuickItem *videoRow = Ui::itemIn(page, QStringLiteral("detailsVideo"));
+        QQuickItem *fileRow = Ui::itemIn(page, QStringLiteral("detailsFile"));
+        QVERIFY(videoRow && fileRow);
+        QTRY_COMPARE(videoRow->isVisible(), !video.isEmpty());
+        QTRY_COMPARE(fileRow->isVisible(), !file.isEmpty());
+        QCOMPARE(rowText(page, QStringLiteral("detailsVideo")), video);
+        QCOMPARE(rowText(page, QStringLiteral("detailsFile")), file);
+        // Plain text, and a screen reader reads the label with the value
+        for (QQuickItem *row : {videoRow, fileRow})
+            QCOMPARE(row->property("textFormat").toInt(), int(Qt::PlainText));
+        if (!video.isEmpty())
+            QCOMPARE(accessibleNameOf(videoRow), QStringLiteral("Video: ") + video);
+        if (!file.isEmpty())
+            QCOMPARE(accessibleNameOf(fileRow), QStringLiteral("File: ") + file);
+    }
+
+    // The credits are a section of their own, headed Details, with the rows in a fixed order
+    void theCreditsHaveADetailsHeadingAndKeepTheirOrder()
+    {
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        ui.serveShow();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        const auto heading = [&ui](const QQuickItem *page) -> QQuickItem * {
+            for (QQuickItem *item : ui.itemsWithText(QStringLiteral("Details"))) {
+                if (page->isAncestorOf(item) && item->isVisible()
+                    && item->property("level").toInt() == 2)
+                    return item;
+            }
+            return nullptr;
+        };
+        const auto top = [](const QQuickItem *item) { return item->mapToScene(QPointF(0, 0)).y(); };
+        QQuickItem *movie = openDetails(ui, kMovieId);
+        QVERIFY(movie);
+        const QQuickItem *credits = Ui::itemIn(movie, QStringLiteral("detailsCredits"));
+        QVERIFY(credits);
+        QTRY_VERIFY(credits->isVisible());
+        const QQuickItem *title = nullptr;
+        QTRY_VERIFY((title = heading(movie)) != nullptr);
+        QVERIFY(top(title) < top(credits));
+        // Directors, writers, genres, studios
+        qreal before = top(title);
+        for (const char *name : {"creditsDirectorsLabel", "creditsWritersLabel",
+                                 "creditsGenresLabel", "creditsStudiosLabel"}) {
+            const QQuickItem *row = Ui::itemIn(movie, QString::fromLatin1(name));
+            QVERIFY2(row && row->isVisible(), name);
+            QVERIFY2(top(row) > before, name);
+            before = top(row);
+        }
+        // A series has genres and a network: the heading stays
+        const QQuickItem *series = openDetails(ui, kSeriesId);
+        QVERIFY(series);
+        QTRY_VERIFY(heading(series) != nullptr);
+    }
+
+    // The tagline heads the overview; on a wide window the boxes and rows stand at the right of both, on a narrow one they come first
+    void theSelectorsStandBesideTheTextOnAWideWindowAndAboveItOnANarrowOne()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        const QQuickItem *tagline = Ui::itemIn(page, QStringLiteral("detailsTagline"));
+        const QQuickItem *subtitles = Ui::itemIn(page, QStringLiteral("subtitleSelector"));
+        QVERIFY(tagline && subtitles);
+        QTRY_VERIFY(tagline->isVisible() && subtitles->isVisible());
+        QCOMPARE(tagline->property("text").toString(), QStringLiteral("In widescreen."));
+        QCOMPARE(tagline->property("level").toInt(), 3);
+        QCOMPARE(tagline->property("textFormat").toInt(), int(Qt::PlainText));
+        const auto left = [](const QQuickItem *item) {
+            return item->mapToScene(QPointF(0, 0)).x();
+        };
+        const auto top = [](const QQuickItem *item) { return item->mapToScene(QPointF(0, 0)).y(); };
+        QVERIFY(ui.opensWindowOfWidth(1400));
+        QTRY_VERIFY(left(subtitles) >= left(tagline) + tagline->width() - 1);
+        QVERIFY(ui.opensWindowOfWidth(500));
+        QTRY_VERIFY(top(subtitles) + subtitles->height() <= top(tagline) + 1);
     }
 
     void theVersionSelectorListsDefaultThenEachVersionWithItsFacts()
@@ -4270,26 +4731,28 @@ class TestUiDetails : public UiTestCase {
                 QStringLiteral("Version 2")}));
     }
 
-    // One version is the usual item: no selector, and Play sends what it always sent
+    // One version is the usual item: no selector, and Play sends what it always sent; the fixture's one audio track is a name, not a box, and its subtitle track is a file of its own
     void anItemWithOneVersionHasNoVersionSelector()
     {
         QuickPlayStub stub;
         Ui ui(m_home->path());
         ui.serveMovie();
-        QVERIFY(ui.load());
-        QObject *root = ui.engine.rootObjects().constFirst();
-        QVERIFY(root->setProperty("player", QVariant::fromValue<QObject *>(&stub)));
-        QVERIFY(ui.signIn());
-        QQuickItem *page = openDetails(ui, kMovieId);
+        QQuickItem *page = openServedMoviePage(ui, stub);
         QVERIFY(page);
-        QQuickItem *audio = Ui::itemIn(page, QStringLiteral("audioSelector"));
-        QVERIFY(audio);
-        QTRY_VERIFY(audio->isVisible());
+        const QQuickItem *audio = Ui::itemIn(page, QStringLiteral("audioSelector"));
+        QQuickItem *subtitles = Ui::itemIn(page, QStringLiteral("subtitleSelector"));
+        QVERIFY(audio && subtitles);
+        QTRY_VERIFY(subtitles->isVisible());
+        QVERIFY(!audio->isVisible());
+        QCOMPARE(rowText(page, QStringLiteral("audioSingle")),
+                 QStringLiteral("English \u00b7 Dolby Digital Plus 5.1"));
         QVERIFY(!page->property("severalVersions").toBool());
         const QQuickItem *versions = Ui::itemIn(page, QStringLiteral("versionSelector"));
         QVERIFY(!versions || !versions->isVisible());
-        QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 1)));
-        QTRY_COMPARE(page->property("audioStreamIndex").toInt(), 1);
+        QCOMPARE(choiceTexts(subtitles),
+                 (QStringList{QStringLiteral("Off"), QStringLiteral("Italian SRT (External)")}));
+        QVERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 1)));
+        QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), 2);
         QVERIFY(page->property("playSourceId").toString().isEmpty());
         QObject *play = page->findChild<QObject *>(QStringLiteral("playAction"));
         QVERIFY(play);
@@ -4299,50 +4762,60 @@ class TestUiDetails : public UiTestCase {
         QTRY_COMPARE(stub.streamCalls.size(), 1);
         QCOMPARE(stub.streamCalls.constLast().id, kMovieId);
         QCOMPARE(stub.streamCalls.constLast().resumeTicks, qint64(2'340'000'000));
-        QCOMPARE(stub.streamCalls.constLast().audio, 1);
+        QCOMPARE(stub.streamCalls.constLast().audio, -1);
+        QCOMPARE(stub.streamCalls.constLast().subtitle, 2);
         QVERIFY(stub.streamCalls.constLast().sourceId.isEmpty());
     }
 
-    void pickingAVersionShowsItsTracksAndItsBadges()
+    void pickingAVersionShowsItsTracksItsPictureAndItsFile()
     {
         QuickPlayStub stub;
         Ui ui(m_home->path());
         QQuickItem *page = openVersionsPage(ui, stub);
         QVERIFY(page);
-        QQuickItem *versions = Ui::itemIn(page, QStringLiteral("versionSelector"));
+        const QQuickItem *versions = Ui::itemIn(page, QStringLiteral("versionSelector"));
         QQuickItem *audio = Ui::itemIn(page, QStringLiteral("audioSelector"));
         QQuickItem *subtitles = Ui::itemIn(page, QStringLiteral("subtitleSelector"));
         QVERIFY(versions && audio && subtitles);
         QTRY_VERIFY(versions->isVisible() && audio->isVisible() && subtitles->isVisible());
-        // Default is the server's first version: its tracks, its badges
-        QCOMPARE(audio->property("count").toInt(), 3);
+        const auto dataSize = [](qint64 bytes) { return QLocale().formattedDataSize(bytes, 1); };
+        // Default is the server's first version: its tracks, its picture and its file
+        QCOMPARE(audio->property("count").toInt(), 2);
         QVERIFY(choiceTexts(audio).join(QLatin1Char('|')).contains(QStringLiteral("Italian AC3")));
-        QCOMPARE(subtitles->property("count").toInt(), 4);
+        QCOMPARE(subtitles->property("count").toInt(), 3);
         QVERIFY(
             choiceTexts(subtitles).join(QLatin1Char('|')).contains(QStringLiteral("English SRT")));
         QTRY_COMPARE(
-            badgeCaptions(page),
-            (QStringList{QStringLiteral("4K"), QStringLiteral("HDR10"), QStringLiteral("HEVC"),
-                         QStringLiteral("Dolby Digital Plus 5.1"), QStringLiteral("2 subtitles")}));
-        // The second version has its own tracks and badges, and the box shows the pick
+            rowText(page, QStringLiteral("detailsVideo")),
+            joinedFacts({QStringLiteral("4K"), QStringLiteral("HDR10"), QStringLiteral("HEVC")}));
+        QTRY_COMPARE(rowText(page, QStringLiteral("detailsFile")),
+                     joinedFacts({QStringLiteral("MKV"), dataSize(62'500'000'000), megabits(48)}));
+        QVERIFY(rowText(page, QStringLiteral("audioSingle")).isEmpty());
+        // The second version has its own tracks, picture and file, and the box shows the pick; its one audio track is a name, not a box
         QVERIFY(pickVersion(page, 2));
         QTRY_COMPARE(page->property("selectedSourceId").toString(), kTheatricalSourceId);
         QTRY_COMPARE(versions->property("currentIndex").toInt(), 2);
-        QTRY_COMPARE(audio->property("count").toInt(), 2);
-        QVERIFY(!choiceTexts(audio).join(QLatin1Char('|')).contains(QStringLiteral("Italian AC3")));
-        QVERIFY(choiceTexts(audio).join(QLatin1Char('|')).contains(QStringLiteral("English AAC")));
-        QTRY_COMPARE(subtitles->property("count").toInt(), 4);
+        QTRY_COMPARE(audio->property("count").toInt(), 1);
+        QTRY_VERIFY(!audio->isVisible());
+        QTRY_COMPARE(rowText(page, QStringLiteral("audioSingle")),
+                     QStringLiteral("English \u00b7 AAC 2.0"));
+        QTRY_COMPARE(subtitles->property("count").toInt(), 3);
         QVERIFY(
             choiceTexts(subtitles).join(QLatin1Char('|')).contains(QStringLiteral("French SRT")));
-        QTRY_COMPARE(badgeCaptions(page),
-                     (QStringList{QStringLiteral("1080p"), QStringLiteral("H.264"),
-                                  QStringLiteral("AAC 2.0"), QStringLiteral("2 subtitles")}));
+        QTRY_COMPARE(rowText(page, QStringLiteral("detailsVideo")),
+                     joinedFacts({QStringLiteral("1080p"), QStringLiteral("H.264")}));
+        QTRY_COMPARE(rowText(page, QStringLiteral("detailsFile")),
+                     joinedFacts({QStringLiteral("MP4"), dataSize(10'148'168'896), megabits(7.5)}));
         // Default again is the first version again
         QVERIFY(pickVersion(page, 0));
         QTRY_VERIFY(page->property("selectedSourceId").toString().isEmpty());
         QTRY_COMPARE(versions->property("currentIndex").toInt(), 0);
-        QTRY_COMPARE(audio->property("count").toInt(), 3);
-        QTRY_COMPARE(badgeCaptions(page).value(0), QStringLiteral("4K"));
+        QTRY_COMPARE(audio->property("count").toInt(), 2);
+        QTRY_VERIFY(audio->isVisible());
+        QTRY_VERIFY(rowText(page, QStringLiteral("audioSingle")).isEmpty());
+        QTRY_COMPARE(
+            rowText(page, QStringLiteral("detailsVideo")),
+            joinedFacts({QStringLiteral("4K"), QStringLiteral("HDR10"), QStringLiteral("HEVC")}));
     }
 
     void aChosenTrackTheNewVersionDoesNotListGoesBackToTheDefault()
@@ -4355,28 +4828,103 @@ class TestUiDetails : public UiTestCase {
         QQuickItem *subtitles = Ui::itemIn(page, QStringLiteral("subtitleSelector"));
         QVERIFY(audio && subtitles);
         QTRY_VERIFY(audio->isVisible() && subtitles->isVisible());
-        // The tracks with the server indexes 1 (audio) and 2 (subtitles) are in both versions: they stay
-        QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 1)));
-        QVERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 2)));
-        QTRY_COMPARE(page->property("audioStreamIndex").toInt(), 1);
+        // The subtitle track with the server index 2 is in both versions, Italian in the first and French in the second: the pick stays, and the box shows the track of the new version
+        QVERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 1)));
         QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), 2);
+        QTRY_COMPARE(subtitles->property("shownText").toString(), QStringLiteral("Italian"));
         QVERIFY(pickVersion(page, 2));
         QTRY_COMPARE(page->property("selectedSourceId").toString(), kTheatricalSourceId);
-        QCOMPARE(page->property("audioStreamIndex").toInt(), 1);
         QCOMPARE(page->property("subtitleStreamIndex").toInt(), 2);
+        QTRY_COMPARE(subtitles->property("currentIndex").toInt(), 1);
+        QTRY_COMPARE(subtitles->property("shownText").toString(), QStringLiteral("French"));
         // The first version's audio 4 and subtitles 5 are in no other
         QVERIFY(pickVersion(page, 0));
         QTRY_VERIFY(page->property("selectedSourceId").toString().isEmpty());
-        QTRY_COMPARE(audio->property("count").toInt(), 3);
-        QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 2)));
-        QVERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 3)));
+        QTRY_COMPARE(audio->property("count").toInt(), 2);
+        QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 1)));
+        QVERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 2)));
         QTRY_COMPARE(page->property("audioStreamIndex").toInt(), 4);
         QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), 5);
         QVERIFY(pickVersion(page, 2));
         QTRY_COMPARE(page->property("audioStreamIndex").toInt(), -1);
         QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), -2);
+        // The boxes show what they show with nothing picked: the one audio track of this version, and no subtitles
         QTRY_COMPARE(audio->property("currentIndex").toInt(), 0);
         QTRY_COMPARE(subtitles->property("currentIndex").toInt(), 0);
+    }
+
+    // A box keeps a track by its server index, not by the row it stood on: another version lists the tracks in another order and names them differently, and the box follows the index; with nothing picked it follows the track the file flags
+    void aBoxKeepsItsTrackByValueWhenAnotherVersionListsThemInAnotherOrder()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie(QStringLiteral("movie_item_versions"));
+        // The first version lists English (index 1, flagged), Italian (4), French (7); the second lists Italian (4), English (1, flagged), French (7), with other codecs
+        serveStreams(
+            ui, 0,
+            QJsonArray{flagged(surround(1, QStringLiteral("eac3"), QStringLiteral("eng")), true),
+                       surround(4, QStringLiteral("ac3"), QStringLiteral("ita")),
+                       surround(7, QStringLiteral("aac"), QStringLiteral("fra"))});
+        serveStreams(
+            ui, 1,
+            QJsonArray{surround(4, QStringLiteral("dts"), QStringLiteral("ita")),
+                       flagged(track(QStringLiteral("Audio"), 1, QStringLiteral("aac"),
+                                     QStringLiteral("eng"),
+                                     {{QStringLiteral("ChannelLayout"), QStringLiteral("stereo")}}),
+                               true),
+                       surround(7, QStringLiteral("mp3"), QStringLiteral("fra"))});
+        QQuickItem *page = openVersionsPage(ui, stub, false);
+        QVERIFY(page);
+        QQuickItem *audio = Ui::itemIn(page, QStringLiteral("audioSelector"));
+        QVERIFY(audio);
+        QTRY_VERIFY(audio->isVisible());
+        const auto shows = [&](int row, const QString &text) {
+            return qWaitForScaled([&] {
+                return audio->property("currentIndex").toInt() == row
+                       && audio->property("shownText").toString() == text;
+            });
+        };
+        const auto state = [&] {
+            return QStringLiteral("row %1, %2")
+                .arg(audio->property("currentIndex").toInt())
+                .arg(audio->property("shownText").toString());
+        };
+        QVERIFY2(shows(0, QStringLiteral("English \u00b7 Dolby Digital Plus 5.1")),
+                 qPrintable(state()));
+
+        // Nothing picked: the box follows the flagged track to its new row
+        QVERIFY(pickVersion(page, 2));
+        QTRY_COMPARE(page->property("selectedSourceId").toString(), kTheatricalSourceId);
+        QTRY_VERIFY(audio->isVisible());
+        QVERIFY2(shows(1, QStringLiteral("English \u00b7 AAC 2.0")), qPrintable(state()));
+        QCOMPARE(page->property("audioStreamIndex").toInt(), -1);
+
+        // A pick that stands on the same row in both versions, and one that moves
+        QVERIFY(pickVersion(page, 0));
+        QTRY_VERIFY(page->property("selectedSourceId").toString().isEmpty());
+        QVERIFY2(shows(0, QStringLiteral("English \u00b7 Dolby Digital Plus 5.1")),
+                 qPrintable(state()));
+        QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 2)));
+        QTRY_COMPARE(page->property("audioStreamIndex").toInt(), 7);
+        QVERIFY2(shows(2, QStringLiteral("French \u00b7 AAC 5.1")), qPrintable(state()));
+        QVERIFY(pickVersion(page, 2));
+        QTRY_COMPARE(page->property("selectedSourceId").toString(), kTheatricalSourceId);
+        QCOMPARE(page->property("audioStreamIndex").toInt(), 7);
+        QVERIFY2(shows(2, QStringLiteral("French \u00b7 MP3 5.1")), qPrintable(state()));
+        QVERIFY(pickVersion(page, 0));
+        QTRY_VERIFY(page->property("selectedSourceId").toString().isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 1)));
+        QTRY_COMPARE(page->property("audioStreamIndex").toInt(), 4);
+        QVERIFY2(shows(1, QStringLiteral("Italian \u00b7 Dolby Digital 5.1")), qPrintable(state()));
+        QVERIFY(pickVersion(page, 2));
+        QTRY_COMPARE(page->property("selectedSourceId").toString(), kTheatricalSourceId);
+        QCOMPARE(page->property("audioStreamIndex").toInt(), 4);
+        QVERIFY2(shows(0, QStringLiteral("Italian \u00b7 DTS 5.1")), qPrintable(state()));
+        QCOMPARE(audio->property("currentValue").toInt(), 4);
+        // The shown default of this version is the other row: picking it clears the pick
+        QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 1)));
+        QTRY_COMPARE(page->property("audioStreamIndex").toInt(), -1);
+        QVERIFY2(shows(1, QStringLiteral("English \u00b7 AAC 2.0")), qPrintable(state()));
     }
 
     void aReloadThatDropsThePickedVersionGoesBackToDefault()
@@ -4429,26 +4977,22 @@ class TestUiDetails : public UiTestCase {
         QCOMPARE(stub.streamCalls.constLast().subtitle, -2);
         QVERIFY(stub.streamCalls.constLast().sourceId.isEmpty());
 
-        // Default with a chosen audio track: the tracks are the first version's, so the first version plays
+        // Default with a chosen audio track (the Italian one, not the English one the box shows): the tracks are the first version's, so the first version plays
         QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 1)));
         QTRY_COMPARE(page->property("playSourceId").toString(), kMovieId);
         QVERIFY(trigger(play));
-        QCOMPARE(stub.streamCalls.constLast().audio, 1);
+        QCOMPARE(stub.streamCalls.constLast().audio, 4);
         QCOMPARE(stub.streamCalls.constLast().resumeTicks, resume);
         QCOMPARE(stub.streamCalls.constLast().sourceId, kMovieId);
         QVERIFY(trigger(restart));
         QCOMPARE(stub.streamCalls.constLast().resumeTicks, qint64(0));
         QCOMPARE(stub.streamCalls.constLast().sourceId, kMovieId);
-        // Subtitles Off is a choice as well
+        // The row of the track shown at the start is no choice: picking it sends nothing again
         QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 0)));
         QTRY_VERIFY(page->property("playSourceId").toString().isEmpty());
-        QVERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 1)));
-        QTRY_COMPARE(page->property("playSourceId").toString(), kMovieId);
         QVERIFY(trigger(play));
-        QCOMPARE(stub.streamCalls.constLast().subtitle, -1);
-        QCOMPARE(stub.streamCalls.constLast().sourceId, kMovieId);
-        QVERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 0)));
-        QTRY_VERIFY(page->property("playSourceId").toString().isEmpty());
+        QCOMPARE(stub.streamCalls.constLast().audio, -1);
+        QVERIFY(stub.streamCalls.constLast().sourceId.isEmpty());
 
         // Another version: Play, from the start, with that version; Play from Beginning would do the same, so it goes
         QVERIFY(pickVersion(page, 2));
@@ -4458,19 +5002,20 @@ class TestUiDetails : public UiTestCase {
         QCOMPARE(stub.streamCalls.constLast().id, kMovieId);
         QCOMPARE(stub.streamCalls.constLast().resumeTicks, qint64(0));
         QCOMPARE(stub.streamCalls.constLast().sourceId, kTheatricalSourceId);
-        QTRY_COMPARE(audio->property("count").toInt(), 2);
-        QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 1)));
-        QTRY_COMPARE(page->property("audioStreamIndex").toInt(), 1);
+        // A subtitle track only this version lists (server index 3)
+        QTRY_COMPARE(subtitles->property("count").toInt(), 3);
+        QVERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 2)));
+        QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), 3);
         QVERIFY(trigger(play));
-        QCOMPARE(stub.streamCalls.constLast().audio, 1);
+        QCOMPARE(stub.streamCalls.constLast().audio, -1);
+        QCOMPARE(stub.streamCalls.constLast().subtitle, 3);
         QCOMPARE(stub.streamCalls.constLast().sourceId, kTheatricalSourceId);
-        QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 0)));
-        QTRY_COMPARE(page->property("audioStreamIndex").toInt(), -1);
 
-        // The first version picked by hand is the usual one, with the explicit id
+        // The first version picked by hand is the usual one, with the explicit id; it does not list that subtitle track, so the pick is gone
         QVERIFY(pickVersion(page, 1));
         QTRY_COMPARE(play->property("text").toString(), QStringLiteral("Resume"));
         QTRY_VERIFY(restart->property("visible").toBool());
+        QTRY_COMPARE(page->property("subtitleStreamIndex").toInt(), -2);
         QVERIFY(trigger(play));
         QCOMPARE(stub.streamCalls.constLast().resumeTicks, resume);
         QCOMPARE(stub.streamCalls.constLast().sourceId, kMovieId);
@@ -4481,6 +5026,13 @@ class TestUiDetails : public UiTestCase {
         QVERIFY(trigger(play));
         QCOMPARE(stub.streamCalls.constLast().resumeTicks, resume);
         QVERIFY(stub.streamCalls.constLast().sourceId.isEmpty());
+
+        // Subtitles Off is a choice as well: it is sent, and with several versions it pins the first one
+        QVERIFY(QMetaObject::invokeMethod(subtitles, "activated", Q_ARG(int, 0)));
+        QTRY_COMPARE(page->property("playSourceId").toString(), kMovieId);
+        QVERIFY(trigger(play));
+        QCOMPARE(stub.streamCalls.constLast().subtitle, -1);
+        QCOMPARE(stub.streamCalls.constLast().sourceId, kMovieId);
     }
 
     void theVersionSelectorIsDisabledWhileFollowingAGroup()
@@ -4553,7 +5105,7 @@ class TestUiDetails : public UiTestCase {
         QQuickItem *audio = Ui::itemIn(page, QStringLiteral("audioSelector"));
         QVERIFY(audio);
         QTRY_VERIFY(audio->isVisible());
-        // A track among the first version's: the first version plays, from the resume point
+        // A track among the first version's that is not the one the box shows (the Italian one, server index 4): the first version plays, from the resume point
         QVERIFY(QMetaObject::invokeMethod(audio, "activated", Q_ARG(int, 1)));
         QTRY_COMPARE(page->property("playSourceId").toString(), kMovieId);
         QObject *cast = page->findChild<QObject *>(QStringLiteral("playOnAction"));
@@ -4586,7 +5138,7 @@ class TestUiDetails : public UiTestCase {
         QCOMPARE(wire.queryItemValue(QStringLiteral("startPositionTicks")),
                  QStringLiteral("2340000000"));
         QCOMPARE(wire.queryItemValue(QStringLiteral("mediaSourceId")), kMovieId);
-        QCOMPARE(wire.queryItemValue(QStringLiteral("audioStreamIndex")), QStringLiteral("1"));
+        QCOMPARE(wire.queryItemValue(QStringLiteral("audioStreamIndex")), QStringLiteral("4"));
         QVERIFY(!wire.hasQueryItem(QStringLiteral("subtitleStreamIndex")));
         QVERIFY(!route.contains(kFixtureToken));
         QVERIFY(ui.server.sessionPlayAuthorizations.constFirst().contains(kTokenField));

@@ -3443,18 +3443,25 @@ class TestUiLibrary : public UiTestCase {
         QQuickItem *selector = ui.item(QStringLiteral("librarySelector"));
         QVERIFY(selector);
         QVERIFY(QMetaObject::invokeMethod(selector, "activated", Q_ARG(int, 2)));
-        QTRY_COMPARE(selector->property("displayText").toString(), hostile);
+        QTRY_COMPARE(selector->property("shownText").toString(), hostile);
+        // The box draws the name, cut with an ellipsis before its arrow when too long
+        const QString shown = selector->property("displayText").toString();
+        QVERIFY2(shown == hostile
+                     || (shown.endsWith(QChar(0x2026)) && hostile.startsWith(shown.chopped(1))),
+                 qPrintable(shown));
         // The popup builds its entries: the name shows in the box and in the list
         auto *popup = selector->property("popup").value<QObject *>();
         QVERIFY(popup);
         QVERIFY(QMetaObject::invokeMethod(popup, "open"));
         QTRY_VERIFY(popup->property("opened").toBool());
         // The rows of the list are menu items, which hold the name as data: the labels that draw it are the ones that matter, the box's and the row's
-        const auto drawn = [&ui, &hostile] {
+        const auto drawn = [&ui, &hostile, &shown] {
             QList<const QQuickItem *> labels;
-            for (const QQuickItem *label : ui.itemsWithText(hostile)) {
-                if (!label->inherits("QQuickAbstractButton"))
-                    labels.append(label);
+            for (const QString &text : {hostile, shown}) {
+                for (const QQuickItem *label : ui.itemsWithText(text)) {
+                    if (!label->inherits("QQuickAbstractButton") && !labels.contains(label))
+                        labels.append(label);
+                }
             }
             return labels;
         };
@@ -3475,7 +3482,9 @@ class TestUiLibrary : public UiTestCase {
         QQuickItem *selector = ui.item(QStringLiteral("librarySelector"));
         QVERIFY(selector);
         QVERIFY(QMetaObject::invokeMethod(selector, "activated", Q_ARG(int, 2)));
-        QTRY_VERIFY(selector->property("displayText").toString().size() >= 200);
+        QTRY_VERIFY(selector->property("shownText").toString().size() >= 200);
+        // The box shows the start of the name, cut with an ellipsis before its arrow
+        QTRY_VERIFY(selector->property("displayText").toString().endsWith(QChar(0x2026)));
         QTest::qWait(200);
         const qreal cap = gridUnitOf(ui) * 16;
         QTRY_VERIFY2(selector->width() <= cap + 1,

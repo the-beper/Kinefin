@@ -11,8 +11,25 @@ Controls.ComboBox {
 
     // The start of the object names of the rows (the index follows), none when empty
     property string choicePrefix: ""
+    // What the closed box shows, the current row unless set; the style's painter clips it at the arrow, so it is cut with an ellipsis before and shown whole in a tooltip
+    property string shownText: currentText
+
+    displayText: shownMetrics.elidedText
 
     PopupPlacement { popup: choiceBox.popup; anchor: choiceBox }
+
+    TextMetrics {
+        id: shownMetrics
+        font: choiceBox.font
+        text: choiceBox.shownText
+        elide: Text.ElideRight
+        // The style paints the arrow inside the padding: room for it and a gap on each side
+        elideWidth: Math.max(0, choiceBox.availableWidth - Kirigami.Units.iconSizes.small - Kirigami.Units.largeSpacing * 2)
+    }
+    PlainToolTip {
+        visible: choiceBox.hovered && !choiceBox.popup.visible && shownMetrics.elidedText !== choiceBox.shownText
+        text: choiceBox.shownText
+    }
 
     delegate: Controls.MenuItem {
         id: choice
@@ -30,12 +47,19 @@ Controls.ComboBox {
         highlighted: choiceBox.highlightedIndex === index
         Kirigami.MnemonicData.enabled: false
         contentItem: Controls.Label {
+            id: choiceLabel
             text: choice.plain
             textFormat: Text.PlainText
             elide: Text.ElideRight
             font: choice.font
             verticalAlignment: Text.AlignVCenter
             color: choice.highlighted || choice.pressed ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+        }
+
+        PlainToolTip {
+            // The highlighted row: under the pointer or reached with the arrow keys
+            visible: choice.highlighted && choiceLabel.truncated
+            text: choice.plain
         }
     }
 }

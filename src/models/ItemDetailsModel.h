@@ -74,7 +74,7 @@ class ItemDetailsModel final : public QObject {
     Q_PROPERTY(int localTrailerCount READ localTrailerCount NOTIFY detailsChanged)
     // Entries: name, startTicks, time (h:mm:ss)
     Q_PROPERTY(QVariantList chapters READ chapters NOTIFY detailsChanged)
-    // Entries: id, name, container, size, bitrate, grouping (a version Group Versions linked, see SourceSummary), resolution (of the first video stream), badges (entries of kind resolution, hdr, video, audio or subtitles, in that order, and text: a count for subtitles, which the page words), video, audio, subtitles (lists of stream maps: index, type, codec, language, title, width, height, channels, bitrate, isDefault, isForced, isExternal)
+    // Entries: id, name, container, size, bitrate, grouping (a version Group Versions linked, see SourceSummary), resolution (of the first video stream), badges (the picture of the first video stream: entries of kind resolution, hdr or video, in that order, and text), video, audio, subtitles (lists of stream maps: index, type, codec, language, title, label, languageName, name (the language and the stream's own title), format (an audio stream's codec and channel layout, "Dolby Digital 5.1"), width, height, channels, bitrate, isDefault, isForced, isExternal)
     Q_PROPERTY(QVariantList mediaSources READ mediaSources NOTIFY detailsChanged)
     Q_PROPERTY(Kinefin::ItemRowModel *similar READ similar CONSTANT)
     // The extras of a movie or a series the server counts any of (`GET /Items/{id}/SpecialFeatures`), empty otherwise; a failed listing leaves the row as it was

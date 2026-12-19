@@ -35,6 +35,8 @@ struct StreamSummary {
     QString codec;
     QString language;
     QString title;
+    // The stream's own `Title`, without the language, flags and codec the server adds to `DisplayTitle`
+    QString ownTitle;
     int width = 0;
     int height = 0;
     int channels = 0;

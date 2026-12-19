@@ -1000,7 +1000,12 @@ class TestUiSettings : public UiTestCase {
         QQuickItem *box = comboBoxIn(ui.item(QStringLiteral("prefAudioLanguage")));
         QVERIFY(box);
         QVERIFY(isChoiceBox(box));
-        QTRY_COMPARE(box->property("displayText").toString(), language);
+        QTRY_COMPARE(box->property("shownText").toString(), language);
+        // The box draws the name, cut with an ellipsis before its arrow when too long
+        const QString shown = box->property("displayText").toString();
+        QVERIFY2(shown == language
+                     || (shown.endsWith(QChar(0x2026)) && language.startsWith(shown.chopped(1))),
+                 qPrintable(shown));
         // The name of the library shows in the order list and in the two lists of check boxes
         int found = 0;
         QTRY_VERIFY((ui.notPlainText(library, &found), found >= 3));
@@ -1011,11 +1016,15 @@ class TestUiSettings : public UiTestCase {
         QVERIFY(popup);
         QVERIFY(QMetaObject::invokeMethod(popup, "open"));
         QTRY_VERIFY(popup->property("opened").toBool());
-        QTRY_VERIFY(ui.itemsWithText(language).size() >= 2);
-        for (QQuickItem *label : ui.itemsWithText(language)) {
-            if (label->inherits("QQuickAbstractButton"))
-                continue;
-            QVERIFY2(showsPlainText(label), qPrintable(Ui::describe(label)));
+        QTRY_VERIFY(ui.itemsWithText(language).size()
+                        + (shown == language ? 0 : ui.itemsWithText(shown).size())
+                    >= 2);
+        for (const QString &text : {language, shown}) {
+            for (QQuickItem *label : ui.itemsWithText(text)) {
+                if (label->inherits("QQuickAbstractButton"))
+                    continue;
+                QVERIFY2(showsPlainText(label), qPrintable(Ui::describe(label)));
+            }
         }
         QVERIFY(QMetaObject::invokeMethod(popup, "close"));
         QTest::qWait(300);

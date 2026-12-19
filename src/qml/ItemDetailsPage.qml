@@ -604,6 +604,23 @@ Kirigami.ScrollablePage {
         return picked ?? (sources.length > 0 ? sources[0] : null);
     }
     readonly property var mediaBadges: page.mediaSource ? page.mediaSource.badges : []
+    // The picture of the version shown, as its badges name it ("1080p · HDR10 · HEVC")
+    readonly property string videoSummary: page.joinFacts(page.mediaBadges.map(badge => badge.text))
+    // The file of the version shown: its container, size and bitrate ("MKV · 5.5 GiB · 5.2 Mbps"); the server may list a container's aliases ("mov,mp4,m4a"), the first names it
+    readonly property string fileSummary: {
+        const source = page.mediaSource;
+        if (!source)
+            return "";
+        const facts = [];
+        const container = source.container.split(",")[0].trim();
+        if (container.length > 0)
+            facts.push(container.toUpperCase());
+        if (source.size > 0)
+            facts.push(Qt.locale().formattedDataSize(source.size, 1));
+        if (source.bitrate > 0)
+            facts.push(PlaybackText.megabits(source.bitrate));
+        return page.joinFacts(facts);
+    }
     readonly property var audioTracks: page.mediaSource ? page.mediaSource.audio : []
     readonly property var subtitleTracks: page.mediaSource ? page.mediaSource.subtitles : []
     property int audioStreamIndex: -1
@@ -657,29 +674,63 @@ Kirigami.ScrollablePage {
             extra.push(KI18n.i18n("External"));
         return extra.length > 0 ? title + " (" + extra.join(", ") + ")" : title;
     }
+    // Facts of one thing in a row ("Italian · Dolby Digital 5.1", "1080p · HEVC"), the separator left to the translation
+    function joinFacts(parts) {
+        return parts.length === 0 ? "" : parts.reduce((joined, part) => KI18n.i18nc("@item two facts of one thing in a row: a track's name and its format, a resolution and a codec", "%1 · %2", joined, part));
+    }
+    // The name a box shows for a track: its language and own title, an audio track's format and the forced flag when the title does not say it ("Italian · Dolby Digital 5.1", "Italian · ITA FORCED"); the full name when it has none of them
+    function shortTrackLabel(track) {
+        const parts = [];
+        const name = track.name ?? "";
+        if (name.length > 0)
+            parts.push(name);
+        // A title that tells the channels ("DTS-HD MA 5.1") already names the format
+        if ((track.format ?? "").length > 0 && !/\b\d\.\d\b/.test(name))
+            parts.push(track.format);
+        if (track.isForced && !/\bforced\b/i.test(name))
+            parts.push(KI18n.i18n("Forced"));
+        return parts.length === 0 ? page.trackLabel(track) : page.joinFacts(parts);
+    }
+    // Short names that read the same get the codec, then External, so the closed box tells the tracks apart ("Italian · SUBRIP", "Italian · PGSSUB")
+    function distinctShorts(choices, tracks) {
+        const facts = [track => track.codec.toUpperCase(), track => track.isExternal ? KI18n.i18n("External") : ""];
+        for (const fact of facts) {
+            const counts = {};
+            for (const choice of choices)
+                counts[choice.short] = (counts[choice.short] ?? 0) + 1;
+            for (const choice of choices) {
+                const track = tracks.find(candidate => candidate.index === choice.index);
+                const extra = track ? fact(track) : "";
+                if (counts[choice.short] > 1 && extra.length > 0)
+                    choice.short = page.joinFacts([choice.short, extra]);
+            }
+        }
+        return choices;
+    }
     readonly property var audioChoices: {
-        const choices = [{ index: -1, label: KI18n.i18n("Default") }];
+        const choices = [];
         for (const track of page.audioTracks) {
             if (track.index >= 0)
-                choices.push({ index: track.index, label: page.trackLabel(track) });
+                choices.push({ index: track.index, label: page.trackLabel(track), short: page.shortTrackLabel(track) });
         }
-        return choices;
+        return page.distinctShorts(choices, page.audioTracks);
+    }
+    // The tracks the boxes show while none is chosen, those mpv starts with: the one the file marks as default, else the first audio track and no subtitles; an external file is loaded only once picked, and a track remembered for the item or its series still wins at playback
+    readonly property int defaultAudioIndex: {
+        const marked = page.audioTracks.find(track => track.index >= 0 && track.isDefault && !track.isExternal);
+        return marked ? marked.index : (page.audioChoices.length > 0 ? page.audioChoices[0].index : -1);
+    }
+    readonly property int defaultSubtitleIndex: {
+        const marked = page.subtitleTracks.find(track => track.index >= 0 && track.isDefault && !track.isExternal);
+        return marked ? marked.index : -1;
     }
     readonly property var subtitleChoices: {
-        const choices = [{ index: -2, label: KI18n.i18n("Default") }, { index: -1, label: KI18n.i18n("Off") }];
+        const choices = [{ index: -1, label: KI18n.i18n("Off"), short: KI18n.i18n("Off") }];
         for (const track of page.subtitleTracks) {
             if (track.index >= 0)
-                choices.push({ index: track.index, label: page.trackLabel(track) });
+                choices.push({ index: track.index, label: page.trackLabel(track), short: page.shortTrackLabel(track) });
         }
-        return choices;
-    }
-    // The longest name of a list of choices, to size the list that opens under a box that cuts it
-    function longestLabel(choices) {
-        return choices.reduce((longest, choice) => choice.label.length > longest.length ? choice.label : longest, "");
-    }
-    function choiceIndex(choices, value) {
-        const index = choices.findIndex(choice => choice.index === value);
-        return index < 0 ? 0 : index;
+        return page.distinctShorts(choices, page.subtitleTracks);
     }
     function sameId(first, second) {
         return first.toLowerCase().replace(/-/g, "") === second.toLowerCase().replace(/-/g, "");
@@ -805,6 +856,71 @@ Kirigami.ScrollablePage {
         onClicked: command.trigger()
     }
 
+    // The label of a row of the track selectors, dimmed with its icon; a screen reader skips it, the box or the value beside it carries the name
+    component SelectorCaption: RowLayout {
+        property alias iconName: captionIcon.source
+        property alias text: captionLabel.text
+
+        spacing: Kirigami.Units.smallSpacing
+        opacity: 0.7
+
+        Kirigami.Icon {
+            id: captionIcon
+            implicitWidth: Kirigami.Units.iconSizes.small
+            implicitHeight: Kirigami.Units.iconSizes.small
+            Accessible.ignored: true
+        }
+        Controls.Label {
+            id: captionLabel
+            Accessible.ignored: true
+        }
+    }
+
+    // The value of a row of the track selectors with nothing to choose: plain text as tall as a box, where the text of a box starts, the whole of it in a tooltip when cut
+    component SelectorValue: Controls.Label {
+        id: value
+
+        // The row's label, which a screen reader reads with the value
+        property string caption
+        // The box whose padding the value takes, and its height while boxes stand in the column
+        property ChoiceBox box
+        property bool tall: true
+
+        Layout.preferredHeight: tall && box ? box.implicitHeight : -1
+        verticalAlignment: Text.AlignVCenter
+        leftPadding: box ? box.leftPadding : 0
+        rightPadding: box ? box.rightPadding : 0
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        Accessible.name: KI18n.i18nc("@info:accessible a row's label, then its value", "%1: %2", caption, text)
+
+        HoverHandler {
+            id: valueHover
+        }
+        PlainToolTip {
+            visible: valueHover.hovered && value.truncated
+            text: value.text
+        }
+    }
+
+    // The start of a section of the page: a line across the column, then the title; every section starts at the same distance from the one before
+    component SectionHeading: ColumnLayout {
+        property alias text: sectionTitle.text
+
+        Layout.fillWidth: true
+        Layout.topMargin: Kirigami.Units.largeSpacing
+        spacing: Kirigami.Units.largeSpacing
+
+        Kirigami.Separator {
+            Layout.fillWidth: true
+        }
+        Kirigami.Heading {
+            id: sectionTitle
+            Layout.fillWidth: true
+            level: 2
+        }
+    }
+
     // The people of the item: the details page puts the row in its header, a season below its episodes
     component CastCrewSection: ColumnLayout {
         id: castCrew
@@ -815,9 +931,7 @@ Kirigami.ScrollablePage {
         visible: people.length > 0
         spacing: Kirigami.Units.largeSpacing
 
-        Kirigami.Heading {
-            Layout.fillWidth: true
-            level: 2
+        SectionHeading {
             text: KI18n.i18n("Cast and Crew")
         }
 
@@ -1825,48 +1939,54 @@ Kirigami.ScrollablePage {
                         }
                     }
 
-                    // The version and the tracks picked before playback: the version's id and the server's track indexes go in the PlaybackInfo request and select the track once the file loads
-                    Flow {
-                        id: streamSelectors
+                    // On a wide window the track selectors sit at the right under the play buttons, beside the tagline and the overview; a narrow one stacks them under its full-width buttons
+                    GridLayout {
+                        id: detailsBody
+                        // Two columns only where the overview keeps a readable line beside the boxes
+                        readonly property bool textShown: page.details.tagline.length > 0 || page.details.overview.length > 0
+                        readonly property bool besides: hero.width >= Kirigami.Units.gridUnit * 42 && streamSelectors.shown && textShown
                         Layout.fillWidth: true
-                        visible: page.severalVersions || page.audioChoices.length > 1 || page.subtitleChoices.length > 2
-                        // The selectors stand apart, each with its label right before its box
-                        spacing: Kirigami.Units.gridUnit
-                        // The boxes share one capped width so they line up; the full names live in the wider popup
-                        readonly property real boxWidth: Math.min(Kirigami.Units.gridUnit * 13, Math.max(Kirigami.Units.gridUnit * 6, width - Kirigami.Units.gridUnit * 6))
+                        visible: page.details.tagline.length > 0 || page.details.overview.length > 0 || streamSelectors.shown
+                        columns: besides ? 2 : 1
+                        columnSpacing: Kirigami.Units.gridUnit * 2
+                        // Stacked, the tagline stands as far from the selectors as from its overview
+                        rowSpacing: page.margin + Kirigami.Units.largeSpacing
 
-                        // The version comes first: the tracks after it are its own
-                        RowLayout {
-                            spacing: Kirigami.Units.largeSpacing
-                            visible: page.severalVersions
+                        // The version and the tracks picked before playback, each label before its box, then the picture of the version: the version's id and the server's track indexes go in the PlaybackInfo request and select the track once the file loads. First in the code, so Tab reaches it right after the play buttons
+                        GridLayout {
+                            id: streamSelectors
+                            Layout.row: 0
+                            Layout.column: detailsBody.besides ? 1 : 0
+                            Layout.fillWidth: hero.narrow
+                            // Under the play buttons when no text stands beside them either
+                            Layout.alignment: Qt.AlignTop | (detailsBody.textShown || hero.narrow ? Qt.AlignLeft : Qt.AlignRight)
+                            // Over the backdrop the buttons above keep the page margin from the edge
+                            Layout.rightMargin: hero.overlay ? page.margin : 0
+                            visible: shown
+                            columns: 2
+                            columnSpacing: Kirigami.Units.largeSpacing
+                            rowSpacing: Kirigami.Units.smallSpacing
+                            readonly property bool shown: page.severalVersions || page.audioChoices.length > 0 || page.subtitleChoices.length > 1 || page.videoSummary.length > 0 || page.fileSummary.length > 0
+                            // One width on a wide window, whatever the track, so the boxes line up; a narrow one gives them the rest of the row; each list opens as wide as its box
+                            readonly property real boxWidth: Kirigami.Units.gridUnit * 14
+                            // Plain rows alone keep the height of text, as the credits do
+                            readonly property bool boxed: versionSelector.visible || audioSelector.visible || subtitleSelector.visible
 
-                            RowLayout {
-                                spacing: Kirigami.Units.smallSpacing
-
-                                Kirigami.Icon {
-                                    source: "video-symbolic"
-                                    implicitWidth: Kirigami.Units.iconSizes.small
-                                    implicitHeight: Kirigami.Units.iconSizes.small
-                                    Accessible.ignored: true
-                                }
-                                Controls.Label {
-                                    text: KI18n.i18nc("@label:listbox the file of a movie or an episode to play, when the server has several", "Version")
-                                }
-                            }
-                            TextMetrics {
-                                id: versionNameMetrics
-                                font: versionSelector.font
-                                text: page.longestLabel(page.versionChoices)
+                            // The version comes first: the tracks after it are its own
+                            SelectorCaption {
+                                visible: page.severalVersions
+                                iconName: "document-multiple-symbolic"
+                                text: KI18n.i18nc("@label:listbox the file of a movie or an episode to play, when the server has several", "Version")
                             }
                             ChoiceBox {
                                 id: versionSelector
                                 objectName: "versionSelector"
                                 choicePrefix: "versionChoice_"
+                                visible: page.severalVersions
                                 enabled: !(page.shell?.groupRouting ?? false)
+                                Layout.fillWidth: hero.narrow
                                 Layout.preferredWidth: streamSelectors.boxWidth
-                                Layout.maximumWidth: streamSelectors.boxWidth
-                                // The list may go wider than the box, so long names stay readable, and never wider than the page
-                                popup.width: Math.min(Math.max(versionSelector.width, versionNameMetrics.advanceWidth + Kirigami.Units.gridUnit * 3), page.width - Kirigami.Units.gridUnit * 2)
+                                popup.width: versionSelector.width
                                 model: page.versionChoices
                                 textRole: "label"
                                 Accessible.name: KI18n.i18nc("@label:listbox accessible name", "Version to play")
@@ -1874,38 +1994,15 @@ Kirigami.ScrollablePage {
                                     page.selectedSourceId = page.versionChoices[index].id;
                                     page.revalidateTracks();
                                 }
-                                // Written by the Binding so a reload that drops the pick can move it back
-                                Binding {
-                                    target: versionSelector
-                                    property: "currentIndex"
-                                    value: Math.max(0, page.versionChoices.findIndex(choice => choice.id === page.selectedSourceId))
-                                    restoreMode: Binding.RestoreNone
-                                }
+                                // Picked by value: a new model keeps the row, where a picked index would go back to the first one
+                                valueRole: "id"
+                                currentValue: page.selectedSourceId
                             }
-                        }
 
-                        RowLayout {
-                            spacing: Kirigami.Units.largeSpacing
-
-                            RowLayout {
-                                spacing: Kirigami.Units.smallSpacing
-                                visible: page.audioChoices.length > 1
-
-                                Kirigami.Icon {
-                                    source: "audio-headphones"
-                                    implicitWidth: Kirigami.Units.iconSizes.small
-                                    implicitHeight: Kirigami.Units.iconSizes.small
-                                    Accessible.ignored: true
-                                }
-                                Controls.Label {
-                                    id: audioLabel
-                                    text: KI18n.i18n("Audio")
-                                }
-                            }
-                            TextMetrics {
-                                id: audioNameMetrics
-                                font: audioSelector.font
-                                text: page.longestLabel(page.audioChoices)
+                            SelectorCaption {
+                                visible: page.audioChoices.length > 0
+                                iconName: "audio-headphones-symbolic"
+                                text: KI18n.i18n("Audio")
                             }
                             ChoiceBox {
                                 id: audioSelector
@@ -1913,246 +2010,243 @@ Kirigami.ScrollablePage {
                                 choicePrefix: "audioChoice_"
                                 visible: page.audioChoices.length > 1
                                 enabled: !(page.shell?.groupRouting ?? false)
+                                Layout.fillWidth: hero.narrow
                                 Layout.preferredWidth: streamSelectors.boxWidth
-                                Layout.maximumWidth: streamSelectors.boxWidth
-                                // The list may go wider than the box, so long track names stay readable, and never wider than the page
-                                popup.width: Math.min(Math.max(audioSelector.width, audioNameMetrics.advanceWidth + Kirigami.Units.gridUnit * 3), page.width - Kirigami.Units.gridUnit * 2)
+                                popup.width: audioSelector.width
                                 model: page.audioChoices
                                 textRole: "label"
+                                // The box shows the track in short form, the list in full
+                                shownText: page.audioChoices[currentIndex]?.short ?? ""
                                 Accessible.name: KI18n.i18n("Audio track")
-                                onActivated: index => page.audioStreamIndex = page.audioChoices[index].index
-                                // Written by the Binding so a reload that drops the choice can move it back
-                                Binding {
-                                    target: audioSelector
-                                    property: "currentIndex"
-                                    value: page.choiceIndex(page.audioChoices, page.audioStreamIndex)
-                                    restoreMode: Binding.RestoreNone
+                                // The track shown while none is chosen sends nothing: the player keeps its own choice, and picking it again goes back to that
+                                onActivated: index => {
+                                    const picked = page.audioChoices[index].index;
+                                    page.audioStreamIndex = picked === page.defaultAudioIndex ? -1 : picked;
                                 }
+                                // Picked by value: a new model keeps the row, where a picked index would go back to the first one
+                                valueRole: "index"
+                                currentValue: page.audioStreamIndex >= 0 ? page.audioStreamIndex : page.defaultAudioIndex
                             }
-                        }
-
-                        RowLayout {
-                            spacing: Kirigami.Units.largeSpacing
-
-                            RowLayout {
-                                spacing: Kirigami.Units.smallSpacing
-                                visible: page.subtitleChoices.length > 2
-
-                                Kirigami.Icon {
-                                    source: "media-view-subtitles-symbolic"
-                                    implicitWidth: Kirigami.Units.iconSizes.small
-                                    implicitHeight: Kirigami.Units.iconSizes.small
-                                    Accessible.ignored: true
-                                }
-                                Controls.Label {
-                                    id: subtitleLabel
-                                    text: KI18n.i18n("Subtitles")
-                                }
+                            // One track: nothing to choose, its name as plain text
+                            SelectorValue {
+                                objectName: "audioSingle"
+                                Layout.fillWidth: hero.narrow
+                                Layout.preferredWidth: streamSelectors.boxWidth
+                                box: audioSelector
+                                tall: streamSelectors.boxed
+                                visible: page.audioChoices.length === 1
+                                caption: KI18n.i18n("Audio track")
+                                text: page.audioChoices[0]?.short ?? ""
                             }
-                            TextMetrics {
-                                id: subtitleNameMetrics
-                                font: subtitleSelector.font
-                                text: page.longestLabel(page.subtitleChoices)
+
+                            SelectorCaption {
+                                visible: page.subtitleChoices.length > 1
+                                iconName: "media-view-subtitles-symbolic"
+                                text: KI18n.i18n("Subtitles")
                             }
                             ChoiceBox {
                                 id: subtitleSelector
                                 objectName: "subtitleSelector"
                                 choicePrefix: "subtitleChoice_"
-                                visible: page.subtitleChoices.length > 2
+                                visible: page.subtitleChoices.length > 1
                                 enabled: !(page.shell?.groupRouting ?? false)
+                                Layout.fillWidth: hero.narrow
                                 Layout.preferredWidth: streamSelectors.boxWidth
-                                Layout.maximumWidth: streamSelectors.boxWidth
-                                // The list may go wider than the box, so long track names stay readable, and never wider than the page
-                                popup.width: Math.min(Math.max(subtitleSelector.width, subtitleNameMetrics.advanceWidth + Kirigami.Units.gridUnit * 3), page.width - Kirigami.Units.gridUnit * 2)
+                                popup.width: subtitleSelector.width
                                 model: page.subtitleChoices
                                 textRole: "label"
+                                shownText: page.subtitleChoices[currentIndex]?.short ?? ""
                                 Accessible.name: KI18n.i18n("Subtitle track")
-                                onActivated: index => page.subtitleStreamIndex = page.subtitleChoices[index].index
-                                // Written by the Binding so a reload that drops the choice can move it back
-                                Binding {
-                                    target: subtitleSelector
-                                    property: "currentIndex"
-                                    value: page.choiceIndex(page.subtitleChoices, page.subtitleStreamIndex)
-                                    restoreMode: Binding.RestoreNone
+                                // As for audio; Off is always sent, it says what the user wants
+                                onActivated: index => {
+                                    const picked = page.subtitleChoices[index].index;
+                                    page.subtitleStreamIndex = picked >= 0 && picked === page.defaultSubtitleIndex ? -2 : picked;
                                 }
+                                // Picked by value: a new model keeps the row, where a picked index would go back to the first one
+                                valueRole: "index"
+                                currentValue: page.subtitleStreamIndex >= -1 ? page.subtitleStreamIndex : page.defaultSubtitleIndex
+                            }
+
+                            // The picture and the file of the version shown, nothing to choose: plain text, quieter than the boxes
+                            SelectorCaption {
+                                visible: page.videoSummary.length > 0
+                                iconName: "camera-video-symbolic"
+                                text: KI18n.i18n("Video")
+                            }
+                            SelectorValue {
+                                objectName: "detailsVideo"
+                                Layout.fillWidth: hero.narrow
+                                Layout.preferredWidth: streamSelectors.boxWidth
+                                box: audioSelector
+                                tall: streamSelectors.boxed
+                                visible: page.videoSummary.length > 0
+                                caption: KI18n.i18n("Video")
+                                text: page.videoSummary
+                            }
+
+                            SelectorCaption {
+                                visible: page.fileSummary.length > 0
+                                iconName: "drive-harddisk-symbolic"
+                                text: KI18n.i18nc("@label the container, size and bitrate of the file of a movie or an episode", "File")
+                            }
+                            SelectorValue {
+                                objectName: "detailsFile"
+                                Layout.fillWidth: hero.narrow
+                                Layout.preferredWidth: streamSelectors.boxWidth
+                                box: audioSelector
+                                tall: streamSelectors.boxed
+                                visible: page.fileSummary.length > 0
+                                caption: KI18n.i18nc("@label the container, size and bitrate of the file of a movie or an episode", "File")
+                                text: page.fileSummary
                             }
                         }
-                    }
 
-                    Flow {
-                        objectName: "detailsBadges"
-
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
-                        visible: page.mediaBadges.length > 0
-
-                        Repeater {
-                            model: page.mediaBadges
-                            delegate: FactBadge {
-                                id: mediaBadge
-
-                                required property var modelData
-
-                                caption: modelData.kind === "subtitles" ? KI18n.i18np("%1 subtitle", "%1 subtitles", Number(modelData.text)) : modelData.text
-                                height: Kirigami.Units.gridUnit + Kirigami.Units.smallSpacing
-                            }
-                        }
-                    }
-
-                    Controls.Label {
-                        Layout.fillWidth: true
-                        visible: text.length > 0
-                        wrapMode: Text.Wrap
-                        font.italic: true
-                        textFormat: Text.PlainText
-                        text: page.details.tagline
-                    }
-
-                    // The whole width of the column, with room at its end; four lines when folded, but a text that would hide only a line or two shows whole
-                    ColumnLayout {
-                        id: overviewBlock
-
-                        readonly property int foldedLines: 4
-                        readonly property bool foldable: overviewMeasure.lineCount > foldedLines + 2
-                        readonly property bool folded: foldable && !page.overviewExpanded
-                        // Where the view stood below the start of the list when the text opened or folded (-1: nothing to keep)
-                        property real keptOffset: -1
-
-                        function keepPlace() {
-                            const most = Math.max(0, list.contentHeight - list.height);
-                            list.contentY = list.originY + Math.min(keptOffset, most);
-                        }
-                        // The list lays the new header out over a few passes and moves its origin each time, and a list with no rows of its own (a movie: everything is its header) goes back to its start when it lays out: the place is put back after each, for a moment
-                        Connections {
-                            target: list
-                            enabled: overviewBlock.keptOffset >= 0
-                            function onOriginYChanged() {
-                                overviewBlock.keepPlace();
-                            }
-                            function onContentHeightChanged() {
-                                overviewBlock.keepPlace();
-                            }
-                            function onContentYChanged() {
-                                if (overviewBlock.keptOffset > 0 && Math.abs(list.contentY - list.originY) < 0.5)
-                                    overviewBlock.keepPlace();
-                            }
-                        }
-                        Timer {
-                            id: keepPlaceWindow
-                            interval: Kirigami.Units.longDuration
-                            onTriggered: overviewBlock.keptOffset = -1
-                        }
-
-                        Layout.fillWidth: true
-                        Layout.rightMargin: Kirigami.Units.gridUnit * 2
-                        visible: overviewLabel.text.length > 0
-                        spacing: 0
-
-                        Controls.Label {
-                            id: overviewLabel
-                            objectName: "overviewLabel"
-
+                        ColumnLayout {
+                            Layout.row: !detailsBody.besides && streamSelectors.shown ? 1 : 0
+                            Layout.column: 0
                             Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            maximumLineCount: overviewBlock.folded ? overviewBlock.foldedLines : 100000
-                            textFormat: Text.PlainText
-                            text: page.details.overview
+                            Layout.alignment: Qt.AlignTop
+                            visible: page.details.tagline.length > 0 || page.details.overview.length > 0
+                            // The tagline stands as far from the overview as from the play buttons above it: the hero's margin, then the column's spacing
+                            spacing: page.margin + Kirigami.Units.largeSpacing
 
-                            // The same text unfolded and never seen: how many lines it takes at this width
-                            Controls.Label {
-                                id: overviewMeasure
-                                width: overviewLabel.width
-                                opacity: 0
+                            // The tagline heads the overview, at the same reading width
+                            Kirigami.Heading {
+                                objectName: "detailsTagline"
+                                // A lead-in to the overview, not a heading of the page's outline
+                                Accessible.role: Accessible.StaticText
+                                Layout.fillWidth: true
+                                Layout.maximumWidth: Kirigami.Units.gridUnit * 36
+                                // The overview's margin, so both wrap at the same width
+                                Layout.rightMargin: detailsBody.besides ? 0 : Kirigami.Units.gridUnit * 2
+                                visible: text.length > 0
+                                level: 3
+                                font.italic: true
                                 wrapMode: Text.Wrap
                                 textFormat: Text.PlainText
-                                font: overviewLabel.font
-                                text: overviewLabel.text
-                                Accessible.ignored: true
+                                text: page.details.tagline
                             }
 
-                            // The last folded line fades out: the text goes on
-                            Rectangle {
-                                objectName: "overviewFade"
-                                visible: overviewBlock.folded
-                                anchors {
-                                    left: parent.left
-                                    right: parent.right
-                                    bottom: parent.bottom
+                            // Its column's width up to a reading width, with room at its end when nothing stands beside it; four lines when folded, but a text that would hide only a line or two shows whole
+                            ColumnLayout {
+                                id: overviewBlock
+
+                                readonly property int foldedLines: 4
+                                readonly property bool foldable: overviewMeasure.lineCount > foldedLines + 2
+                                readonly property bool folded: foldable && !page.overviewExpanded
+                                // Where the view stood below the start of the list when the text opened or folded (-1: nothing to keep)
+                                property real keptOffset: -1
+
+                                function keepPlace() {
+                                    const most = Math.max(0, list.contentHeight - list.height);
+                                    list.contentY = list.originY + Math.min(keptOffset, most);
                                 }
-                                height: Math.round(parent.height / overviewBlock.foldedLines * 1.25)
-                                gradient: Gradient {
-                                    GradientStop {
-                                        position: 0
-                                        color: Qt.alpha(Kirigami.Theme.backgroundColor, 0)
+                                // The list lays the new header out over a few passes and moves its origin each time, and a list with no rows of its own (a movie: everything is its header) goes back to its start when it lays out: the place is put back after each, for a moment
+                                Connections {
+                                    target: list
+                                    enabled: overviewBlock.keptOffset >= 0
+                                    function onOriginYChanged() {
+                                        overviewBlock.keepPlace();
                                     }
-                                    GradientStop {
-                                        position: 1
-                                        color: Kirigami.Theme.backgroundColor
+                                    function onContentHeightChanged() {
+                                        overviewBlock.keepPlace();
+                                    }
+                                    function onContentYChanged() {
+                                        if (overviewBlock.keptOffset > 0 && Math.abs(list.contentY - list.originY) < 0.5)
+                                            overviewBlock.keepPlace();
+                                    }
+                                }
+                                Timer {
+                                    id: keepPlaceWindow
+                                    interval: Kirigami.Units.longDuration
+                                    onTriggered: overviewBlock.keptOffset = -1
+                                }
+
+                                Layout.fillWidth: true
+                                Layout.rightMargin: detailsBody.besides ? 0 : Kirigami.Units.gridUnit * 2
+                                Layout.maximumWidth: Kirigami.Units.gridUnit * 36
+                                visible: overviewLabel.text.length > 0
+                                spacing: 0
+
+                                Controls.Label {
+                                    id: overviewLabel
+                                    objectName: "overviewLabel"
+
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: overviewBlock.folded ? overviewBlock.foldedLines : 100000
+                                    textFormat: Text.PlainText
+                                    text: page.details.overview
+
+                                    // The same text unfolded and never seen: how many lines it takes at this width
+                                    Controls.Label {
+                                        id: overviewMeasure
+                                        width: overviewLabel.width
+                                        opacity: 0
+                                        wrapMode: Text.Wrap
+                                        textFormat: Text.PlainText
+                                        font: overviewLabel.font
+                                        text: overviewLabel.text
+                                        Accessible.ignored: true
+                                    }
+
+                                    // The last folded line fades out: the text goes on
+                                    Rectangle {
+                                        objectName: "overviewFade"
+                                        visible: overviewBlock.folded
+                                        anchors {
+                                            left: parent.left
+                                            right: parent.right
+                                            bottom: parent.bottom
+                                        }
+                                        height: Math.round(parent.height / overviewBlock.foldedLines * 1.25)
+                                        gradient: Gradient {
+                                            GradientStop {
+                                                position: 0
+                                                color: Qt.alpha(Kirigami.Theme.backgroundColor, 0)
+                                            }
+                                            GradientStop {
+                                                position: 1
+                                                color: Kirigami.Theme.backgroundColor
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Controls.Button {
+                                    objectName: "overviewToggle"
+                                    Layout.alignment: Qt.AlignRight
+                                    flat: true
+                                    visible: overviewBlock.foldable
+                                    text: page.overviewExpanded ? KI18n.i18n("Show Less") : KI18n.i18n("Show More")
+                                    icon.name: page.overviewExpanded ? "go-up" : "go-down"
+                                    // The page keeps its place: the text grows or shrinks under the same view
+                                    onClicked: {
+                                        overviewBlock.keptOffset = list.contentY - list.originY;
+                                        page.overviewExpanded = !page.overviewExpanded;
+                                        overviewBlock.keepPlace();
+                                        keepPlaceWindow.restart();
                                     }
                                 }
                             }
                         }
+                    }
 
-                        Controls.Button {
-                            objectName: "overviewToggle"
-                            Layout.alignment: Qt.AlignRight
-                            flat: true
-                            visible: overviewBlock.foldable
-                            text: page.overviewExpanded ? KI18n.i18n("Show Less") : KI18n.i18n("Show More")
-                            icon.name: page.overviewExpanded ? "go-up" : "go-down"
-                            // The page keeps its place: the text grows or shrinks under the same view
-                            onClicked: {
-                                overviewBlock.keptOffset = list.contentY - list.originY;
-                                page.overviewExpanded = !page.overviewExpanded;
-                                overviewBlock.keepPlace();
-                                keepPlaceWindow.restart();
-                            }
-                        }
+                    SectionHeading {
+                        visible: detailsFacts.shown
+                        text: KI18n.i18nc("@title the credits of an item", "Details")
                     }
 
                     GridLayout {
+                        id: detailsFacts
                         objectName: "detailsCredits"
-
                         Layout.fillWidth: true
                         Layout.maximumWidth: Kirigami.Units.gridUnit * 43
-                        visible: page.details.genres.length > 0 || page.details.studios.length > 0 || page.details.directors.length > 0 || page.details.writers.length > 0
+                        visible: shown
                         columns: 2
                         columnSpacing: Kirigami.Units.largeSpacing
                         rowSpacing: Kirigami.Units.smallSpacing
-
-                        Controls.Label {
-                            objectName: "creditsGenresLabel"
-                            Layout.alignment: Qt.AlignTop
-                            visible: page.details.genres.length > 0
-                            opacity: 0.7
-                            textFormat: Text.PlainText
-                            text: KI18n.i18np("Genre", "Genres", page.details.genres.length)
-                        }
-                        Controls.Label {
-                            objectName: "creditsGenres"
-                            Layout.fillWidth: true
-                            visible: page.details.genres.length > 0
-                            wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
-                            text: page.details.genres.join(", ")
-                        }
-
-                        Controls.Label {
-                            objectName: "creditsStudiosLabel"
-                            Layout.alignment: Qt.AlignTop
-                            visible: page.details.studios.length > 0
-                            opacity: 0.7
-                            textFormat: Text.PlainText
-                            text: page.isSeries ? KI18n.i18np("Network", "Networks", page.details.studios.length) : KI18n.i18np("Studio", "Studios", page.details.studios.length)
-                        }
-                        Controls.Label {
-                            objectName: "creditsStudios"
-                            Layout.fillWidth: true
-                            visible: page.details.studios.length > 0
-                            wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
-                            text: page.details.studios.join(", ")
-                        }
+                        readonly property bool shown: page.details.directors.length > 0 || page.details.writers.length > 0 || page.details.genres.length > 0 || page.details.studios.length > 0
 
                         Controls.Label {
                             objectName: "creditsDirectorsLabel"
@@ -2170,7 +2264,6 @@ Kirigami.ScrollablePage {
                             textFormat: Text.PlainText
                             text: page.details.directors.join(", ")
                         }
-
                         Controls.Label {
                             objectName: "creditsWritersLabel"
                             Layout.alignment: Qt.AlignTop
@@ -2187,12 +2280,42 @@ Kirigami.ScrollablePage {
                             textFormat: Text.PlainText
                             text: page.details.writers.join(", ")
                         }
+                        Controls.Label {
+                            objectName: "creditsGenresLabel"
+                            Layout.alignment: Qt.AlignTop
+                            visible: page.details.genres.length > 0
+                            opacity: 0.7
+                            textFormat: Text.PlainText
+                            text: KI18n.i18np("Genre", "Genres", page.details.genres.length)
+                        }
+                        Controls.Label {
+                            objectName: "creditsGenres"
+                            Layout.fillWidth: true
+                            visible: page.details.genres.length > 0
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: page.details.genres.join(", ")
+                        }
+                        Controls.Label {
+                            objectName: "creditsStudiosLabel"
+                            Layout.alignment: Qt.AlignTop
+                            visible: page.details.studios.length > 0
+                            opacity: 0.7
+                            textFormat: Text.PlainText
+                            text: page.isSeries ? KI18n.i18np("Network", "Networks", page.details.studios.length) : KI18n.i18np("Studio", "Studios", page.details.studios.length)
+                        }
+                        Controls.Label {
+                            objectName: "creditsStudios"
+                            Layout.fillWidth: true
+                            visible: page.details.studios.length > 0
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: page.details.studios.join(", ")
+                        }
                     }
 
-                    Kirigami.Heading {
-                        Layout.fillWidth: true
+                    SectionHeading {
                         visible: page.childModel.kind === ItemChildrenModel.Series && page.childModel.hasNextUp
-                        level: 2
                         text: KI18n.i18n("Next Up")
                     }
 
@@ -2217,10 +2340,8 @@ Kirigami.ScrollablePage {
                         onClicked: page.shell.openItem(itemId, page)
                     }
 
-                    Kirigami.Heading {
-                        Layout.fillWidth: true
+                    SectionHeading {
                         visible: page.childModel.kind === ItemChildrenModel.Series && (page.childModel.seasonsStatus === ItemChildrenModel.Loading || page.childModel.seasonsStatus === ItemChildrenModel.Failed || page.childModel.seasons.count > 0)
-                        level: 2
                         text: KI18n.i18n("Seasons")
                     }
 
@@ -2265,10 +2386,8 @@ Kirigami.ScrollablePage {
                         }
                     }
 
-                    Kirigami.Heading {
-                        Layout.fillWidth: true
+                    SectionHeading {
                         visible: page.childModel.kind === ItemChildrenModel.BoxSet && (page.childModel.itemsStatus === ItemChildrenModel.Loading || page.childModel.itemsStatus === ItemChildrenModel.Failed || page.childModel.items.count > 0)
-                        level: 2
                         text: KI18n.i18n("In This Collection")
                     }
 
@@ -2329,10 +2448,8 @@ Kirigami.ScrollablePage {
                     }
 
                     // The extras of a movie or a series: only when the server lists any, each one plays in the player
-                    Kirigami.Heading {
-                        Layout.fillWidth: true
+                    SectionHeading {
                         visible: page.details.specialFeatures.count > 0
-                        level: 2
                         text: KI18n.i18n("Special Features")
                     }
 
@@ -2359,10 +2476,8 @@ Kirigami.ScrollablePage {
                     }
 
                     // The collections the item belongs to: only when the server lists any; a failed request adds no message box
-                    Kirigami.Heading {
-                        Layout.fillWidth: true
+                    SectionHeading {
                         visible: page.details.collections.count > 0
-                        level: 2
                         text: KI18n.i18nc("@title heading of the collections an item belongs to", "Collections")
                     }
 
@@ -2385,10 +2500,8 @@ Kirigami.ScrollablePage {
                         }
                     }
 
-                    Kirigami.Heading {
-                        Layout.fillWidth: true
+                    SectionHeading {
                         visible: page.details.chapters.length > 0
-                        level: 2
                         text: KI18n.i18n("Chapters")
                     }
 
@@ -2425,10 +2538,8 @@ Kirigami.ScrollablePage {
                         }
                     }
 
-                    Kirigami.Heading {
-                        Layout.fillWidth: true
+                    SectionHeading {
                         visible: page.showSimilar
-                        level: 2
                         text: KI18n.i18n("More Like This")
                     }
 
@@ -2473,10 +2584,8 @@ Kirigami.ScrollablePage {
                         }
                     }
 
-                    Kirigami.Heading {
-                        Layout.fillWidth: true
+                    SectionHeading {
                         visible: page.childModel.kind === ItemChildrenModel.Season
-                        level: 2
                         text: KI18n.i18n("Episodes")
                     }
 

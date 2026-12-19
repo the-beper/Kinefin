@@ -128,6 +128,16 @@ QString channelLayoutName(const StreamSummary &audio)
     }
 }
 
+// "Dolby Digital 5.1": the codec's usual name, then the channel layout when the server tells it; empty without a codec
+QString audioFormat(const StreamSummary &audio)
+{
+    if (audio.codec.isEmpty())
+        return {};
+    const QString layout = channelLayoutName(audio);
+    const QString name = audioCodecName(audio.codec);
+    return layout.isEmpty() ? name : name + QLatin1Char(' ') + layout;
+}
+
 QVariantMap badge(const QString &kind, const QString &text)
 {
     return {{QStringLiteral("kind"), kind}, {QStringLiteral("text"), text}};
@@ -135,57 +145,45 @@ QVariantMap badge(const QString &kind, const QString &text)
 
 QVariantMap streamMap(const StreamSummary &stream)
 {
-    return {{QStringLiteral("index"), stream.index},
-            {QStringLiteral("type"), stream.type},
-            {QStringLiteral("codec"), stream.codec},
-            {QStringLiteral("language"), stream.language},
-            {QStringLiteral("title"), stream.title},
-            {QStringLiteral("label"), trackLabel(stream.language, stream.title)},
-            // Without a title the label is the language alone: its name, else its code
-            {QStringLiteral("languageName"), trackLabel(stream.language, {})},
-            {QStringLiteral("width"), stream.width},
-            {QStringLiteral("height"), stream.height},
-            {QStringLiteral("channels"), stream.channels},
-            {QStringLiteral("bitrate"), stream.bitrate},
-            {QStringLiteral("isDefault"), stream.isDefault},
-            {QStringLiteral("isForced"), stream.isForced},
-            {QStringLiteral("isExternal"), stream.isExternal}};
+    return {
+        {QStringLiteral("index"), stream.index},
+        {QStringLiteral("type"), stream.type},
+        {QStringLiteral("codec"), stream.codec},
+        {QStringLiteral("language"), stream.language},
+        {QStringLiteral("title"), stream.title},
+        {QStringLiteral("label"), trackLabel(stream.language, stream.title)},
+        // Without a title the label is the language alone: its name, else its code
+        {QStringLiteral("languageName"), trackLabel(stream.language, {})},
+        // The language and the stream's own title, without the flags and codec of `DisplayTitle` ("Italian · ITA FORCED")
+        {QStringLiteral("name"), trackLabel(stream.language, stream.ownTitle)},
+        {QStringLiteral("format"),
+         stream.type == QLatin1String("Audio") ? audioFormat(stream) : QString()},
+        {QStringLiteral("width"), stream.width},
+        {QStringLiteral("height"), stream.height},
+        {QStringLiteral("channels"), stream.channels},
+        {QStringLiteral("bitrate"), stream.bitrate},
+        {QStringLiteral("isDefault"), stream.isDefault},
+        {QStringLiteral("isForced"), stream.isForced},
+        {QStringLiteral("isExternal"), stream.isExternal}};
 }
 
-// Entries of one media source: kind (resolution, hdr, video, audio or subtitles), text (a count for subtitles, which the page words), in that order
+// Entries of the picture of one media source, from its first video stream: kind (resolution, hdr or video) and text, in that order; the tracks are the page's boxes
 QVariantList sourceBadges(const SourceSummary &source)
 {
     QVariantList result;
-    const StreamSummary *video = nullptr;
-    const StreamSummary *audio = nullptr;
-    int subtitles = 0;
-    for (const StreamSummary &stream : source.streams) {
-        if (stream.type == QLatin1String("Video") && !video)
-            video = &stream;
-        else if (stream.type == QLatin1String("Audio")
-                 && (!audio || (stream.isDefault && !audio->isDefault)))
-            audio = &stream;
-        else if (stream.type == QLatin1String("Subtitle"))
-            ++subtitles;
-    }
-    if (video) {
-        const QString resolution = resolutionName(*video);
-        if (!resolution.isEmpty())
-            result.append(badge(QStringLiteral("resolution"), resolution));
-        const QString hdr = hdrName(video->videoRangeType);
-        if (!hdr.isEmpty())
-            result.append(badge(QStringLiteral("hdr"), hdr));
-        if (!video->codec.isEmpty())
-            result.append(badge(QStringLiteral("video"), videoCodecName(video->codec)));
-    }
-    if (audio && !audio->codec.isEmpty()) {
-        const QString layout = channelLayoutName(*audio);
-        const QString name = audioCodecName(audio->codec);
-        result.append(badge(QStringLiteral("audio"),
-                            layout.isEmpty() ? name : name + QLatin1Char(' ') + layout));
-    }
-    if (subtitles > 0)
-        result.append(badge(QStringLiteral("subtitles"), QString::number(subtitles)));
+    const auto video = std::find_if(
+        source.streams.cbegin(), source.streams.cend(),
+        [](const StreamSummary &stream) { return stream.type == QLatin1String("Video"); });
+    if (video == source.streams.cend())
+        return result;
+    const QString resolution = resolutionName(*video);
+    if (!resolution.isEmpty())
+        result.append(badge(QStringLiteral("resolution"), resolution));
+    const QString hdr = hdrName(video->videoRangeType);
+    if (!hdr.isEmpty())
+        result.append(badge(QStringLiteral("hdr"), hdr));
+    if (!video->codec.isEmpty())
+        result.append(badge(QStringLiteral("video"), videoCodecName(video->codec)));
     return result;
 }
 } // namespace

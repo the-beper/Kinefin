@@ -1715,7 +1715,8 @@ class TestUiNavigation : public UiTestCase {
         QQuickItem *audio = Ui::itemIn(details, QStringLiteral("audioSelector"));
         QVERIFY(audio);
         QTRY_VERIFY(audio->isVisible());
-        QTRY_COMPARE(audio->property("count").toInt(), 11);
+        // The tracks alone: the fixture's and the nine more, with no row for a default
+        QTRY_COMPARE(audio->property("count").toInt(), 10);
         lowerToTheBottom(audio);
         QObject *list = audio->property("popup").value<QObject *>();
         QVERIFY(list);

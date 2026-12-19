@@ -339,6 +339,26 @@ class TestUiScreenshots : public UiTestCase {
         QVERIFY(QDir().mkpath(directory.absolutePath()));
         Ui ui(m_home->path());
         ui.serveMovie();
+        // A second audio track, so the page has its audio box and the tour shows the list
+        {
+            QJsonObject movie =
+                QJsonDocument::fromJson(ui.server.itemsById.value(kMovieId)).object();
+            QJsonArray sources = movie.value(QStringLiteral("MediaSources")).toArray();
+            QJsonObject source = sources.at(0).toObject();
+            QJsonArray streams = source.value(QStringLiteral("MediaStreams")).toArray();
+            streams.append(
+                QJsonObject{{QStringLiteral("Type"), QStringLiteral("Audio")},
+                            {QStringLiteral("Index"), 3},
+                            {QStringLiteral("Codec"), QStringLiteral("ac3")},
+                            {QStringLiteral("Language"), QStringLiteral("ita")},
+                            {QStringLiteral("ChannelLayout"), QStringLiteral("5.1")},
+                            {QStringLiteral("DisplayTitle"), QStringLiteral("Italian AC3 5.1")}});
+            source.insert(QStringLiteral("MediaStreams"), streams);
+            sources.replace(0, source);
+            movie.insert(QStringLiteral("MediaSources"), sources);
+            ui.server.itemsById.insert(kMovieId,
+                                       QJsonDocument(movie).toJson(QJsonDocument::Compact));
+        }
         // The hard case of the details hero: a white logo, as servers mostly have, over a near-white backdrop
         {
             QImage backdrop(QSize(1280, 720), QImage::Format_RGB32);
@@ -505,6 +525,7 @@ class TestUiScreenshots : public UiTestCase {
         // The track list of the first source, open, as the styles draw it
         QQuickItem *audio = Ui::itemIn(page, QStringLiteral("audioSelector"));
         QVERIFY(audio);
+        QTRY_VERIFY(audio->isVisible());
         QObject *popup = audio->property("popup").value<QObject *>();
         QVERIFY(popup);
         QVERIFY(QMetaObject::invokeMethod(popup, "open"));

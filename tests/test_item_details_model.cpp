@@ -723,6 +723,7 @@ class TestItemDetailsModel : public QObject {
         QVERIFY(Kinefin::parseItemDetails(season).canDownload);
     }
 
+    // The badges are the picture of the first video stream; the audio and subtitle tracks are the page's boxes, so they have no badge
     void mediaBadgesComeFromTheFirstSource()
     {
         Fixture f;
@@ -742,9 +743,7 @@ class TestItemDetailsModel : public QObject {
         QTRY_COMPARE(movie->status(), ItemDetailsModel::Ready);
         QCOMPARE(badges(*movie),
                  (QStringList{QStringLiteral("resolution=1080p"), QStringLiteral("hdr=HDR10"),
-                              QStringLiteral("video=HEVC"),
-                              QStringLiteral("audio=Dolby Digital Plus 5.1"),
-                              QStringLiteral("subtitles=1")}));
+                              QStringLiteral("video=HEVC")}));
 
         const auto stream = [](const QString &type, const QJsonObject &fields) {
             QJsonObject object{{QStringLiteral("Type"), type}};
@@ -782,11 +781,10 @@ class TestItemDetailsModel : public QObject {
         f.server.itemsById.insert(other, QJsonDocument(item).toJson(QJsonDocument::Compact));
         auto model = f.open(other, ItemDetailsModel::FirstChannel + 2);
         QTRY_COMPARE(model->status(), ItemDetailsModel::Ready);
-        // The second source's 4K and AV1 do not show; the unknown codec is upper-cased and capped; the default audio track wins; the Dolby Vision variant is one badge
+        // The second source's 4K and AV1 do not show; the unknown codec is upper-cased and capped; the Dolby Vision variant is one badge; the audio and subtitle streams add none
         QCOMPARE(badges(*model),
                  (QStringList{QStringLiteral("resolution=720p"), QStringLiteral("hdr=Dolby Vision"),
-                              QStringLiteral("video=SOMEVERYVERY"),
-                              QStringLiteral("audio=TrueHD 7.1"), QStringLiteral("subtitles=2")}));
+                              QStringLiteral("video=SOMEVERYVERY")}));
 
         // No source, no badge
         auto episode = f.open(kEpisode, ItemDetailsModel::FirstChannel + 4);
@@ -858,12 +856,10 @@ class TestItemDetailsModel : public QObject {
         QCOMPARE(resolution(0), QStringLiteral("4K"));
         QCOMPARE(badges(0),
                  (QStringList{QStringLiteral("resolution=4K"), QStringLiteral("hdr=HDR10"),
-                              QStringLiteral("video=HEVC"), QStringLiteral("audio=TrueHD 7.1"),
-                              QStringLiteral("subtitles=1")}));
+                              QStringLiteral("video=HEVC")}));
         QCOMPARE(resolution(1), QStringLiteral("1080p"));
         QCOMPARE(badges(1),
-                 (QStringList{QStringLiteral("resolution=1080p"), QStringLiteral("video=H.264"),
-                              QStringLiteral("audio=AAC 2.0")}));
+                 (QStringList{QStringLiteral("resolution=1080p"), QStringLiteral("video=H.264")}));
         // A source without a video stream has neither
         QVERIFY(resolution(2).isEmpty());
         QVERIFY(badges(2).isEmpty());
@@ -882,6 +878,140 @@ class TestItemDetailsModel : public QObject {
         QVERIFY(parsed.valid);
         QCOMPARE(parsed.sources.size(), 1);
         QCOMPARE(parsed.sources.constFirst().name, QStringLiteral("Director's Cut 4K"));
+    }
+
+    // A stream's text is one line of plain text: the own title, which the page shows besides the language, and the DisplayTitle, which the label is made of
+    void aStreamTitleIsOneLine()
+    {
+        const QJsonObject audio{
+            {QStringLiteral("Type"), QStringLiteral("Audio")},
+            {QStringLiteral("Index"), 1},
+            {QStringLiteral("Language"), QStringLiteral("eng")},
+            {QStringLiteral("Codec"), QStringLiteral("ac3")},
+            {QStringLiteral("Title"), QStringLiteral("Director's\n  commentary\u202e\u2028 mix")},
+            {QStringLiteral("DisplayTitle"),
+             QStringLiteral("English\u202e - Director's\ncommentary")}};
+        // Without a DisplayTitle the own title stands in for it
+        const QJsonObject subtitle{{QStringLiteral("Type"), QStringLiteral("Subtitle")},
+                                   {QStringLiteral("Index"), 2},
+                                   {QStringLiteral("Title"), QStringLiteral("Forced\x07\t(SDH)")}};
+        const QJsonObject item{{QStringLiteral("Id"), kMovie},
+                               {QStringLiteral("MediaSources"),
+                                QJsonArray{QJsonObject{{QStringLiteral("Id"), kMovie},
+                                                       {QStringLiteral("MediaStreams"),
+                                                        QJsonArray{audio, subtitle}}}}}};
+        const Kinefin::ItemDetails parsed = Kinefin::parseItemDetails(item);
+        QVERIFY(parsed.valid);
+        const QList<Kinefin::StreamSummary> &streams = parsed.sources.constFirst().streams;
+        QCOMPARE(streams.size(), 2);
+        QCOMPARE(streams.at(0).ownTitle, QStringLiteral("Director's commentary mix"));
+        QCOMPARE(streams.at(0).title, QStringLiteral("English - Director's commentary"));
+        QCOMPARE(streams.at(1).ownTitle, QStringLiteral("Forced (SDH)"));
+        QCOMPARE(streams.at(1).title, QStringLiteral("Forced (SDH)"));
+
+        // The stream maps of the model carry the same lines
+        Fixture f;
+        QVERIFY(f.ok);
+        f.server.itemsById.insert(kMovie, QJsonDocument(item).toJson(QJsonDocument::Compact));
+        auto details = f.open(kMovie);
+        QTRY_COMPARE(details->status(), ItemDetailsModel::Ready);
+        const QVariantMap source = details->mediaSources().constFirst().toMap();
+        const QVariantMap audioMap =
+            source.value(QStringLiteral("audio")).toList().constFirst().toMap();
+        QCOMPARE(audioMap.value(QStringLiteral("title")).toString(),
+                 QStringLiteral("English - Director's commentary"));
+        QCOMPARE(audioMap.value(QStringLiteral("name")).toString(),
+                 QStringLiteral("English \u00b7 Director's commentary mix"));
+    }
+
+    // Besides `label` (the language and the DisplayTitle) a stream map has what the closed track boxes of the page name a track with: `name`, the language and the stream's own title ("Italian · ITA FORCED"), and `format`, an audio stream's codec and channel layout
+    void streamMapsCarryTheNameAndTheFormat()
+    {
+        Fixture f;
+        QVERIFY(f.ok);
+        auto movie = f.open(kMovie);
+        QTRY_COMPARE(movie->status(), ItemDetailsModel::Ready);
+        const QVariantMap source = movie->mediaSources().constFirst().toMap();
+        const auto first = [&source](const char *kind) {
+            return source.value(QLatin1String(kind)).toList().constFirst().toMap();
+        };
+        // The fixture's audio stream has no title of its own, only the server's DisplayTitle
+        const QVariantMap audio = first("audio");
+        QCOMPARE(audio.value(QStringLiteral("label")).toString(),
+                 QStringLiteral("English EAC3 5.1"));
+        QCOMPARE(audio.value(QStringLiteral("name")).toString(), QStringLiteral("English"));
+        QCOMPARE(audio.value(QStringLiteral("format")).toString(),
+                 QStringLiteral("Dolby Digital Plus 5.1"));
+        const QVariantMap subtitle = first("subtitles");
+        QCOMPARE(subtitle.value(QStringLiteral("name")).toString(), QStringLiteral("Italian"));
+        // Only an audio stream has a format
+        QVERIFY(subtitle.contains(QStringLiteral("format")));
+        QVERIFY(subtitle.value(QStringLiteral("format")).toString().isEmpty());
+        const QVariantMap video = first("video");
+        QVERIFY(video.contains(QStringLiteral("name")));
+        QVERIFY(video.value(QStringLiteral("format")).toString().isEmpty());
+
+        const auto stream = [](const QString &type, const QJsonObject &fields) {
+            QJsonObject object{{QStringLiteral("Type"), type}};
+            for (auto it = fields.begin(); it != fields.end(); ++it)
+                object.insert(it.key(), it.value());
+            return object;
+        };
+        const QString other = QStringLiteral("0123456789abcdef0123456789abcdef");
+        const QJsonObject version{
+            {QStringLiteral("Id"), QStringLiteral("a")},
+            {QStringLiteral("MediaStreams"),
+             QJsonArray{
+                 // The own title follows the language, and the flags and codec of the DisplayTitle stay out of the name
+                 stream(QStringLiteral("Subtitle"),
+                        {{QStringLiteral("Language"), QStringLiteral("ita")},
+                         {QStringLiteral("Title"), QStringLiteral("ITA FORCED")},
+                         {QStringLiteral("DisplayTitle"),
+                          QStringLiteral("Italian - ITA FORCED - SUBRIP - Forced")}}),
+                 // A title that names the language says it alone
+                 stream(QStringLiteral("Audio"),
+                        {{QStringLiteral("Language"), QStringLiteral("ita")},
+                         {QStringLiteral("Title"), QStringLiteral("Italian Commentary")},
+                         {QStringLiteral("Codec"), QStringLiteral("ac3")},
+                         {QStringLiteral("ChannelLayout"), QStringLiteral("stereo")}}),
+                 // No layout from the server: the codec's name alone
+                 stream(QStringLiteral("Audio"),
+                        {{QStringLiteral("Codec"), QStringLiteral("eac3")}}),
+                 // The layout from the channel count
+                 stream(QStringLiteral("Audio"), {{QStringLiteral("Codec"), QStringLiteral("flac")},
+                                                  {QStringLiteral("Channels"), 8}}),
+                 // An unknown codec is upper-cased
+                 stream(QStringLiteral("Audio"),
+                        {{QStringLiteral("Codec"), QStringLiteral("wmav2")},
+                         {QStringLiteral("Channels"), 2}}),
+                 // No codec, no format
+                 stream(QStringLiteral("Audio"), {{QStringLiteral("Channels"), 6}})}}};
+        f.server.itemsById.insert(
+            other, QJsonDocument(QJsonObject{{QStringLiteral("Id"), other},
+                                             {QStringLiteral("Type"), QStringLiteral("Movie")},
+                                             {QStringLiteral("MediaSources"), QJsonArray{version}}})
+                       .toJson(QJsonDocument::Compact));
+        auto model = f.open(other, ItemDetailsModel::FirstChannel + 2);
+        QTRY_COMPARE(model->status(), ItemDetailsModel::Ready);
+        const QVariantMap built = model->mediaSources().constFirst().toMap();
+        const QVariantList subtitles = built.value(QStringLiteral("subtitles")).toList();
+        QCOMPARE(subtitles.size(), 1);
+        QCOMPARE(subtitles.constFirst().toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("Italian \u00b7 ITA FORCED"));
+        QCOMPARE(subtitles.constFirst().toMap().value(QStringLiteral("title")).toString(),
+                 QStringLiteral("Italian - ITA FORCED - SUBRIP - Forced"));
+        QStringList names;
+        QStringList formats;
+        for (const QVariant &entry : built.value(QStringLiteral("audio")).toList()) {
+            names << entry.toMap().value(QStringLiteral("name")).toString();
+            formats << entry.toMap().value(QStringLiteral("format")).toString();
+        }
+        QCOMPARE(names, (QStringList{QStringLiteral("Italian Commentary"), QString(), QString(),
+                                     QString(), QString()}));
+        QCOMPARE(
+            formats,
+            (QStringList{QStringLiteral("Dolby Digital 2.0"), QStringLiteral("Dolby Digital Plus"),
+                         QStringLiteral("FLAC 7.1"), QStringLiteral("WMAV2 2.0"), QString()}));
     }
 
     // Only a version Group Versions linked (a source of Type "Grouping") can be split: the item's own file and the versions found by file name ("Default") cannot, and a Type that is no string reads as neither

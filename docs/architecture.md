@@ -180,6 +180,8 @@ A version is one media source of an item. The `PlaybackInfo` body carries `Media
 
 `selectPlaybackSource` then opens only that source, by direct play or transcode, and fails with "Version not available" when the reply lacks it. Reports keep `ItemId` = the item and `MediaSourceId` = the source that opened, and the device profile does not depend on the version. Kinefin keeps no memory of a picked version: the server keeps progress per version and lists the one in progress first (see [Server compatibility](#server-compatibility)). The track memory stores the media source its mpv track ids belong to (`source`, absent for the item's own file, and for a download its record's version) and applies them only on that source.
 
+A track counts as chosen when the pick differs from the row the Audio or Subtitles box shows by default. Picking the shown row sends no index, so the player decides; picking Off always sends Off, even when Off is the row shown. While nothing is picked, the boxes show the stream flagged `IsDefault` that is not external, else the first audio stream and Off. The page cannot see the tracks the player remembers or mpv would pick, so the shown track is a guess, and picking it leaves the decision to the player.
+
 One entry of the playlist (a row of the queue, an episode of the series list, an item played alone) can play several items in turn. A `PlaybackChain` keeps them and never touches the queue:
 
 | Items | When |

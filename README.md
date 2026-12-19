@@ -74,7 +74,7 @@ Kinefin is written for Plasma instead. The interface is Kirigami and follows the
     <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/dark/season.png"><img alt="The page of a season, with its episodes" src="docs/images/season.png"></picture></td>
   </tr>
   <tr>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/dark/details.png"><img alt="The details page of a movie, with the track selectors" src="docs/images/details.png"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/dark/details.png"><img alt="The details page of a movie, with the track boxes" src="docs/images/details.png"></picture></td>
     <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/dark/player.png"><img alt="The player with its controls" src="docs/images/player.png"></picture></td>
   </tr>
 </table>

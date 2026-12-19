@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kinefin 0\n"
 "Report-Msgid-Bugs-To: https://github.com/the-beper/Kinefin/issues\n"
-"POT-Creation-Date: 2026-12-15 14:16+0000\n"
+"POT-Creation-Date: 2026-12-19 15:21+0000\n"
 "PO-Revision-Date: 2026-12-09 00:00+0000\n"
 "Last-Translator: RevengeRip\n"
 "Language-Team: Russian\n"
@@ -881,7 +881,7 @@ msgstr "Декодирование и отображение"
 msgid "Deinterlace"
 msgstr "Деинтерлейсинг"
 
-#: src/settings/SettingDefinitions.cpp:342 src/qml/ItemDetailsPage.qml:669
+#: src/settings/SettingDefinitions.cpp:342 src/qml/ItemDetailsPage.qml:728
 #: src/qml/PlayerPage.qml:2312
 msgid "Off"
 msgstr "Выкл."
@@ -890,7 +890,7 @@ msgstr "Выкл."
 msgid "HDR Output"
 msgstr "Вывод HDR"
 
-#: src/settings/SettingDefinitions.cpp:353 src/qml/ItemDetailsPage.qml:1902
+#: src/settings/SettingDefinitions.cpp:353 src/qml/ItemDetailsPage.qml:2005
 #: src/qml/MediaInfoDialog.qml:77 src/qml/SettingsPage.qml:74
 msgid "Audio"
 msgstr "Аудио"
@@ -1008,8 +1008,7 @@ msgstr "Снижать качество при медленном соедине
 #: src/settings/SettingDefinitions.cpp:686
 #: src/settings/SettingDefinitions.cpp:703
 #: src/settings/SettingDefinitions.cpp:721
-#: src/settings/SettingDefinitions.cpp:748 src/qml/ItemDetailsPage.qml:661
-#: src/qml/ItemDetailsPage.qml:669 src/qml/MediaInfoDialog.qml:58
+#: src/settings/SettingDefinitions.cpp:748 src/qml/MediaInfoDialog.qml:58
 msgid "Default"
 msgstr "По умолчанию"
 
@@ -1307,8 +1306,8 @@ msgstr "Ожидаемые"
 msgid "Networks"
 msgstr "Сети"
 
-#: src/settings/SettingDefinitions.cpp:960 src/qml/ItemDetailsPage.qml:1116
-#: src/qml/ItemDetailsPage.qml:2480 src/qml/SearchPopup.qml:312
+#: src/settings/SettingDefinitions.cpp:960 src/qml/ItemDetailsPage.qml:1230
+#: src/qml/ItemDetailsPage.qml:2589 src/qml/SearchPopup.qml:312
 #: src/qml/RuleDialog.qml:110
 msgid "Episodes"
 msgstr "Эпизоды"
@@ -1354,10 +1353,10 @@ msgid "Home"
 msgstr "Главная"
 
 #: src/qml/HomePage.qml:96 src/qml/HomePage.qml:111
-#: src/qml/ItemDetailsPage.qml:1176 src/qml/ItemDetailsPage.qml:1195
-#: src/qml/ItemDetailsPage.qml:2242 src/qml/ItemDetailsPage.qml:2298
-#: src/qml/ItemDetailsPage.qml:2450 src/qml/ItemDetailsPage.qml:2496
-#: src/qml/ItemDetailsPage.qml:2536 src/qml/LibraryPage.qml:733
+#: src/qml/ItemDetailsPage.qml:1290 src/qml/ItemDetailsPage.qml:1309
+#: src/qml/ItemDetailsPage.qml:2363 src/qml/ItemDetailsPage.qml:2417
+#: src/qml/ItemDetailsPage.qml:2561 src/qml/ItemDetailsPage.qml:2605
+#: src/qml/ItemDetailsPage.qml:2645 src/qml/LibraryPage.qml:733
 #: src/qml/LibraryPage.qml:755 src/qml/LibraryPage.qml:770
 #: src/qml/ResumeItemsPage.qml:54 src/qml/ResumeItemsPage.qml:68
 #: src/qml/PersonPage.qml:116 src/qml/PersonPage.qml:130
@@ -1397,7 +1396,7 @@ msgstr "Нет библиотек для показа"
 msgid "Continue Watching"
 msgstr "Продолжить просмотр"
 
-#: src/qml/HomePage.qml:218 src/qml/ItemDetailsPage.qml:2196
+#: src/qml/HomePage.qml:218 src/qml/ItemDetailsPage.qml:2319
 msgid "Next Up"
 msgstr "Далее"
 
@@ -1414,9 +1413,9 @@ msgstr "Показать все"
 msgid "Show All in %1"
 msgstr "Показать все в %1"
 
-#: src/qml/HomePage.qml:275 src/qml/ItemDetailsPage.qml:1167
-#: src/qml/ItemDetailsPage.qml:2233 src/qml/ItemDetailsPage.qml:2289
-#: src/qml/ItemDetailsPage.qml:2441 src/qml/ItemDetailsPage.qml:2487
+#: src/qml/HomePage.qml:275 src/qml/ItemDetailsPage.qml:1281
+#: src/qml/ItemDetailsPage.qml:2354 src/qml/ItemDetailsPage.qml:2408
+#: src/qml/ItemDetailsPage.qml:2552 src/qml/ItemDetailsPage.qml:2596
 #: src/qml/LibraryPage.qml:859 src/qml/ResumeItemsPage.qml:125
 #: src/qml/PersonPage.qml:192 src/qml/EditImagesPage.qml:336
 #: src/qml/RemoteImagesPage.qml:376 src/qml/SearchPopup.qml:217
@@ -1448,14 +1447,14 @@ msgstr "%1 ч %2 мин"
 msgid "%1 min"
 msgstr "%1 мин"
 
-#: src/qml/EpisodeRow.qml:63 src/qml/ItemDetailsPage.qml:1748
+#: src/qml/EpisodeRow.qml:63 src/qml/ItemDetailsPage.qml:1862
 #: src/qml/ItemListRow.qml:71 src/qml/MediaCard.qml:105
 #: src/qml/MediaListRow.qml:83
 msgctxt "state of an item"
 msgid "Played"
 msgstr "Просмотрено"
 
-#: src/qml/EpisodeRow.qml:65 src/qml/ItemDetailsPage.qml:1770
+#: src/qml/EpisodeRow.qml:65 src/qml/ItemDetailsPage.qml:1884
 #: src/qml/ItemListRow.qml:73 src/qml/MediaCard.qml:107
 msgid "Favorite"
 msgstr "Избранное"
@@ -1729,70 +1728,82 @@ msgctxt "kind of cast or crew member"
 msgid "Composer"
 msgstr "Композитор"
 
-#: src/qml/ItemDetailsPage.qml:640
+#: src/qml/ItemDetailsPage.qml:657
 msgctxt ""
 "@item:inlistbox a version: its name, then its resolution, size and container"
 msgid "%1 (%2)"
 msgstr "%1 (%2)"
 
-#: src/qml/ItemDetailsPage.qml:641
+#: src/qml/ItemDetailsPage.qml:658
 msgctxt "@item:inlistbox a version the server gives no name, numbered from 1"
 msgid "Version %1"
 msgstr "Версия %1"
 
-#: src/qml/ItemDetailsPage.qml:644
+#: src/qml/ItemDetailsPage.qml:661
 msgctxt "@item:inlistbox the version the server lists first"
 msgid "Default"
 msgstr "По умолчанию"
 
-#: src/qml/ItemDetailsPage.qml:652 src/qml/RemoteSessionsDialog.qml:519
+#: src/qml/ItemDetailsPage.qml:669 src/qml/RemoteSessionsDialog.qml:519
 #: src/qml/RemoteSessionsDialog.qml:548
 msgid "Track %1"
 msgstr "Дорожка %1"
 
-#: src/qml/ItemDetailsPage.qml:655 src/qml/EditSubtitlesDialog.qml:82
-#: src/qml/EditSubtitlesDialog.qml:260 src/qml/MediaInfoDialog.qml:60
-#: src/qml/UploadSubtitleDialog.qml:141
+#: src/qml/ItemDetailsPage.qml:672 src/qml/ItemDetailsPage.qml:691
+#: src/qml/EditSubtitlesDialog.qml:82 src/qml/EditSubtitlesDialog.qml:260
+#: src/qml/MediaInfoDialog.qml:60 src/qml/UploadSubtitleDialog.qml:141
 msgid "Forced"
 msgstr "Принудительные"
 
-#: src/qml/ItemDetailsPage.qml:657 src/qml/EditSubtitlesDialog.qml:80
-#: src/qml/MediaInfoDialog.qml:62
+#: src/qml/ItemDetailsPage.qml:674 src/qml/ItemDetailsPage.qml:696
+#: src/qml/EditSubtitlesDialog.qml:80 src/qml/MediaInfoDialog.qml:62
 msgid "External"
 msgstr "Внешние"
 
-#: src/qml/ItemDetailsPage.qml:705
+#: src/qml/ItemDetailsPage.qml:679
+msgctxt ""
+"@item two facts of one thing in a row: a track's name and its format, a "
+"resolution and a codec"
+msgid "%1 · %2"
+msgstr "%1 · %2"
+
+#: src/qml/ItemDetailsPage.qml:756
 msgid "Ends at %1"
 msgstr "Заканчивается в %1"
 
-#: src/qml/ItemDetailsPage.qml:712 src/qml/SelectionBar.qml:98
+#: src/qml/ItemDetailsPage.qml:763 src/qml/SelectionBar.qml:98
 #: src/qml/CardMenu.qml:192
 msgid "Mark as Unwatched"
 msgstr "Отметить как непросмотренное"
 
-#: src/qml/ItemDetailsPage.qml:712 src/qml/DownloadsPage.qml:749
+#: src/qml/ItemDetailsPage.qml:763 src/qml/DownloadsPage.qml:749
 #: src/qml/SelectionBar.qml:90 src/qml/MediaCard.qml:488
 #: src/qml/CardMenu.qml:192
 msgid "Mark as Watched"
 msgstr "Отметить как просмотренное"
 
-#: src/qml/ItemDetailsPage.qml:721
+#: src/qml/ItemDetailsPage.qml:772
 msgid "Show Media Info"
 msgstr "Показать информацию о медиафайле"
 
-#: src/qml/ItemDetailsPage.qml:821 src/qml/ItemDetailsPage.qml:828
+#: src/qml/ItemDetailsPage.qml:895
+msgctxt "@info:accessible a row's label, then its value"
+msgid "%1: %2"
+msgstr "%1: %2"
+
+#: src/qml/ItemDetailsPage.qml:935 src/qml/ItemDetailsPage.qml:942
 msgid "Cast and Crew"
 msgstr "Актёры и съёмочная группа"
 
-#: src/qml/ItemDetailsPage.qml:964
+#: src/qml/ItemDetailsPage.qml:1078
 msgid "Deleted"
 msgstr "Удалено"
 
-#: src/qml/ItemDetailsPage.qml:972
+#: src/qml/ItemDetailsPage.qml:1086
 msgid "The server did not allow the deletion of this item"
 msgstr "Сервер не разрешил удалить этот элемент"
 
-#: src/qml/ItemDetailsPage.qml:974
+#: src/qml/ItemDetailsPage.qml:1088
 msgid ""
 "The item could not be deleted: check the connection to the server and try "
 "again"
@@ -1800,11 +1811,11 @@ msgstr ""
 "Не удалось удалить элемент: проверьте подключение к серверу и повторите "
 "попытку"
 
-#: src/qml/ItemDetailsPage.qml:980 src/qml/Main.qml:2012
+#: src/qml/ItemDetailsPage.qml:1094 src/qml/Main.qml:2012
 msgid "Metadata saved"
 msgstr "Метаданные сохранены"
 
-#: src/qml/ItemDetailsPage.qml:984 src/qml/Main.qml:2016
+#: src/qml/ItemDetailsPage.qml:1098 src/qml/Main.qml:2016
 msgid ""
 "The metadata could not be saved: check the connection to the server and try "
 "again"
@@ -1812,15 +1823,15 @@ msgstr ""
 "Не удалось сохранить метаданные: проверьте подключение к серверу и повторите "
 "попытку"
 
-#: src/qml/ItemDetailsPage.qml:990
+#: src/qml/ItemDetailsPage.qml:1104
 msgid "Versions split"
 msgstr "Версии разделены"
 
-#: src/qml/ItemDetailsPage.qml:996
+#: src/qml/ItemDetailsPage.qml:1110
 msgid "The server did not allow splitting these versions"
 msgstr "Сервер не разрешил разделить эти версии"
 
-#: src/qml/ItemDetailsPage.qml:998
+#: src/qml/ItemDetailsPage.qml:1112
 msgid ""
 "The versions could not be split: check the connection to the server and try "
 "again"
@@ -1828,7 +1839,7 @@ msgstr ""
 "Не удалось разделить версии: проверьте подключение к серверу и повторите "
 "попытку"
 
-#: src/qml/ItemDetailsPage.qml:1049
+#: src/qml/ItemDetailsPage.qml:1163
 msgid ""
 "The item could not be deleted: wait for the changes on their way and try "
 "again"
@@ -1836,23 +1847,23 @@ msgstr ""
 "Не удалось удалить элемент: дождитесь применения изменений и повторите "
 "попытку"
 
-#: src/qml/ItemDetailsPage.qml:1052
+#: src/qml/ItemDetailsPage.qml:1166
 msgid "Delete Media"
 msgstr "Удалить медиа"
 
-#: src/qml/ItemDetailsPage.qml:1056 src/qml/EditImagesPage.qml:240
+#: src/qml/ItemDetailsPage.qml:1170 src/qml/EditImagesPage.qml:240
 #: src/qml/EditSubtitlesDialog.qml:125
 msgid "Delete"
 msgstr "Удалить"
 
-#: src/qml/ItemDetailsPage.qml:1066
+#: src/qml/ItemDetailsPage.qml:1180
 msgid ""
 "Delete this item from the server? The file is removed and cannot be recovered"
 msgstr ""
 "Удалить этот элемент с сервера? Файл будет удалён без возможности "
 "восстановления"
 
-#: src/qml/ItemDetailsPage.qml:1077
+#: src/qml/ItemDetailsPage.qml:1191
 msgid ""
 "The versions could not be split: wait for the changes on their way and try "
 "again"
@@ -1860,16 +1871,16 @@ msgstr ""
 "Не удалось разделить версии: дождитесь применения изменений и повторите "
 "попытку"
 
-#: src/qml/ItemDetailsPage.qml:1080
+#: src/qml/ItemDetailsPage.qml:1194
 msgid "Split Versions"
 msgstr "Разделить версии"
 
-#: src/qml/ItemDetailsPage.qml:1085
+#: src/qml/ItemDetailsPage.qml:1199
 msgctxt "@action:button"
 msgid "Split"
 msgstr "Разделить"
 
-#: src/qml/ItemDetailsPage.qml:1095
+#: src/qml/ItemDetailsPage.qml:1209
 msgid ""
 "Split the versions of this item into separate items? Group Versions joins "
 "them again"
@@ -1877,14 +1888,14 @@ msgstr ""
 "Разделить версии этого элемента на отдельные элементы? «Объединить версии» "
 "снова соединит их"
 
-#: src/qml/ItemDetailsPage.qml:1173
+#: src/qml/ItemDetailsPage.qml:1287
 msgid ""
 "Could not load this item: check the connection to the server and try again"
 msgstr ""
 "Не удалось загрузить этот элемент: проверьте подключение к серверу и "
 "повторите попытку"
 
-#: src/qml/ItemDetailsPage.qml:1190
+#: src/qml/ItemDetailsPage.qml:1304
 msgid ""
 "Could not update Favorites and watched status. Check the connection and try "
 "again"
@@ -1892,57 +1903,57 @@ msgstr ""
 "Не удалось обновить избранное и статус просмотра. Проверьте подключение и "
 "повторите попытку"
 
-#: src/qml/ItemDetailsPage.qml:1191 src/qml/Main.qml:2527
+#: src/qml/ItemDetailsPage.qml:1305 src/qml/Main.qml:2527
 msgid "Could not update Favorites. Check the connection and try again"
 msgstr ""
 "Не удалось обновить избранное. Проверьте подключение и повторите попытку"
 
-#: src/qml/ItemDetailsPage.qml:1191
+#: src/qml/ItemDetailsPage.qml:1305
 msgid "Could not update watched status. Check the connection and try again"
 msgstr ""
 "Не удалось обновить статус просмотра. Проверьте подключение и повторите "
 "попытку"
 
-#: src/qml/ItemDetailsPage.qml:1212
+#: src/qml/ItemDetailsPage.qml:1326
 msgid "This item is not available"
 msgstr "Этот элемент недоступен"
 
-#: src/qml/ItemDetailsPage.qml:1213
+#: src/qml/ItemDetailsPage.qml:1327
 msgid "It may have been removed from the server"
 msgstr "Возможно, он был удалён с сервера"
 
-#: src/qml/ItemDetailsPage.qml:1558 src/qml/PersonSeriesEpisodesPage.qml:43
+#: src/qml/ItemDetailsPage.qml:1672 src/qml/PersonSeriesEpisodesPage.qml:43
 #: src/qml/DownloadRulesPage.qml:36
 msgid "Season %1"
 msgstr "Сезон %1"
 
-#: src/qml/ItemDetailsPage.qml:1558 src/qml/PersonSeriesEpisodesPage.qml:44
+#: src/qml/ItemDetailsPage.qml:1672 src/qml/PersonSeriesEpisodesPage.qml:44
 msgid "Specials"
 msgstr "Спецвыпуски"
 
-#: src/qml/ItemDetailsPage.qml:1558 src/qml/PersonSeriesEpisodesPage.qml:44
+#: src/qml/ItemDetailsPage.qml:1672 src/qml/PersonSeriesEpisodesPage.qml:44
 msgid "Season"
 msgstr "Сезон"
 
-#: src/qml/ItemDetailsPage.qml:1629
+#: src/qml/ItemDetailsPage.qml:1743
 msgid "Rated %1"
 msgstr "Рейтинг %1"
 
-#: src/qml/ItemDetailsPage.qml:1639 src/qml/LibraryPage.qml:456
+#: src/qml/ItemDetailsPage.qml:1753 src/qml/LibraryPage.qml:456
 msgid "Community Rating"
 msgstr "Рейтинг сообщества"
 
-#: src/qml/ItemDetailsPage.qml:1665
+#: src/qml/ItemDetailsPage.qml:1779
 msgid "Critic Rating: %1"
 msgstr "Рейтинг критиков: %1"
 
-#: src/qml/ItemDetailsPage.qml:1681
+#: src/qml/ItemDetailsPage.qml:1795
 #, javascript-format
 msgctxt "critic rating in percent"
 msgid "%1%"
 msgstr "%1%"
 
-#: src/qml/ItemDetailsPage.qml:1691 src/qml/ItemListRow.qml:45
+#: src/qml/ItemDetailsPage.qml:1805 src/qml/ItemListRow.qml:45
 #: src/qml/MediaCard.qml:69
 msgid "%1 season"
 msgid_plural "%1 seasons"
@@ -1950,7 +1961,7 @@ msgstr[0] "%1 сезон"
 msgstr[1] "%1 сезона"
 msgstr[2] "%1 сезонов"
 
-#: src/qml/ItemDetailsPage.qml:1700 src/qml/LibraryPage.qml:663
+#: src/qml/ItemDetailsPage.qml:1814 src/qml/LibraryPage.qml:663
 #: src/qml/PersonPage.qml:77 src/qml/ItemListRow.qml:45
 #: src/qml/MediaCard.qml:69
 msgid "%1 episode"
@@ -1959,141 +1970,150 @@ msgstr[0] "%1 эпизод"
 msgstr[1] "%1 эпизода"
 msgstr[2] "%1 эпизодов"
 
-#: src/qml/ItemDetailsPage.qml:1709
+#: src/qml/ItemDetailsPage.qml:1823
 msgid "%1 unplayed"
 msgid_plural "%1 unplayed"
 msgstr[0] "%1 непросмотренный"
 msgstr[1] "%1 непросмотренных"
 msgstr[2] "%1 непросмотренных"
 
-#: src/qml/ItemDetailsPage.qml:1853
+#: src/qml/ItemDetailsPage.qml:1979
 msgctxt ""
 "@label:listbox the file of a movie or an episode to play, when the server "
 "has several"
 msgid "Version"
 msgstr "Версия"
 
-#: src/qml/ItemDetailsPage.qml:1872
+#: src/qml/ItemDetailsPage.qml:1992
 msgctxt "@label:listbox accessible name"
 msgid "Version to play"
 msgstr "Версия для воспроизведения"
 
-#: src/qml/ItemDetailsPage.qml:1922
+#: src/qml/ItemDetailsPage.qml:2020 src/qml/ItemDetailsPage.qml:2038
 msgid "Audio track"
 msgstr "Аудиодорожка"
 
-#: src/qml/ItemDetailsPage.qml:1949 src/qml/EditSubtitlesDialog.qml:164
+#: src/qml/ItemDetailsPage.qml:2045 src/qml/EditSubtitlesDialog.qml:164
 #: src/qml/MediaInfoDialog.qml:78 src/qml/SettingsPage.qml:76
 msgid "Subtitles"
 msgstr "Субтитры"
 
-#: src/qml/ItemDetailsPage.qml:1969
+#: src/qml/ItemDetailsPage.qml:2059
 msgid "Subtitle track"
 msgstr "Дорожка субтитров"
 
-#: src/qml/ItemDetailsPage.qml:1996
-msgid "%1 subtitle"
-msgid_plural "%1 subtitles"
-msgstr[0] "%1 субтитр"
-msgstr[1] "%1 субтитра"
-msgstr[2] "%1 субтитров"
+#: src/qml/ItemDetailsPage.qml:2074 src/qml/ItemDetailsPage.qml:2083
+#: src/qml/MediaInfoDialog.qml:76 src/qml/SettingsPage.qml:75
+msgid "Video"
+msgstr "Видео"
 
-#: src/qml/ItemDetailsPage.qml:2101 src/qml/LoginPage.qml:259
+#: src/qml/ItemDetailsPage.qml:2090 src/qml/ItemDetailsPage.qml:2099
+msgctxt ""
+"@label the container, size and bitrate of the file of a movie or an episode"
+msgid "File"
+msgstr "Файл"
+
+#: src/qml/ItemDetailsPage.qml:2221 src/qml/LoginPage.qml:259
 msgid "Show Less"
 msgstr "Показать меньше"
 
-#: src/qml/ItemDetailsPage.qml:2101
+#: src/qml/ItemDetailsPage.qml:2221
 msgid "Show More"
 msgstr "Показать больше"
 
-#: src/qml/ItemDetailsPage.qml:2129
-msgid "Genre"
-msgid_plural "Genres"
-msgstr[0] "Жанр"
-msgstr[1] "Жанра"
-msgstr[2] "Жанров"
+#: src/qml/ItemDetailsPage.qml:2237
+msgctxt "@title the credits of an item"
+msgid "Details"
+msgstr "Сведения"
 
-#: src/qml/ItemDetailsPage.qml:2146
-msgid "Network"
-msgid_plural "Networks"
-msgstr[0] "Сеть"
-msgstr[1] "Сети"
-msgstr[2] "Сетей"
-
-#: src/qml/ItemDetailsPage.qml:2146
-msgid "Studio"
-msgid_plural "Studios"
-msgstr[0] "Студия"
-msgstr[1] "Студии"
-msgstr[2] "Студий"
-
-#: src/qml/ItemDetailsPage.qml:2163
+#: src/qml/ItemDetailsPage.qml:2257
 msgid "Director"
 msgid_plural "Directors"
 msgstr[0] "Режиссёр"
 msgstr[1] "Режиссёра"
 msgstr[2] "Режиссёров"
 
-#: src/qml/ItemDetailsPage.qml:2180
+#: src/qml/ItemDetailsPage.qml:2273
 msgid "Writer"
 msgid_plural "Writers"
 msgstr[0] "Сценарист"
 msgstr[1] "Сценариста"
 msgstr[2] "Сценаристов"
 
-#: src/qml/ItemDetailsPage.qml:2224 src/qml/ItemDetailsPage.qml:2254
+#: src/qml/ItemDetailsPage.qml:2289
+msgid "Genre"
+msgid_plural "Genres"
+msgstr[0] "Жанр"
+msgstr[1] "Жанра"
+msgstr[2] "Жанров"
+
+#: src/qml/ItemDetailsPage.qml:2305
+msgid "Network"
+msgid_plural "Networks"
+msgstr[0] "Сеть"
+msgstr[1] "Сети"
+msgstr[2] "Сетей"
+
+#: src/qml/ItemDetailsPage.qml:2305
+msgid "Studio"
+msgid_plural "Studios"
+msgstr[0] "Студия"
+msgstr[1] "Студии"
+msgstr[2] "Студий"
+
+#: src/qml/ItemDetailsPage.qml:2345 src/qml/ItemDetailsPage.qml:2375
 msgid "Seasons"
 msgstr "Сезоны"
 
-#: src/qml/ItemDetailsPage.qml:2239
+#: src/qml/ItemDetailsPage.qml:2360
 msgid "Could not load the seasons"
 msgstr "Не удалось загрузить сезоны"
 
-#: src/qml/ItemDetailsPage.qml:2272 src/qml/ItemDetailsPage.qml:2310
+#: src/qml/ItemDetailsPage.qml:2391 src/qml/ItemDetailsPage.qml:2429
 msgid "In This Collection"
 msgstr "В этой коллекции"
 
-#: src/qml/ItemDetailsPage.qml:2280
+#: src/qml/ItemDetailsPage.qml:2399
 msgid "%1 of %2 items"
 msgstr "%1 из %2 элементов"
 
-#: src/qml/ItemDetailsPage.qml:2295
+#: src/qml/ItemDetailsPage.qml:2414
 msgid "Could not load the items of this collection"
 msgstr "Не удалось загрузить элементы этой коллекции"
 
-#: src/qml/ItemDetailsPage.qml:2336 src/qml/ItemDetailsPage.qml:2344
+#: src/qml/ItemDetailsPage.qml:2453 src/qml/ItemDetailsPage.qml:2461
 msgid "Special Features"
 msgstr "Дополнительные материалы"
 
-#: src/qml/ItemDetailsPage.qml:2366 src/qml/ItemDetailsPage.qml:2374
+#: src/qml/ItemDetailsPage.qml:2481 src/qml/ItemDetailsPage.qml:2489
 msgctxt "@title heading of the collections an item belongs to"
 msgid "Collections"
 msgstr "Коллекции"
 
-#: src/qml/ItemDetailsPage.qml:2392
+#: src/qml/ItemDetailsPage.qml:2505
 msgid "Chapters"
 msgstr "Главы"
 
-#: src/qml/ItemDetailsPage.qml:2432 src/qml/ItemDetailsPage.qml:2461
+#: src/qml/ItemDetailsPage.qml:2543 src/qml/ItemDetailsPage.qml:2572
 msgid "More Like This"
 msgstr "Похожие"
 
-#: src/qml/ItemDetailsPage.qml:2447
+#: src/qml/ItemDetailsPage.qml:2558
 msgid "Could not load similar items"
 msgstr "Не удалось загрузить похожие элементы"
 
-#: src/qml/ItemDetailsPage.qml:2493
+#: src/qml/ItemDetailsPage.qml:2602
 msgid ""
 "Could not load the episodes: check the connection to the server and try again"
 msgstr ""
 "Не удалось загрузить эпизоды: проверьте подключение к серверу и повторите "
 "попытку"
 
-#: src/qml/ItemDetailsPage.qml:2508
+#: src/qml/ItemDetailsPage.qml:2617
 msgid "This season has no episodes"
 msgstr "В этом сезоне нет эпизодов"
 
-#: src/qml/ItemDetailsPage.qml:2533
+#: src/qml/ItemDetailsPage.qml:2642
 msgid "Some episodes could not be loaded"
 msgstr "Некоторые эпизоды не удалось загрузить"
 
@@ -3852,10 +3872,6 @@ msgstr "Битрейт"
 #: src/qml/MediaInfoDialog.qml:74
 msgid "%1 Mbps"
 msgstr "%1 Мбит/с"
-
-#: src/qml/MediaInfoDialog.qml:76 src/qml/SettingsPage.qml:75
-msgid "Video"
-msgstr "Видео"
 
 #: src/qml/MediaInfoDialog.qml:101
 msgid "Media info copied to the clipboard"
@@ -6782,12 +6798,12 @@ msgctxt "@item:intext audio sample rate"
 msgid "%1 Hz"
 msgstr "%1 Гц"
 
-#: src/qml/PlaybackInfoOverlay.qml:194
+#: src/qml/PlaybackInfoOverlay.qml:196
 msgctxt "@info:status"
 msgid "Waiting for playback"
 msgstr "Ожидание воспроизведения"
 
-#: src/qml/PlaybackInfoOverlay.qml:267
+#: src/qml/PlaybackInfoOverlay.qml:269
 msgctxt "@action:button"
 msgid "Close Playback Info"
 msgstr "Закрыть информацию о воспроизведении"
