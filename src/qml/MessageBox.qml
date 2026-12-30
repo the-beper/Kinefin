@@ -54,6 +54,6 @@ Item {
             }
         }
         // From now on the Kirigami box follows this one: built on a later show, it turns visible only here, after its creation, so it fades in
-        onLoaded: item.visible = Qt.binding(() => box.visible)
+        onLoaded: (item as Item).visible = Qt.binding(() => box.visible)
     }
 }

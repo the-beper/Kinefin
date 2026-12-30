@@ -123,6 +123,10 @@ const QStringList kKnownNoise = {
     QStringLiteral("items in the process of being created at engine destruction."),
     // KDE's text fields ask Sonnet for a spell checker; the offscreen test image has no speller backend, which is not the app's behaviour
     QStringLiteral("Sonnet: No speller backends available!"),
+    // Kirigami 6.33's PageRow reads the `gradient` of a page's background in a binding while pages move (hasOpaqueBackground), and QQuickRectangle::gradient has no change signal (Qt 6.11.2 and 6.12.1), so Qt warns at every push and pop; the pages cannot avoid it
+    QStringLiteral("kirigami/controls/PageRow.qml:1061:25 depends on non-bindable properties"),
+    // The same warning names each property in a message of its own, after the one above
+    QStringLiteral("    QQuickRectangle::gradient"),
 };
 
 // True when the item cannot show markup: Qt Quick Text in plain format, or what the desktop style puts in a ComboBox instead (QStyle paints the text as it is, and the text field it keeps for editing never renders markup; neither has a text format)
@@ -1983,12 +1987,15 @@ inline QList<QQuickItem *> visibleFormCards(QQuickItem *root)
     return cards;
 }
 
-// The surface of a FormCard is its shadowed rectangle (the only child with a border width), centred in the item up to the card's maximum width
+// The surface of a FormCard is its shadowed rectangle (the only item with a border width among its children and their backgrounds: a child of the card up to kirigami-addons 1.15, the background of its frame since 1.16), centred in the item up to the card's maximum width
 inline QRectF cardSurface(const QQuickItem *card)
 {
     for (const QQuickItem *child : card->childItems()) {
         if (child->property("borderWidth").isValid())
             return sceneRect(child);
+        const auto *background = child->property("background").value<QQuickItem *>();
+        if (background && background->property("borderWidth").isValid())
+            return sceneRect(background);
     }
     return {};
 }

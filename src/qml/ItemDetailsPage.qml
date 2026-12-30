@@ -389,7 +389,7 @@ Kirigami.ScrollablePage {
     // The download record of this item for the signed-in user; the engine owns it, the page only names the action
     readonly property int downloadsRevision: page.connection.downloads.revision
     readonly property string downloadState: {
-        downloadsRevision; // the binding follows every queue change
+        void downloadsRevision; // the binding follows every queue change
         return page.connection.downloads.canDownload && page.details.status === ItemDetailsModel.Ready ? page.connection.downloads.downloadState(page.details.itemId) : "";
     }
     readonly property bool downloadable: page.connection.downloads.canDownload && page.details.canDownload && ["Movie", "Episode", "Video"].indexOf(page.details.type) >= 0

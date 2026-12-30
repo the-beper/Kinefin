@@ -6,7 +6,7 @@ import org.kde.ki18n
 
 // The menu of a card, shared by every page: it acts on the item it was opened for and shows no server text
 Controls.Menu {
-    id: menu
+    id: cardMenu
     objectName: "cardMenu"
 
     required property ConnectionController connection
@@ -42,7 +42,7 @@ Controls.Menu {
     readonly property bool downloadable: connection.downloads.canDownload && playable
     readonly property int downloadsRevision: connection.downloads.revision
     readonly property string downloadState: {
-        downloadsRevision; // the binding follows every queue change
+        void downloadsRevision; // the binding follows every queue change
         return downloadable ? connection.downloads.downloadState(itemId) : "";
     }
     readonly property bool downloadCancellable: ["queued", "fetching", "waiting"].indexOf(downloadState) >= 0
@@ -76,157 +76,157 @@ Controls.Menu {
     function openFor(button: Item): void {
         placement.openFor(button);
     }
-    PopupPlacement { id: placement; popup: menu }
+    PopupPlacement { id: placement; popup: cardMenu }
 
     Controls.MenuItem {
         objectName: "cardMenuResume"
-        text: menu.resumeTicks > 0 ? KI18n.i18n("Resume") : KI18n.i18n("Play")
+        text: cardMenu.resumeTicks > 0 ? KI18n.i18n("Resume") : KI18n.i18n("Play")
         icon.name: "media-playback-start"
-        visible: menu.quickPlay
+        visible: cardMenu.quickPlay
         height: visible ? implicitHeight : 0
-        enabled: menu.playAvailable
-        onTriggered: menu.resumeRequested(menu.itemId, menu.resumeTicks)
+        enabled: cardMenu.playAvailable
+        onTriggered: cardMenu.resumeRequested(cardMenu.itemId, cardMenu.resumeTicks)
     }
 
     Controls.MenuItem {
         objectName: "cardMenuOpen"
         text: KI18n.i18n("Open")
         icon.name: "document-open"
-        onTriggered: menu.openRequested(menu.itemId)
+        onTriggered: cardMenu.openRequested(cardMenu.itemId)
     }
     Controls.MenuItem {
         objectName: "cardMenuGoToSeries"
         text: KI18n.i18n("Go to Series")
         icon.name: "go-next"
-        visible: menu.seriesId.length > 0
+        visible: cardMenu.seriesId.length > 0
         height: visible ? implicitHeight : 0
-        onTriggered: menu.openRequested(menu.seriesId)
+        onTriggered: cardMenu.openRequested(cardMenu.seriesId)
     }
     Controls.MenuItem {
         objectName: "cardMenuPlayNow"
         // Beside Resume it starts over, so it says so and takes another icon
-        readonly property bool besideResume: menu.quickPlay && menu.resumeTicks > 0
+        readonly property bool besideResume: cardMenu.quickPlay && cardMenu.resumeTicks > 0
         text: besideResume ? KI18n.i18n("Play from Beginning") : KI18n.i18n("Play Now")
         icon.name: besideResume ? "media-skip-backward" : "media-playback-start"
-        visible: menu.playable && !(menu.quickPlay && menu.resumeTicks <= 0)
+        visible: cardMenu.playable && !(cardMenu.quickPlay && cardMenu.resumeTicks <= 0)
         height: visible ? implicitHeight : 0
-        enabled: menu.playAvailable
-        onTriggered: menu.playRequested(menu.itemId)
+        enabled: cardMenu.playAvailable
+        onTriggered: cardMenu.playRequested(cardMenu.itemId)
     }
     Controls.MenuItem {
         objectName: "cardMenuPlayOn"
         text: KI18n.i18nc("@action:inmenu", "Cast…")
         icon.name: "kinefin-cast"
-        visible: menu.playable
+        visible: cardMenu.playable
         height: visible ? implicitHeight : 0
-        enabled: menu.playAvailable && menu.playOnAvailable
-        Controls.ToolTip.visible: hovered && !menu.playOnAvailable
+        enabled: cardMenu.playAvailable && cardMenu.playOnAvailable
+        Controls.ToolTip.visible: hovered && !cardMenu.playOnAvailable
         Controls.ToolTip.text: KI18n.i18nc("@info:tooltip", "Not available while following a SyncPlay group")
-        onTriggered: menu.playOnRequested(menu.itemId, menu.resumeTicks > 0 ? menu.resumeTicks : 0)
+        onTriggered: cardMenu.playOnRequested(cardMenu.itemId, cardMenu.resumeTicks > 0 ? cardMenu.resumeTicks : 0)
     }
     Controls.MenuItem {
         objectName: "cardMenuPlayNext"
         text: KI18n.i18n("Play Next")
         icon.name: "media-skip-forward"
-        visible: menu.queueable
+        visible: cardMenu.queueable
         height: visible ? implicitHeight : 0
-        enabled: menu.queueAvailable
-        onTriggered: menu.queueRequested(menu.itemId, true)
+        enabled: cardMenu.queueAvailable
+        onTriggered: cardMenu.queueRequested(cardMenu.itemId, true)
     }
     Controls.MenuItem {
         objectName: "cardMenuAddToQueue"
         text: KI18n.i18n("Add to Queue")
         icon.name: "list-add"
-        visible: menu.queueable
+        visible: cardMenu.queueable
         height: visible ? implicitHeight : 0
-        enabled: menu.queueAvailable
-        onTriggered: menu.queueRequested(menu.itemId, false)
+        enabled: cardMenu.queueAvailable
+        onTriggered: cardMenu.queueRequested(cardMenu.itemId, false)
     }
     Controls.MenuItem {
         objectName: "cardMenuAddToPlaylist"
         text: KI18n.i18nc("@action:inmenu", "Add to Playlist…")
         icon.name: "media-playlist-append"
-        visible: menu.playable
+        visible: cardMenu.playable
         height: visible ? implicitHeight : 0
-        onTriggered: menu.addToPlaylistRequested(menu.itemId)
+        onTriggered: cardMenu.addToPlaylistRequested(cardMenu.itemId)
     }
     Controls.MenuItem {
         objectName: "cardMenuDownload"
         text: KI18n.i18n("Download")
         icon.name: "download-symbolic"
-        visible: menu.downloadable && menu.downloadState.length === 0
+        visible: cardMenu.downloadable && cardMenu.downloadState.length === 0
         height: visible ? implicitHeight : 0
-        onTriggered: menu.downloadRequested(menu.itemId)
+        onTriggered: cardMenu.downloadRequested(cardMenu.itemId)
     }
     Controls.MenuItem {
         objectName: "cardMenuCancelDownload"
         text: KI18n.i18n("Cancel Download")
         icon.name: "process-stop"
-        visible: menu.downloadCancellable
+        visible: cardMenu.downloadCancellable
         height: visible ? implicitHeight : 0
-        onTriggered: menu.cancelDownloadRequested(menu.itemId)
+        onTriggered: cardMenu.cancelDownloadRequested(cardMenu.itemId)
     }
     Controls.MenuItem {
         objectName: "cardMenuRemoveDownload"
         text: KI18n.i18n("Delete Download…")
         icon.name: "edit-delete"
-        visible: menu.downloadRemovable
+        visible: cardMenu.downloadRemovable
         height: visible ? implicitHeight : 0
-        onTriggered: menu.removeDownloadRequested(menu.itemId)
+        onTriggered: cardMenu.removeDownloadRequested(cardMenu.itemId)
     }
     Controls.MenuSeparator {
-        visible: menu.favoritable || menu.downloadable || menu.playable
+        visible: cardMenu.favoritable || cardMenu.downloadable || cardMenu.playable
         height: visible ? implicitHeight : 0
     }
     Controls.MenuItem {
         objectName: "cardMenuFavorite"
-        text: menu.favorite ? KI18n.i18n("Remove from Favorites") : KI18n.i18n("Add to Favorites")
-        icon.name: menu.favorite ? "starred-symbolic" : "non-starred-symbolic"
-        visible: menu.favoritable
+        text: cardMenu.favorite ? KI18n.i18n("Remove from Favorites") : KI18n.i18n("Add to Favorites")
+        icon.name: cardMenu.favorite ? "starred-symbolic" : "non-starred-symbolic"
+        visible: cardMenu.favoritable
         height: visible ? implicitHeight : 0
-        onTriggered: menu.favoriteRequested(menu.itemId, !menu.favorite)
+        onTriggered: cardMenu.favoriteRequested(cardMenu.itemId, !cardMenu.favorite)
     }
     // A video only, as on its details page: a series or season has the state of its episodes
     Controls.MenuItem {
         objectName: "cardMenuPlayed"
-        text: menu.watched ? KI18n.i18n("Mark as Unwatched") : KI18n.i18n("Mark as Watched")
-        icon.name: menu.watched ? "view-hidden" : "checkmark-symbolic"
-        visible: menu.playable
+        text: cardMenu.watched ? KI18n.i18n("Mark as Unwatched") : KI18n.i18n("Mark as Watched")
+        icon.name: cardMenu.watched ? "view-hidden" : "checkmark-symbolic"
+        visible: cardMenu.playable
         height: visible ? implicitHeight : 0
-        onTriggered: menu.playedRequested(menu.itemId, !menu.watched)
+        onTriggered: cardMenu.playedRequested(cardMenu.itemId, !cardMenu.watched)
     }
     Controls.MenuSeparator {
-        visible: menu.removableFromCollection
+        visible: cardMenu.removableFromCollection
         height: visible ? implicitHeight : 0
     }
     Controls.MenuItem {
         objectName: "cardMenuRemoveFromCollection"
         text: KI18n.i18nc("@action:inmenu", "Remove from Collection…")
         icon.name: "edit-delete-remove"
-        visible: menu.removableFromCollection
+        visible: cardMenu.removableFromCollection
         height: visible ? implicitHeight : 0
-        onTriggered: menu.removeFromCollectionRequested(menu.itemId, menu.collectionId)
+        onTriggered: cardMenu.removeFromCollectionRequested(cardMenu.itemId, cardMenu.collectionId)
     }
     Controls.MenuSeparator {
-        visible: menu.itemType === "Playlist"
+        visible: cardMenu.itemType === "Playlist"
         height: visible ? implicitHeight : 0
     }
     Controls.MenuItem {
         objectName: "cardMenuRenamePlaylist"
         text: KI18n.i18nc("@action:inmenu", "Rename…")
         icon.name: "edit-rename"
-        visible: menu.itemType === "Playlist"
+        visible: cardMenu.itemType === "Playlist"
         height: visible ? implicitHeight : 0
-        enabled: !menu.connection.playlists.writing
-        onTriggered: menu.renamePlaylistRequested(menu.itemId)
+        enabled: !cardMenu.connection.playlists.writing
+        onTriggered: cardMenu.renamePlaylistRequested(cardMenu.itemId)
     }
     Controls.MenuItem {
         objectName: "cardMenuDeletePlaylist"
         text: KI18n.i18nc("@action:inmenu", "Delete…")
         icon.name: "edit-delete"
-        visible: menu.itemType === "Playlist"
+        visible: cardMenu.itemType === "Playlist"
         height: visible ? implicitHeight : 0
-        enabled: !menu.connection.playlists.writing
-        onTriggered: menu.deletePlaylistRequested(menu.itemId)
+        enabled: !cardMenu.connection.playlists.writing
+        onTriggered: cardMenu.deletePlaylistRequested(cardMenu.itemId)
     }
 }

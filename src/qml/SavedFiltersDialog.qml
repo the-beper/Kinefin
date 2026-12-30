@@ -19,7 +19,7 @@ Kirigami.Dialog {
     readonly property string kind: filters.savedKind
     // The sets of the kind, read again whenever one is saved, renamed or removed
     readonly property var sets: {
-        connection?.savedFiltersRevision;
+        void connection?.savedFiltersRevision;
         return connection && kind.length > 0 ? connection.savedFilters(kind) : [];
     }
     // What the last save, rename or delete said, and the name a Replace would write over

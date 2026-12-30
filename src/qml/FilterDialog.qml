@@ -205,7 +205,7 @@ Kirigami.Dialog {
     readonly property var chips: buildChips()
 
     function buildChips() {
-        optionsRevision;
+        void optionsRevision;
         const filters = copyOf(list.filters);
         const chips = [];
         const add = (facet, value) => chips.push({ facet: facet, value: value, label: labelOf(facet, value) });
@@ -256,7 +256,7 @@ Kirigami.Dialog {
 
     // The entries of the facet list, in the order of the dialog. The genres and the tags come from one request, the ratings and the years from another: each pair has its own loading and failure entry, and a server without the second hides its facets without a word
     function buildFacets() {
-        optionsRevision;
+        void optionsRevision;
         const facets = [];
         const add = (key, title, icon, state) => facets.push({ key: key, title: title, icon: icon, busy: state === FilterOptionsModel.Loading, failed: state === FilterOptionsModel.Failed });
         add("status", KI18n.i18nc("@title:group section of the filter dialog", "Status"), "view-visible-symbolic");
@@ -367,7 +367,7 @@ Kirigami.Dialog {
 
     // The rows of a facet: `facet` and `value` name the filter, `label` is what shows (server text for genres, tags, ratings), `key` makes the object name. The facets with a search field list the values that match it and the ones the draft held
     function optionRows(facetKey) {
-        optionsRevision;
+        void optionsRevision;
         const rows = [];
         const option = (facet, value, key, label) => rows.push({ facet: facet, value: value, label: label ?? labelOf(facet, value), key: key ?? facet + "_" + value });
         const needle = pane.text.trim().toLowerCase();
@@ -445,7 +445,7 @@ Kirigami.Dialog {
 
     // The line under the values: how many tags the first rows leave out, or that the search found nothing
     function buildNote() {
-        optionsRevision;
+        void optionsRevision;
         if (!searchable)
             return "";
         if (pane.text.trim() !== "")

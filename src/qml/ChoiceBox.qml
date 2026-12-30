@@ -41,6 +41,8 @@ Controls.ComboBox {
         readonly property string plain: String(choiceBox.textRole.length > 0 ? modelData[choiceBox.textRole] : modelData)
 
         objectName: choiceBox.choicePrefix.length > 0 ? choiceBox.choicePrefix + index : ""
+        // The popup of the style (6.33 and later) lists the rows in a ListView over the delegate model, which does not size them: like the style's own delegate, the row takes the width of the list, otherwise a label is never cut
+        width: ListView.view ? ListView.view.width : implicitWidth
         // The style builds its own label for a row before this one replaces it, and that one reads `text` as rich text: the markup of a name from the server is made inert there
         text: plain.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
         Accessible.name: plain

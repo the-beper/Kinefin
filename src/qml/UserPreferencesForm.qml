@@ -10,7 +10,7 @@ import org.kde.kirigamiaddons.formcard as FormCard
 
 // The preferences the signed-in user keeps on the Jellyfin server (UserConfiguration). The model holds the draft and the whole read-modify-write cycle; this form only edits it, and leaving it with a draft asks first (the Settings page and the shell call askBeforeLeaving before the form is dropped). The Save bar is UserPreferencesSaveBar.qml, shown by the page that holds the form
 ColumnLayout {
-    id: page
+    id: form
     // Null in a window that is not Main
     readonly property var shell: Window.window
     objectName: "userPreferencesForm"
@@ -35,7 +35,7 @@ ColumnLayout {
         if (prefs.editable)
             audioLanguage.focusBox();
         else
-            page.forceActiveFocus();
+            form.forceActiveFocus();
     }
 
     function isMalformed(key) {
@@ -106,22 +106,22 @@ ColumnLayout {
     }
 
     Connections {
-        target: page.prefs
+        target: form.prefs
         function onSaved() {
-            page.shell?.showPassiveNotification(KI18n.i18n("Preferences saved"));
-            const leave = page.pendingLeave;
-            page.pendingLeave = null;
+            form.shell?.showPassiveNotification(KI18n.i18n("Preferences saved"));
+            const leave = form.pendingLeave;
+            form.pendingLeave = null;
             if (leave)
                 leave();
         }
         function onStateChanged() {
-            const state = page.prefs.state;
+            const state = form.prefs.state;
             if (state === UserConfigurationModel.Conflict || state === UserConfigurationModel.Failed)
-                page.pendingLeave = null;
-            const blocked = !page.prefs.editable;
-            if (page.wasBlocked && !blocked)
-                Qt.callLater(() => page.shell?.focusCurrentPage());
-            page.wasBlocked = blocked;
+                form.pendingLeave = null;
+            const blocked = !form.prefs.editable;
+            if (form.wasBlocked && !blocked)
+                Qt.callLater(() => form.shell?.focusCurrentPage());
+            form.wasBlocked = blocked;
         }
     }
 
@@ -280,7 +280,7 @@ ColumnLayout {
     Item {
         Layout.fillWidth: true
         Layout.preferredHeight: Kirigami.Units.gridUnit * 10
-        visible: !page.prefs.loaded && page.prefs.state !== UserConfigurationModel.Failed
+        visible: !form.prefs.loaded && form.prefs.state !== UserConfigurationModel.Failed
 
         Kirigami.LoadingPlaceholder {
             FadeInOnShow {}
@@ -291,10 +291,10 @@ ColumnLayout {
 
     PageMessage {
         objectName: "prefsError"
-        visible: page.prefs.state === UserConfigurationModel.Failed
-        type: page.prefs.failure === UserConfigurationModel.NotVerified ? Kirigami.MessageType.Warning : Kirigami.MessageType.Error
+        visible: form.prefs.state === UserConfigurationModel.Failed
+        type: form.prefs.failure === UserConfigurationModel.NotVerified ? Kirigami.MessageType.Warning : Kirigami.MessageType.Error
         text: {
-            switch (page.prefs.failure) {
+            switch (form.prefs.failure) {
             case UserConfigurationModel.InvalidProfile:
                 return KI18n.i18n("The server sent preferences that Kinefin cannot read");
             case UserConfigurationModel.SaveFailed:
@@ -306,34 +306,34 @@ ColumnLayout {
         }
         actions: [
             Kirigami.Action {
-                text: page.prefs.failure === UserConfigurationModel.NotVerified ? KI18n.i18nc("@action:button", "Reload") : KI18n.i18nc("@action:button", "Retry")
+                text: form.prefs.failure === UserConfigurationModel.NotVerified ? KI18n.i18nc("@action:button", "Reload") : KI18n.i18nc("@action:button", "Retry")
                 icon.name: "view-refresh"
-                onTriggered: page.prefs.retry()
+                onTriggered: form.prefs.retry()
             },
             Kirigami.Action {
                 text: KI18n.i18nc("@action:button", "Keep Editing")
                 icon.name: "document-edit"
-                visible: page.prefs.failure === UserConfigurationModel.SaveFailed && page.prefs.loaded
-                onTriggered: page.prefs.keepEditing()
+                visible: form.prefs.failure === UserConfigurationModel.SaveFailed && form.prefs.loaded
+                onTriggered: form.prefs.keepEditing()
             }
         ]
     }
 
     PageMessage {
         objectName: "prefsConflict"
-        visible: page.prefs.state === UserConfigurationModel.Conflict
+        visible: form.prefs.state === UserConfigurationModel.Conflict
         type: Kirigami.MessageType.Warning
         text: KI18n.i18n("Some preferences were changed on another system, so nothing was saved: keep editing to review your changes, or discard them")
         actions: [
             Kirigami.Action {
                 text: KI18n.i18nc("@action:button", "Keep Editing")
                 icon.name: "document-edit"
-                onTriggered: page.prefs.keepEditing()
+                onTriggered: form.prefs.keepEditing()
             },
             Kirigami.Action {
                 text: KI18n.i18nc("@action:button", "Discard")
                 icon.name: "edit-delete"
-                onTriggered: page.prefs.discard()
+                onTriggered: form.prefs.discard()
             }
         ]
     }
@@ -341,8 +341,8 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 0
-        visible: page.prefs.loaded
-        enabled: page.prefs.editable
+        visible: form.prefs.loaded
+        enabled: form.prefs.editable
 
         FormCard.FormHeader {
             title: KI18n.i18nc("@title:group", "Audio")
@@ -353,34 +353,34 @@ ColumnLayout {
                 objectName: "prefAudioLanguage"
 
                 text: KI18n.i18n("Audio language")
-                enabled: !page.isMalformed("AudioLanguagePreference")
-                cultures: page.prefs.cultures
-                code: page.prefs.audioLanguage
-                onPicked: selected => page.prefs.audioLanguage = selected
+                enabled: !form.isMalformed("AudioLanguagePreference")
+                cultures: form.prefs.cultures
+                code: form.prefs.audioLanguage
+                onPicked: selected => form.prefs.audioLanguage = selected
             }
             PreferenceCheck {
                 objectName: "prefPlayDefaultAudioTrack"
 
                 text: KI18n.i18n("Play the default audio track")
-                description: page.isMalformed("PlayDefaultAudioTrack") ? page.malformedNote() : KI18n.i18n("Use the track the file marks as default, whatever its language")
-                enabled: !page.isMalformed("PlayDefaultAudioTrack")
-                draftValue: page.prefs.playDefaultAudioTrack
-                onToggled: page.prefs.playDefaultAudioTrack = checked
+                description: form.isMalformed("PlayDefaultAudioTrack") ? form.malformedNote() : KI18n.i18n("Use the track the file marks as default, whatever its language")
+                enabled: !form.isMalformed("PlayDefaultAudioTrack")
+                draftValue: form.prefs.playDefaultAudioTrack
+                onToggled: form.prefs.playDefaultAudioTrack = checked
             }
             PreferenceCheck {
                 objectName: "prefRememberAudioSelections"
 
                 text: KI18n.i18n("Remember the audio track")
-                description: page.isMalformed("RememberAudioSelections") ? page.malformedNote() : KI18n.i18n("Start an item with the audio track chosen for the previous one when possible")
-                enabled: !page.isMalformed("RememberAudioSelections")
-                draftValue: page.prefs.rememberAudioSelections
-                onToggled: page.prefs.rememberAudioSelections = checked
+                description: form.isMalformed("RememberAudioSelections") ? form.malformedNote() : KI18n.i18n("Start an item with the audio track chosen for the previous one when possible")
+                enabled: !form.isMalformed("RememberAudioSelections")
+                draftValue: form.prefs.rememberAudioSelections
+                onToggled: form.prefs.rememberAudioSelections = checked
             }
             FormCard.FormButtonDelegate {
                 objectName: "userLinkToDevice_audio"
 
                 text: KI18n.i18n("Audio on this system")
-                onClicked: page.linkRequested("audio")
+                onClicked: form.linkRequested("audio")
             }
         }
 
@@ -392,36 +392,36 @@ ColumnLayout {
                 objectName: "prefSubtitleLanguage"
 
                 text: KI18n.i18n("Subtitle language")
-                enabled: !page.isMalformed("SubtitleLanguagePreference")
-                cultures: page.prefs.cultures
-                code: page.prefs.subtitleLanguage
-                onPicked: selected => page.prefs.subtitleLanguage = selected
+                enabled: !form.isMalformed("SubtitleLanguagePreference")
+                cultures: form.prefs.cultures
+                code: form.prefs.subtitleLanguage
+                onPicked: selected => form.prefs.subtitleLanguage = selected
             }
             FormCard.FormComboBoxDelegate {
                 objectName: "prefSubtitleMode"
 
                 text: KI18n.i18n("Subtitle mode")
-                enabled: !page.isMalformed("SubtitleMode")
-                model: page.subtitleModeEntries
+                enabled: !form.isMalformed("SubtitleMode")
+                model: form.subtitleModeEntries
                 textRole: "text"
                 valueRole: "value"
-                currentIndex: Math.max(0, page.subtitleModeEntries.findIndex(entry => entry.value === page.prefs.subtitleMode))
-                onActivated: page.prefs.subtitleMode = currentValue
+                currentIndex: Math.max(0, form.subtitleModeEntries.findIndex(entry => entry.value === form.prefs.subtitleMode))
+                onActivated: form.prefs.subtitleMode = currentValue
             }
             PreferenceCheck {
                 objectName: "prefRememberSubtitleSelections"
 
                 text: KI18n.i18n("Remember the subtitle track")
-                description: page.isMalformed("RememberSubtitleSelections") ? page.malformedNote() : KI18n.i18n("Start an item with the subtitles chosen for the previous one when possible")
-                enabled: !page.isMalformed("RememberSubtitleSelections")
-                draftValue: page.prefs.rememberSubtitleSelections
-                onToggled: page.prefs.rememberSubtitleSelections = checked
+                description: form.isMalformed("RememberSubtitleSelections") ? form.malformedNote() : KI18n.i18n("Start an item with the subtitles chosen for the previous one when possible")
+                enabled: !form.isMalformed("RememberSubtitleSelections")
+                draftValue: form.prefs.rememberSubtitleSelections
+                onToggled: form.prefs.rememberSubtitleSelections = checked
             }
             FormCard.FormButtonDelegate {
                 objectName: "userLinkToDevice_subtitles"
 
                 text: KI18n.i18n("Subtitles on this system")
-                onClicked: page.linkRequested("subtitles")
+                onClicked: form.linkRequested("subtitles")
             }
         }
 
@@ -433,10 +433,10 @@ ColumnLayout {
                 objectName: "prefEnableNextEpisodeAutoPlay"
 
                 text: KI18n.i18n("Play the next episode automatically")
-                description: page.isMalformed("EnableNextEpisodeAutoPlay") ? page.malformedNote() : ""
-                enabled: !page.isMalformed("EnableNextEpisodeAutoPlay")
-                draftValue: page.prefs.enableNextEpisodeAutoPlay
-                onToggled: page.prefs.enableNextEpisodeAutoPlay = checked
+                description: form.isMalformed("EnableNextEpisodeAutoPlay") ? form.malformedNote() : ""
+                enabled: !form.isMalformed("EnableNextEpisodeAutoPlay")
+                draftValue: form.prefs.enableNextEpisodeAutoPlay
+                onToggled: form.prefs.enableNextEpisodeAutoPlay = checked
             }
         }
 
@@ -448,25 +448,25 @@ ColumnLayout {
                 objectName: "prefDisplayMissingEpisodes"
 
                 text: KI18n.i18n("Show missing episodes")
-                description: page.isMalformed("DisplayMissingEpisodes") ? page.malformedNote() : ""
-                enabled: !page.isMalformed("DisplayMissingEpisodes")
-                draftValue: page.prefs.displayMissingEpisodes
-                onToggled: page.prefs.displayMissingEpisodes = checked
+                description: form.isMalformed("DisplayMissingEpisodes") ? form.malformedNote() : ""
+                enabled: !form.isMalformed("DisplayMissingEpisodes")
+                draftValue: form.prefs.displayMissingEpisodes
+                onToggled: form.prefs.displayMissingEpisodes = checked
             }
             PreferenceCheck {
                 objectName: "prefHidePlayedInLatest"
 
                 text: KI18n.i18n("Leave played items out of Recently Added")
-                description: page.isMalformed("HidePlayedInLatest") ? page.malformedNote() : ""
-                enabled: !page.isMalformed("HidePlayedInLatest")
-                draftValue: page.prefs.hidePlayedInLatest
-                onToggled: page.prefs.hidePlayedInLatest = checked
+                description: form.isMalformed("HidePlayedInLatest") ? form.malformedNote() : ""
+                enabled: !form.isMalformed("HidePlayedInLatest")
+                draftValue: form.prefs.hidePlayedInLatest
+                onToggled: form.prefs.hidePlayedInLatest = checked
             }
             FormCard.FormButtonDelegate {
                 objectName: "userLinkToDevice_library"
 
                 text: KI18n.i18n("Library tabs on this system")
-                onClicked: page.linkRequested("library")
+                onClicked: form.linkRequested("library")
             }
         }
 
@@ -475,16 +475,16 @@ ColumnLayout {
         }
         FormCard.FormCard {
             FormCard.FormSectionText {
-                text: page.isMalformed("OrderedViews") ? page.malformedNote() : KI18n.i18n("The order of the library tiles on Home. Select a library and press Ctrl+Up or Ctrl+Down to move it")
+                text: form.isMalformed("OrderedViews") ? form.malformedNote() : KI18n.i18n("The order of the library tiles on Home. Select a library and press Ctrl+Up or Ctrl+Down to move it")
             }
             FormCard.FormSectionText {
-                visible: page.prefs.libraries.length === 0
+                visible: form.prefs.libraries.length === 0
                 text: KI18n.i18n("No libraries are available")
             }
             Repeater {
                 id: orderRepeater
 
-                model: page.prefs.orderedViews
+                model: form.prefs.orderedViews
                 delegate: FormCard.AbstractFormDelegate {
                     id: orderRow
 
@@ -492,19 +492,19 @@ ColumnLayout {
                     required property string modelData
 
                     objectName: "prefOrderRow_" + index
-                    text: page.libraryName(modelData)
+                    text: form.libraryName(modelData)
                     background: RowBackground {
                         control: orderRow
                     }
-                    enabled: !page.isMalformed("OrderedViews")
+                    enabled: !form.isMalformed("OrderedViews")
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: KI18n.i18n("%1, %2 of %3", text, index + 1, page.prefs.orderedViews.length)
+                    Accessible.name: KI18n.i18n("%1, %2 of %3", text, index + 1, form.prefs.orderedViews.length)
                     Keys.onPressed: event => {
                         if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_Up) {
-                            page.moveLibrary(index, -1);
+                            form.moveLibrary(index, -1);
                             event.accepted = true;
                         } else if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_Down) {
-                            page.moveLibrary(index, 1);
+                            form.moveLibrary(index, 1);
                             event.accepted = true;
                         }
                     }
@@ -529,7 +529,7 @@ ColumnLayout {
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
                             enabled: orderRow.index > 0
-                            onClicked: page.moveLibrary(orderRow.index, -1)
+                            onClicked: form.moveLibrary(orderRow.index, -1)
                         }
                         Controls.ToolButton {
                             objectName: "prefMoveDown_" + orderRow.index
@@ -541,8 +541,8 @@ ColumnLayout {
                             Controls.ToolTip.text: KI18n.i18nc("@info:tooltip", "Move down")
                             Controls.ToolTip.visible: hovered
                             Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
-                            enabled: orderRow.index < page.prefs.orderedViews.length - 1
-                            onClicked: page.moveLibrary(orderRow.index, 1)
+                            enabled: orderRow.index < form.prefs.orderedViews.length - 1
+                            onClicked: form.moveLibrary(orderRow.index, 1)
                         }
                     }
                 }
@@ -554,10 +554,10 @@ ColumnLayout {
         }
         FormCard.FormCard {
             FormCard.FormSectionText {
-                text: page.isMalformed("MyMediaExcludes") ? page.malformedNote() : KI18n.i18n("Checked libraries get no tile and no Recently Added row on Home. Hiding a library here does not remove access to it: it stays available in Movies, Shows, Favorites, and Search")
+                text: form.isMalformed("MyMediaExcludes") ? form.malformedNote() : KI18n.i18n("Checked libraries get no tile and no Recently Added row on Home. Hiding a library here does not remove access to it: it stays available in Movies, Shows, Favorites, and Search")
             }
             Repeater {
-                model: page.prefs.libraries
+                model: form.prefs.libraries
                 delegate: LibraryCheckRow {
                     id: hideRow
 
@@ -566,9 +566,9 @@ ColumnLayout {
                     objectName: "prefMyMediaExclude_" + modelData.id
                     text: modelData.name
                     accessibleLabel: KI18n.i18nc("@option:check %1 is a library name", "Hide %1 from the Home tiles and Recently Added rows", modelData.name)
-                    enabled: !page.isMalformed("MyMediaExcludes")
-                    checked: page.listsId(page.prefs.myMediaExcludes, modelData.id)
-                    onToggled: page.prefs.setMyMediaExcluded(modelData.id, checked)
+                    enabled: !form.isMalformed("MyMediaExcludes")
+                    checked: form.listsId(form.prefs.myMediaExcludes, modelData.id)
+                    onToggled: form.prefs.setMyMediaExcluded(modelData.id, checked)
                 }
             }
         }
@@ -578,10 +578,10 @@ ColumnLayout {
         }
         FormCard.FormCard {
             FormCard.FormSectionText {
-                text: page.isMalformed("LatestItemsExcludes") ? page.malformedNote() : KI18n.i18n("Checked libraries get no Recently Added row on Home. Their tiles, Continue Watching, and Next Up are not affected")
+                text: form.isMalformed("LatestItemsExcludes") ? form.malformedNote() : KI18n.i18n("Checked libraries get no Recently Added row on Home. Their tiles, Continue Watching, and Next Up are not affected")
             }
             Repeater {
-                model: page.prefs.libraries
+                model: form.prefs.libraries
                 delegate: LibraryCheckRow {
                     id: latestRow
 
@@ -590,15 +590,15 @@ ColumnLayout {
                     objectName: "prefLatestExclude_" + modelData.id
                     text: modelData.name
                     accessibleLabel: KI18n.i18nc("@option:check %1 is a library name", "Leave %1 out of the Recently Added rows", modelData.name)
-                    enabled: !page.isMalformed("LatestItemsExcludes")
-                    checked: page.listsId(page.prefs.latestItemsExcludes, modelData.id)
-                    onToggled: page.prefs.setLatestExcluded(modelData.id, checked)
+                    enabled: !form.isMalformed("LatestItemsExcludes")
+                    checked: form.listsId(form.prefs.latestItemsExcludes, modelData.id)
+                    onToggled: form.prefs.setLatestExcluded(modelData.id, checked)
                 }
             }
             FormCard.FormSectionText {
                 objectName: "prefUnavailableLibraries"
-                visible: page.prefs.unavailableLibraryCount > 0
-                text: KI18n.i18np("The preferences of %1 library that is not available are kept", "The preferences of %1 libraries that are not available are kept", page.prefs.unavailableLibraryCount)
+                visible: form.prefs.unavailableLibraryCount > 0
+                text: KI18n.i18np("The preferences of %1 library that is not available are kept", "The preferences of %1 libraries that are not available are kept", form.prefs.unavailableLibraryCount)
             }
         }
 
@@ -611,9 +611,9 @@ ColumnLayout {
             }
             FormCard.FormSectionText {
                 objectName: "prefHomeSectionsStatus"
-                visible: page.prefs.homeSectionsStatus !== UserConfigurationModel.HomeSectionsReady || page.prefs.homeSections.length === 0
+                visible: form.prefs.homeSectionsStatus !== UserConfigurationModel.HomeSectionsReady || form.prefs.homeSections.length === 0
                 text: {
-                    switch (page.prefs.homeSectionsStatus) {
+                    switch (form.prefs.homeSectionsStatus) {
                     case UserConfigurationModel.HomeSectionsUnavailable:
                         return KI18n.i18n("The Jellyfin preview is not available");
                     case UserConfigurationModel.HomeSectionsReady:
@@ -623,7 +623,7 @@ ColumnLayout {
                 }
             }
             Repeater {
-                model: page.prefs.homeSections
+                model: form.prefs.homeSections
                 delegate: Controls.Label {
                     required property int index
                     required property int modelData
@@ -670,7 +670,7 @@ ColumnLayout {
                 onTriggered: {
                     const leave = leaveDialog.proceed;
                     leaveDialog.close();
-                    page.prefs.discard();
+                    form.prefs.discard();
                     if (leave)
                         leave();
                 }
@@ -678,11 +678,11 @@ ColumnLayout {
             Kirigami.Action {
                 text: KI18n.i18nc("@action:button", "Save")
                 icon.name: "document-save"
-                enabled: page.prefs.canSave
+                enabled: form.prefs.canSave
                 onTriggered: {
-                    page.pendingLeave = leaveDialog.proceed;
+                    form.pendingLeave = leaveDialog.proceed;
                     leaveDialog.close();
-                    page.prefs.save();
+                    form.prefs.save();
                 }
             }
         ]

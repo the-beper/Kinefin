@@ -43,7 +43,7 @@ Kirigami.ScrollablePage {
 
     // Read again with the list of playlists
     readonly property string knownName: {
-        connection.playlists.status;
+        void connection.playlists.status;
         return name || connection.playlists.nameOf(playlistId);
     }
     // The page row shows it as plain text
@@ -277,16 +277,16 @@ Kirigami.ScrollablePage {
     Connections {
         target: page.entries
         function onEdited() {
-            menu.close();
+            rowMenu.close();
         }
         function onModelReset() {
-            menu.close();
+            rowMenu.close();
         }
     }
 
     // The menu acts on the row it was opened for, and never shows server text; what the row allows is read as it opens
     Controls.Menu {
-        id: menu
+        id: rowMenu
         objectName: "playlistMenu"
 
         property int row: -1
@@ -298,43 +298,43 @@ Kirigami.ScrollablePage {
             text: KI18n.i18n("Play From Here")
             icon.name: "media-playback-start"
             enabled: page.canPlay
-            onTriggered: page.play(menu.itemId, false)
+            onTriggered: page.play(rowMenu.itemId, false)
         }
         Controls.MenuItem {
             objectName: "playlistMenuMoveUp"
             text: KI18n.i18n("Move Up")
             icon.name: "arrow-up"
-            enabled: menu.movable && menu.row > 0
-            onTriggered: page.moveRow(menu.row, -1)
+            enabled: rowMenu.movable && rowMenu.row > 0
+            onTriggered: page.moveRow(rowMenu.row, -1)
         }
         Controls.MenuItem {
             objectName: "playlistMenuMoveDown"
             text: KI18n.i18n("Move Down")
             icon.name: "arrow-down"
-            enabled: menu.movable && menu.row < page.entries.count - 1
-            onTriggered: page.moveRow(menu.row, 1)
+            enabled: rowMenu.movable && rowMenu.row < page.entries.count - 1
+            onTriggered: page.moveRow(rowMenu.row, 1)
         }
         Controls.MenuItem {
             objectName: "playlistMenuRemove"
             text: KI18n.i18n("Remove from Playlist…")
             icon.name: "edit-delete-remove"
-            enabled: menu.removable
-            onTriggered: page.askRemoveRow(menu.row)
+            enabled: rowMenu.removable
+            onTriggered: page.askRemoveRow(rowMenu.row)
         }
         Controls.MenuSeparator {}
         Controls.MenuItem {
             text: KI18n.i18n("Go to Item")
             icon.name: "go-next"
-            onTriggered: page.shell.openItem(menu.itemId, page)
+            onTriggered: page.shell.openItem(rowMenu.itemId, page)
         }
     }
 
     function openMenu(row, x, y) {
-        menu.row = row.index;
-        menu.itemId = row.itemId;
-        menu.movable = page.canEditRows && entries.canMove(row.index);
-        menu.removable = page.canEditRows && entries.canRemove(row.index);
-        menu.popup(row, x, y);
+        rowMenu.row = row.index;
+        rowMenu.itemId = row.itemId;
+        rowMenu.movable = page.canEditRows && entries.canMove(row.index);
+        rowMenu.removable = page.canEditRows && entries.canRemove(row.index);
+        rowMenu.popup(row, x, y);
     }
 
     ListView {

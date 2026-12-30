@@ -29,6 +29,9 @@ KNOWN_NOISE += ("This plugin does not support raise()",)
 # The offscreen platform cannot hand size hints on: the picture-in-picture window's minimum height follows the video's shape
 KNOWN_NOISE += ("This plugin does not support propagateSizeHints()",)
 
+# Kirigami 6.33's PageRow reads the gradient of a page's background in a binding while pages move (hasOpaqueBackground), and QQuickRectangle::gradient has no change signal (Qt 6.11.2 and 6.12.1), so Qt warns at every push and pop; the pages cannot avoid it
+KNOWN_NOISE += ("kirigami/controls/PageRow.qml:1061:25 depends on non-bindable properties",)
+
 
 # KINEFIN_START_PAGE opens Settings as a page, About as a popup, or the sign-in and Home pages without a session;
 # None is the plain Servers page.

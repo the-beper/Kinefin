@@ -160,7 +160,7 @@ Kirigami.Dialog {
             id: thisComputer
             objectName: "castThisComputer"
             Layout.fillWidth: true
-            text: KI18n.i18nc("@item:inlistbox the local player", "This Computer")
+            title: KI18n.i18nc("@item:inlistbox the local player", "This Computer")
             iconName: "computer"
             markable: true
             current: dialog.currentTarget === ""
@@ -206,7 +206,7 @@ Kirigami.Dialog {
                 required property string deviceKind
                 objectName: "castSession_" + sessionId
                 Layout.fillWidth: true
-                text: deviceName.length > 0 ? deviceName : KI18n.i18n("Unknown device")
+                title: deviceName.length > 0 ? deviceName : KI18n.i18n("Unknown device")
                 subtitle: otherUser && userName.length > 0 ? KI18n.i18nc("@info a Jellyfin app and the user signed in to it", "%1 · %2", clientName, userName) : clientName
                 iconName: dialog.sessionIcon(deviceKind)
                 highlighted: list.activeFocus && list.currentIndex < 0 && dialog.headerRow === index + 1
@@ -239,7 +239,7 @@ Kirigami.Dialog {
         required property string name
         required property string detail
         width: ListView.view.width
-        text: name
+        title: name
         subtitle: detail
         iconName: "video-television"
         markable: true
@@ -300,7 +300,7 @@ Kirigami.Dialog {
             const device = list.currentItem as DeviceRow;
             const session = device || dialog.headerRow === 0 || !list.headerItem ? null : (list.headerItem as CastHeader).sessionAt(dialog.headerRow - 1);
             if (device)
-                dialog.choose(device.udn, device.text);
+                dialog.choose(device.udn, device.name);
             else if (session)
                 dialog.chooseSession(session.sessionId, session.deviceName);
             else

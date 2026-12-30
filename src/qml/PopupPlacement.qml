@@ -30,15 +30,15 @@ QtObject {
     // Counts the openings: where the button sits in the window is read again each time
     property int openings: 0
     readonly property point controlAt: {
-        placement.openings;
-        placement.window?.width;
-        placement.window?.height;
+        void placement.openings;
+        void placement.window?.width;
+        void placement.window?.height;
         return placement.control && placement.window ? placement.control.mapToItem(null, 0, 0) : Qt.point(0, 0);
     }
     readonly property point frameAt: {
-        placement.openings;
-        placement.window?.width;
-        placement.window?.height;
+        void placement.openings;
+        void placement.window?.width;
+        void placement.window?.height;
         return placement.frame && placement.window ? placement.frame.mapToItem(null, 0, 0) : Qt.point(0, 0);
     }
 

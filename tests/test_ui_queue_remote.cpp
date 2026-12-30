@@ -1937,14 +1937,14 @@ class TestUiQueueRemote : public UiTestCase {
         // This Computer stays above the devices while one plays: it is the way back
         QQuickItem *thisComputer = ui.item(QStringLiteral("castThisComputer"));
         QVERIFY(thisComputer && thisComputer->isVisible());
-        QCOMPARE(thisComputer->property("text").toString(), QStringLiteral("This Computer"));
+        QCOMPARE(thisComputer->property("title").toString(), QStringLiteral("This Computer"));
         QVERIFY(!thisComputer->property("current").toBool());
         // The devices, their names as the markup characters they are
         QTRY_COMPARE(castDeviceRows(list).size(), 2);
         const QList<QQuickItem *> rows = castDeviceRows(list);
         QVERIFY(sceneRect(thisComputer).bottom() <= sceneRect(rows.at(0)).top() + 1);
-        QCOMPARE(rows.at(0)->property("text").toString(), QStringLiteral("<b>Living</b> room"));
-        QCOMPARE(rows.at(1)->property("text").toString(), QStringLiteral("Bar & <u>Grill</u>"));
+        QCOMPARE(rows.at(0)->property("title").toString(), QStringLiteral("<b>Living</b> room"));
+        QCOMPARE(rows.at(1)->property("title").toString(), QStringLiteral("Bar & <u>Grill</u>"));
         int found = 0;
         QVERIFY(ui.notPlainText(QStringLiteral("<b>Living</b>"), &found).isEmpty());
         QVERIFY(found >= 1);
@@ -2095,9 +2095,13 @@ class TestUiQueueRemote : public UiTestCase {
         QTest::keyClick(ui.window, Qt::Key_Down);
         QTRY_COMPARE(list->property("currentIndex").toInt(), 1);
         stub.calls.clear();
+        // The name goes with the choice too: a start that fails names the device in its message
+        QSignalSpy chosen(dialog, SIGNAL(targetChosen(QString, QString)));
         QTest::keyClick(ui.window, Qt::Key_Space);
         QTRY_VERIFY(!dialog->property("opened").toBool());
         QCOMPARE(stub.calls, QStringList{QStringLiteral("castTo uuid:kodi")});
+        QCOMPARE(chosen.size(), 1);
+        QCOMPARE(chosen.at(0).at(1).toString(), QStringLiteral("Kodi"));
     }
 
     void playOnWithAnItemPlaysItThereAndNotesARefusal()

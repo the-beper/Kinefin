@@ -155,8 +155,8 @@ Kirigami.Dialog {
         // The submenu entry of a row's menu shows only when this is true
         property bool shown: true
         readonly property var choices: {
-            dialog.remote.serverUsers; // the binding follows the users and the session's list
-            watchMenu.additionalUsers;
+            void dialog.remote.serverUsers; // the binding follows the users and the session's list
+            void watchMenu.additionalUsers;
             return sessionId.length > 0 ? dialog.remote.watchChoices(sessionId) : [];
         }
 

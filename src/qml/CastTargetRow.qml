@@ -8,6 +8,8 @@ import org.kde.kirigami as Kirigami
 // One row of the Cast list: icon, name, an optional detail line, and a check mark on the target that plays now
 Controls.ItemDelegate {
     id: row
+    // The name goes here and the row's own `text` stays empty: the style builds a label of its own from `text`, which would read a device name as rich text
+    property string title
     property string iconName
     property string subtitle
     property bool current: false
@@ -15,7 +17,7 @@ Controls.ItemDelegate {
     property bool markable: false
     // The list is the one tab stop, the arrow keys move inside it
     focusPolicy: Qt.NoFocus
-    Accessible.name: text
+    Accessible.name: title
     Accessible.description: subtitle
     Accessible.checkable: markable
     Accessible.checked: current
@@ -36,7 +38,7 @@ Controls.ItemDelegate {
             // Device names and models come from the network: plain text only
             Controls.Label {
                 Layout.fillWidth: true
-                text: row.text
+                text: row.title
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 maximumLineCount: 1

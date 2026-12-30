@@ -489,7 +489,7 @@ Kirigami.ScrollablePage {
                         source: {
                             // The poster may be written after the completion: a finished card looks again when one is written, a running one has none to find
                             if (row.downloaded)
-                                page.connection.downloads.posterRevision;
+                                void page.connection.downloads.posterRevision;
                             return page.connection.downloads.posterSource(row.serverId, row.userId, row.itemId, row.primaryTag);
                         }
                         fillMode: Image.PreserveAspectCrop
@@ -879,8 +879,8 @@ Kirigami.ScrollablePage {
             Controls.Label {
                 objectName: "downloadsFooterFree"
                 readonly property real free: {
-                    page.downloadsModel.count;
-                    page.downloadsModel.completedCount;
+                    void page.downloadsModel.count;
+                    void page.downloadsModel.completedCount;
                     return page.downloads.freeBytes();
                 }
                 visible: free >= 0
