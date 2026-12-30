@@ -616,7 +616,7 @@ Item {
         entryLabel: KI18n.i18nc("@action:button", "Main Menu")
         // The drawer opens from the hamburger of the Compact window: its row shows the overflow icon, as the other menu buttons outside the rail do
         iconName: labelled ? "view-more-symbolic" : "application-menu"
-        current: root.shell.currentSection === "settings"
+        current: root.shell.markedSection === "settings"
         opened: root.headerBar?.mainMenuOpened ?? false
         opensMenu: true
         accessibleRole: Accessible.ButtonMenu
@@ -733,7 +733,7 @@ Item {
                 entryLabel: root.entryName(section, entryAction.text, badgeCount)
                 visible: entryAction.visible
                 enabled: entryAction.enabled
-                checked: root.shell.currentSection === section
+                checked: root.shell.markedSection === section
                 onClicked: {
                     entryAction.trigger();
                     list.chosen();

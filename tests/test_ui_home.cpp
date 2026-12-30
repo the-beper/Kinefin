@@ -1069,8 +1069,9 @@ class TestUiHome : public UiTestCase {
         // The library belongs to no tab
         QTRY_COMPARE(ui.window->property("currentSection").toString(),
                      QStringLiteral("library:") + kCollections);
+        // The marks follow the section a turn later
         for (const QQuickItem *tab : ui.tabButtons())
-            QVERIFY(!tab->property("checked").toBool());
+            QTRY_VERIFY(!tab->property("checked").toBool());
         // Opening the library that is already open keeps its page
         QPointer<QQuickItem> page = ui.currentDetails();
         QVERIFY(QMetaObject::invokeMethod(ui.engine.rootObjects().constFirst(), "openLibrary",

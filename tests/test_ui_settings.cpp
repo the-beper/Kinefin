@@ -658,7 +658,7 @@ class TestUiSettings : public UiTestCase {
         QVERIFY(openPreferences(ui) != nullptr);
         // Settings marks the menu button, no tab is marked, and the form is a page of its own no more
         QCOMPARE(ui.window->property("currentSection").toString(), QStringLiteral("settings"));
-        QVERIFY(ui.item(QStringLiteral("sidebarMenuButton"))->property("marked").toBool());
+        QTRY_VERIFY(ui.item(QStringLiteral("sidebarMenuButton"))->property("marked").toBool());
         QCOMPARE(ui.stackDepth(), 2);
         // The stored values: the language names come from the catalog
         QQuickItem *audio = ui.item(QStringLiteral("prefAudioLanguage"));

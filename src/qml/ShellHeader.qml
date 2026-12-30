@@ -149,7 +149,7 @@ Item {
             QQC2.ToolTip.visible: (hovered || visualFocus) && !mainMenu.shown
             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             // Down while pressed and while its menu shows, as the rail's entry; the menu marks where its entries lead while one of them shows
-            down: pressed || root.mainMenuOpened || root.shell.currentSection === "settings"
+            down: pressed || root.mainMenuOpened || root.shell.markedSection === "settings"
             onClicked: root.openMainMenu()
         }
     }

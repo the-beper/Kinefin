@@ -1619,6 +1619,15 @@ Kirigami.ApplicationWindow {
         return rootTab !== "" ? rootTab : "home";
     }
 
+    // The section the rail and the header mark, one event-loop turn behind `currentSection`: marking an entry starts an animation, which can finish Kirigami's page slide inside the update of `currentSection`, and the end of the slide then changes the current page under it (a binding loop on `currentSection` and `rootTab`)
+    property string markedSection
+    Binding {
+        target: window
+        property: "markedSection"
+        value: window.currentSection
+        delayed: true
+    }
+
     function isTypeTab(name) {
         return name === "movies" || name === "tvshows";
     }
