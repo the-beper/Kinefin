@@ -3480,6 +3480,7 @@ bool JellyfinClient::changePassword(const QString &current, const QString &newPa
                                     QJsonObject{{QStringLiteral("CurrentPw"), current},
                                                 {QStringLiteral("NewPw"), newPassword}});
     attach(reply, m_generation,
+           // The server takes an empty new password as no password at all
            [this, hasPassword = !newPassword.isEmpty()](QNetworkReply *finished) {
                m_passwordChangePending = false;
                const int status =
@@ -3488,7 +3489,7 @@ bool JellyfinClient::changePassword(const QString &current, const QString &newPa
                if (status == 401)
                    invalidateSession();
                if (status == 204 && finished->error() == QNetworkReply::NoError) {
-                   // The server takes an empty new password as no password at all
+                   // cppcheck-suppress knownPointerToBool ; hasPassword is the bool captured by the lambda, not a pointer (cppcheck 2.23)
                    m_hasPassword = hasPassword;
                    Q_EMIT passwordChanged();
                } else {

@@ -10,10 +10,10 @@ id=io.github.the_beper.Kinefin
 repo=$(readlink -m "${KINEFIN_FLATPAK_REPO:-$root/dist/flatpak-repo}")
 [ -f "$repo/config" ] || { echo "lint-flatpak.sh: no OSTree repository at $repo: run build/flatpak/build-flatpak.sh first" >&2; exit 1; }
 
-# The accepted findings, with their reasons in CONTRIBUTING.md (Flatpak): Flathub's own build mirrors the screenshots, Wayland is the tested platform, and the move to the 6.12 runtime waits for the Qt 6.12 port
+# The accepted findings, with their reasons in CONTRIBUTING.md (Flatpak): Flathub's own build mirrors the screenshots, and Wayland is the tested platform
 exceptions=$(mktemp)
 trap 'rm -f "$exceptions"' EXIT
-printf '{"%s": ["appstream-external-screenshot-url", "appstream-screenshots-not-mirrored-in-ostree", "finish-args-only-wayland", "runtime-update-available-to-org.kde.Platform-6.12"]}\n' "$id" > "$exceptions"
+printf '{"%s": ["appstream-external-screenshot-url", "appstream-screenshots-not-mirrored-in-ostree", "finish-args-only-wayland"]}\n' "$id" > "$exceptions"
 
 # Offline, as the metainfo check needs no network: an unreachable screenshot fails the repository check below, since appstreamcli compose drops it from the catalogue
 podman run --rm --network=none --security-opt label=disable -e AS_VALIDATE_NONET=1 \

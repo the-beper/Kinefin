@@ -12,7 +12,7 @@ Kinefin is GPL-3.0-or-later. This page lists the code and data from other projec
 
 ## From the KDE runtime
 
-The Flatpak runs on `org.kde.Platform` 6.11 from Flathub. These libraries come with it and are not part of the bundle:
+The Flatpak runs on `org.kde.Platform` 6.12 from Flathub. These libraries come with it and are not part of the bundle:
 
 | Component | Used for | License |
 | --- | --- | --- |

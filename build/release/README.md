@@ -164,7 +164,7 @@ To bump the runtime pins:
    podman run --rm localhost/kinefin-flatpak:fedora45 sh -c '
      flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo
      for arch in x86_64 aarch64; do for ref in Sdk Platform; do
-       flatpak remote-info --log --arch=$arch flathub runtime/org.kde.$ref/$arch/6.11
+       flatpak remote-info --log --arch=$arch flathub runtime/org.kde.$ref/$arch/6.12
      done; done'
    ```
 

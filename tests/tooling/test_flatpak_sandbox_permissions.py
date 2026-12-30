@@ -21,8 +21,8 @@ from verify_flatpak_permissions import SandboxError, check_manifest, check_metad
 # Representative ``flatpak info --show-metadata`` for the reviewed manifest, including the grants the org.kde.Platform runtime adds.
 INSTALLED = """[Application]
 name=io.github.the_beper.Kinefin
-runtime=org.kde.Platform/x86_64/6.11
-sdk=org.kde.Sdk/x86_64/6.11
+runtime=org.kde.Platform/x86_64/6.12
+sdk=org.kde.Sdk/x86_64/6.12
 command=kinefin
 required-flatpak=1.16.0
 
@@ -131,7 +131,7 @@ class FlatpakSandboxPermissionsTest(unittest.TestCase):
         original = self.manifest.read_text(encoding="utf-8")
         for old, new, error in (
             ("app-id: io.github.the_beper.Kinefin", "app-id: org.example.Other", "app-id must be"),
-            ('runtime-version: "6.11"', 'runtime-version: "6.12"', "runtime-version must be"),
+            ('runtime-version: "6.12"', 'runtime-version: "6.13"', "runtime-version must be"),
             ("sdk: org.kde.Sdk", "sdk: org.gnome.Sdk", "sdk must be"),
             ("command: kinefin", "command: sh", "command must be"),
         ):
@@ -168,8 +168,8 @@ class FlatpakSandboxPermissionsTest(unittest.TestCase):
         original = self.metadata.read_text(encoding="utf-8")
         for old, new in (
             ("name=io.github.the_beper.Kinefin", "name=org.example.Other"),
-            ("runtime=org.kde.Platform/x86_64/6.11", "runtime=org.kde.Platform/x86_64/6.12"),
-            ("sdk=org.kde.Sdk/x86_64/6.11", "sdk=org.gnome.Sdk/x86_64/6.11"),
+            ("runtime=org.kde.Platform/x86_64/6.12", "runtime=org.kde.Platform/x86_64/6.13"),
+            ("sdk=org.kde.Sdk/x86_64/6.12", "sdk=org.gnome.Sdk/x86_64/6.12"),
             ("command=kinefin", "command=sh"),
             # Without the minimum, an older Flatpak would install the app and not know the input grant
             ("required-flatpak=1.16.0\n", ""),
@@ -187,8 +187,8 @@ class FlatpakSandboxPermissionsTest(unittest.TestCase):
 
     def test_a_runtime_or_sdk_of_another_arch_is_refused(self) -> None:
         for old, new in (
-            ("runtime=org.kde.Platform/x86_64/6.11", "runtime=org.kde.Platform/aarch64/6.11"),
-            ("sdk=org.kde.Sdk/x86_64/6.11", "sdk=org.kde.Sdk/aarch64/6.11"),
+            ("runtime=org.kde.Platform/x86_64/6.12", "runtime=org.kde.Platform/aarch64/6.12"),
+            ("sdk=org.kde.Sdk/x86_64/6.12", "sdk=org.kde.Sdk/aarch64/6.12"),
         ):
             with self.subTest(new=new):
                 self.metadata.write_text(INSTALLED.replace(old, new), encoding="utf-8")

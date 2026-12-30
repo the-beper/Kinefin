@@ -1,6 +1,6 @@
 app-id: io.github.the_beper.Kinefin
 runtime: org.kde.Platform
-runtime-version: "6.11"
+runtime-version: "6.12"
 sdk: org.kde.Sdk
 command: kinefin
 # A standalone .flatpak bundle carries no separate locale extension: keep every catalog in /app/share/locale so the installed app is translated
@@ -133,10 +133,10 @@ modules:
               stable-only: true
               url-template: https://www.freedesktop.org/software/uchardet/releases/uchardet-$version.tar.xz
 
-  # Gamepad input (after the first release) needs no SDL3 module: org.kde.Platform 6.11 ships SDL 3.2.30.
+  # Gamepad input (after the first release) needs no SDL3 module: org.kde.Platform 6.12 ships SDL 3.4.14.
   # mpvqt has no module: Kinefin vendors it in third_party/mpvqt with its own changes, and builds it as part of the kinefin module
 
-  # Qt WebSockets and kirigami-addons (FormCard) have no module: org.kde.Platform 6.11 ships both, and a copy in /app would shadow the runtime's and tie it to one Qt patch release
+  # Qt WebSockets and kirigami-addons (FormCard) have no module: org.kde.Platform 6.12 ships both, and a copy in /app would shadow the runtime's and tie it to one Qt patch release
 
   # The token store's library: org.kde.Platform does not ship QtKeychain. Qt 6 is the default of 0.18 (BUILD_WITH_QT5 is off), and the libsecret backend comes from the runtime's libsecret
   - name: qtkeychain

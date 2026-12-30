@@ -71,7 +71,7 @@ jobs:
       CCACHE_NOHASHDIR: "1"
     container:
       # By digest, not by the :fedora45 tag that images.yml moves: a CI result does not depend on when the image was last rebuilt. The container key reads no file and no env, so the digest is a literal here and in `gates`, and a test keeps the two equal. Bump both together in a reviewed commit, from the Digest line of the Images run on main
-      image: ghcr.io/the-beper/kinefin-build@sha256:087d5527182eab51d6a2e5d9e9cb55baebe213b12c7d29e16443163255542a88
+      image: ghcr.io/the-beper/kinefin-build@sha256:6c39cead9a54b36ff67c602a5c0cd41ef4eb7377b8baa41d766ea5278309de44
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -112,7 +112,7 @@ jobs:
       KINEFIN_RELEASE_SIMULATION: ${{ needs.changes.outputs.release }}
     container:
       # The digest of `check`
-      image: ghcr.io/the-beper/kinefin-build@sha256:087d5527182eab51d6a2e5d9e9cb55baebe213b12c7d29e16443163255542a88
+      image: ghcr.io/the-beper/kinefin-build@sha256:6c39cead9a54b36ff67c602a5c0cd41ef4eb7377b8baa41d766ea5278309de44
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -145,7 +145,7 @@ jobs:
       CCACHE_NOHASHDIR: "1"
     container:
       # The kinefin-build:ubuntu26.04 digest of the Images run on main, bumped in a reviewed commit like that of `check`
-      image: ghcr.io/the-beper/kinefin-build@sha256:ab025ae7d8f7d2eb569b84d929291941b102c5d1858ff37ea0a085f8bf30fac6
+      image: ghcr.io/the-beper/kinefin-build@sha256:781697316c328ee596df3d83d7ccb19c43657145940fed3d368e7c1768d600eb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
