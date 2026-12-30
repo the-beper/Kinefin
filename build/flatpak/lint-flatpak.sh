@@ -4,16 +4,16 @@
 # Runs Flathub's flatpak-builder-lint, in podman, on the AppStream metainfo and on the OSTree repository that build-flatpak.sh exported (dist/flatpak-repo, or $KINEFIN_FLATPAK_REPO). An error fails, and so does a warning that is not accepted below. The checked-in manifest is not linted: its type: dir source is an error that the linter grants no exception for
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
-# The image of flatpak-builder-lint commit 46aac15c31e6290fc1b578ae9d40f93ae563336f (its tag on ghcr), an index of an amd64 and an arm64 image; bumped by hand, like the checker image of sources.yml
-image=ghcr.io/flathub/flatpak-builder-lint@sha256:3b30c3271880f14c9ba2a057795861c9dcfcc3322ab6e45d4d491311b232d9e7
+# The image of flatpak-builder-lint commit 58edc9bdd5ef12f451aa08a56b9586817f6f6851 (its tag on ghcr), an index of an amd64 and an arm64 image; bumped by hand, like the checker image of sources.yml
+image=ghcr.io/flathub/flatpak-builder-lint@sha256:cdcbeadb16bd4d062298fdbfc739c478e504d3d213c08eec262ed366cab41b2e
 id=io.github.the_beper.Kinefin
 repo=$(readlink -m "${KINEFIN_FLATPAK_REPO:-$root/dist/flatpak-repo}")
 [ -f "$repo/config" ] || { echo "lint-flatpak.sh: no OSTree repository at $repo: run build/flatpak/build-flatpak.sh first" >&2; exit 1; }
 
-# The accepted findings, with their reasons in CONTRIBUTING.md (Flatpak): Flathub's own build mirrors the screenshots, and Wayland is the tested platform
+# The accepted findings, with their reasons in CONTRIBUTING.md (Flatpak): Flathub's own build mirrors the screenshots, Wayland is the tested platform, and the move to the 6.12 runtime waits for the Qt 6.12 port
 exceptions=$(mktemp)
 trap 'rm -f "$exceptions"' EXIT
-printf '{"%s": ["appstream-external-screenshot-url", "appstream-screenshots-not-mirrored-in-ostree", "finish-args-only-wayland"]}\n' "$id" > "$exceptions"
+printf '{"%s": ["appstream-external-screenshot-url", "appstream-screenshots-not-mirrored-in-ostree", "finish-args-only-wayland", "runtime-update-available-to-org.kde.Platform-6.12"]}\n' "$id" > "$exceptions"
 
 # Offline, as the metainfo check needs no network: an unreachable screenshot fails the repository check below, since appstreamcli compose drops it from the catalogue
 podman run --rm --network=none --security-opt label=disable -e AS_VALIDATE_NONET=1 \

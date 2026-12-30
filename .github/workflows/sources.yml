@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
 
       - name: Check the pinned sources for newer releases
-        uses: docker://ghcr.io/flathub/flatpak-external-data-checker@sha256:67795ba22a8bd5d895ba28817face1388fc29cec3843b39d90d2efe72f2d08cc
+        uses: docker://ghcr.io/flathub/flatpak-external-data-checker@sha256:2f433e4fc2d2db0ef1a8750d41c63f5bde7af669b6a4be8ff8fa44ee58941ef7
         with:
           args: --check-outdated build/flatpak/io.github.the_beper.Kinefin.yml
 

@@ -20,7 +20,7 @@ chmod 700 "$XDG_RUNTIME_DIR"
 mkdir -p "$out" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME/applications" "$HOME/share"
 # KWin takes the icon of the title bar from the desktop file the window's app id names, and the buttons take the icons of the application (the Cast one) from a data directory, as an install lays them out
 cp data/io.github.the_beper.Kinefin.desktop "$XDG_DATA_HOME/applications/"
-cp -r data/icons "$HOME/share/"
+cp -R data/icons "$HOME/share/"
 export XDG_DATA_DIRS="$HOME/share:/usr/local/share:/usr/share"
 # Dark is the scheme file written to kdeglobals, as Plasma writes it when the scheme is chosen: Kirigami, the Breeze style and the window decoration read their colours from it
 if [ "$scheme" = dark ]; then

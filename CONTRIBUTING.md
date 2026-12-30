@@ -194,6 +194,7 @@ The build script builds for the host's arch, x86_64 or aarch64, installs the org
 | --- | --- | --- |
 | `appstream-external-screenshot-url`, `appstream-screenshots-not-mirrored-in-ostree` | Error | Flathub's own build mirrors the screenshots to its media server and into a `screenshots/<arch>` ref; Kinefin's repository links them at a commit on GitHub |
 | `finish-args-only-wayland` | Warning | Wayland is the tested platform, and the Flatpak has no X11 fallback ([Decisions](docs/architecture.md#decisions)) |
+| `runtime-update-available-to-org.kde.Platform-6.12` | Warning | The app stays on the 6.11 runtime until its UI tests pass with Qt 6.12 and Kirigami 6.33. Drop this row and the exception with the move to 6.12 |
 
 The checked-in manifest is not linted with `manifest`: its `type: dir` source is the error `module-kinefin-source-dir-not-allowed`, which has no exception. Bump the image by hand, like the checker image of the Sources workflow: take the digest of the `latest` index of `ghcr.io/flathub/flatpak-builder-lint`, note the linter commit that its other tag names, and review the new findings before accepting any.
 
