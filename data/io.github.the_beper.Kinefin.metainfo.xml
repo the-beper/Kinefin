@@ -24,31 +24,31 @@
   <screenshots>
     <screenshot type="default">
       <caption>A movie library with filters and sorting</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/ecdf4c55308c6b1479c36deb8150659fd270035c/docs/images/library.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/0d4186cac1e7ad18ef19794287be91a13ee7e6fb/docs/images/library.png</image>
     </screenshot>
     <screenshot>
       <caption>The details page of a movie</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/ecdf4c55308c6b1479c36deb8150659fd270035c/docs/images/details.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/0d4186cac1e7ad18ef19794287be91a13ee7e6fb/docs/images/details.png</image>
     </screenshot>
     <screenshot>
       <caption>The player with its controls</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/ecdf4c55308c6b1479c36deb8150659fd270035c/docs/images/player.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/0d4186cac1e7ad18ef19794287be91a13ee7e6fb/docs/images/player.png</image>
     </screenshot>
     <screenshot>
       <caption>A series with its next episode</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/ecdf4c55308c6b1479c36deb8150659fd270035c/docs/images/series.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/0d4186cac1e7ad18ef19794287be91a13ee7e6fb/docs/images/series.png</image>
     </screenshot>
     <screenshot>
       <caption>Home with libraries, Continue Watching, and Next Up</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/ecdf4c55308c6b1479c36deb8150659fd270035c/docs/images/home.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/0d4186cac1e7ad18ef19794287be91a13ee7e6fb/docs/images/home.png</image>
     </screenshot>
     <screenshot>
       <caption>The subtitle menu in the player</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/ecdf4c55308c6b1479c36deb8150659fd270035c/docs/images/player-subtitles.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/0d4186cac1e7ad18ef19794287be91a13ee7e6fb/docs/images/player-subtitles.png</image>
     </screenshot>
     <screenshot environment="plasma:dark">
       <caption>A movie library in the dark color scheme</caption>
-      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/ecdf4c55308c6b1479c36deb8150659fd270035c/docs/images/dark/library.png</image>
+      <image type="source" width="2080" height="1402" scale="2">https://raw.githubusercontent.com/the-beper/Kinefin/0d4186cac1e7ad18ef19794287be91a13ee7e6fb/docs/images/dark/library.png</image>
     </screenshot>
   </screenshots>
   <url type="homepage">https://github.com/the-beper/Kinefin</url>
@@ -60,6 +60,15 @@
     <color type="primary" scheme_preference="dark">#3a2463</color>
   </branding>
   <releases>
+    <release version="1.4.1" date="2026-12-30">
+      <description>
+        <p>Kinefin 1.4.1 moves the Flatpak to the KDE 6.12 runtime.</p>
+        <ul>
+          <li>The Flatpak runs on the KDE 6.12 runtime, with Qt 6.12</li>
+          <li>Long entries in drop-down lists are cut at the width of the list</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.4.0" date="2026-12-19">
       <description>
         <p>Kinefin 1.4.0 reworks the part of a movie or episode page under its picture: the choice of audio and subtitles, the facts of the file and the credits.</p>
