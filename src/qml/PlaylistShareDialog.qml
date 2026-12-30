@@ -136,11 +136,15 @@ Kirigami.Dialog {
                         text: shareRow.shownName
 
                         PlainToolTip {
-                            visible: shareNameHover.hovered && shareName.truncated
+                            held: shareNameHold.held
+                            visible: (shareNameHover.hovered || shareNameHold.held) && shareName.truncated
                             text: shareRow.shownName
                         }
                         HoverHandler {
                             id: shareNameHover
+                        }
+                        LabelHold {
+                            id: shareNameHold
                         }
                     }
                     Controls.Switch {

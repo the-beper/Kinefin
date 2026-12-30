@@ -462,8 +462,10 @@ Kirigami.ScrollablePage {
                 text: page.connection.serverUrl
 
                 HoverHandler { id: serverHover }
+                LabelHold { id: serverHold }
                 PlainToolTip {
-                    visible: serverLabel.truncated && serverHover.hovered
+                    held: serverHold.held
+                    visible: serverLabel.truncated && (serverHover.hovered || serverHold.held)
                     text: serverLabel.text
                 }
             }

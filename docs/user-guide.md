@@ -266,7 +266,9 @@ The main menu has these entries:
 
 It opens from **Menu** in the rail and from the **Main Menu** row of the drawer; the offline bar and the **Servers** and sign-in pages have a button of their own (see below).
 
-**Downloads** also shows how many downloads are not finished. The rail never scrolls. In a window too short for the rail with its labels, it becomes a narrower compact rail with the same entries as square, icon-only boxes; the names show in the tooltips (on hover and on keyboard focus) and are the accessible names. The window cannot be made shorter than the compact rail, so every entry shows. At the first start the window opens tall enough for the labels (less if the screen is shorter); later starts restore the saved size.
+**Downloads** also shows how many downloads are not finished. The rail never scrolls. In a window too short for the rail with its labels, it becomes a narrower compact rail with the same entries as square, icon-only boxes; the names show in the tooltips (on hover, on keyboard focus and while you hold a finger on the entry) and are the accessible names. The window cannot be made shorter than the compact rail, so every entry shows. At the first start the window opens tall enough for the labels (less if the screen is shorter); later starts restore the saved size.
+
+A touch screen has no hover: hold a finger on an icon-only button or on a name cut short to see its tooltip. The tooltip stays until you lift the finger, and lifting it does not press the button. The mini player's buttons have no tooltip, and a hold on the player's volume button opens its slider.
 
 Ctrl+1 to Ctrl+6 open the middle entries by their position among the visible ones, so without a Movies library **Shows** is Ctrl+2, and with both video libraries **Favorites** is Ctrl+4, **Playlists** Ctrl+5 and **Downloads** Ctrl+6.
 
@@ -460,7 +462,7 @@ Selecting a card opens the details page: a hero with the backdrop, logo, a facts
 
 Before you play, pick the audio track and the subtitles in the **Audio** and **Subtitles** boxes. **Audio** is a box with two or more audio tracks and a plain line with one. **Subtitles** lists **Off** first, then the tracks, and is hidden when the item has no subtitle track.
 
-Until you pick, each box shows the track playback starts with, as far as the page can tell: the track the file marks as default (not an external subtitle file), else the first audio track and no subtitles. A box shows a track in short form (language, the track's own title, audio format, Forced). The open list shows the server's full names, and a name too long for the box appears in a tooltip.
+Until you pick, each box shows the track playback starts with, as far as the page can tell: the track the file marks as default (not an external subtitle file), else the first audio track and no subtitles. A box shows a track in short form (language, the track's own title, audio format, Forced). The open list shows the server's full names, and a name too long for the box appears in a tooltip, on hover and on keyboard focus.
 
 Picking the track a box already shows leaves the choice to the player, and picking it again after another track returns to that. Any other pick is used by **Play** and **Resume**. **Off** is always used, even when the box shows it. A track you picked earlier for this item, or for the series of an episode, still plays unless you pick another in the box (see [Audio and subtitle tracks](#audio-and-subtitle-tracks)). On a transcode the server picks the tracks you did not pick. A Jellyfin app you cast to uses its own defaults.
 

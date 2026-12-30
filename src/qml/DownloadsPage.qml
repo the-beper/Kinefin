@@ -79,7 +79,7 @@ Kirigami.ScrollablePage {
 
     // An icon-only button of a card, with its text as the tooltip, which a press held on a touch screen shows too (and the release then does nothing)
     component RowButton: Controls.ToolButton {
-        property bool held: false
+        readonly property alias held: rowButtonHold.held
 
         display: Controls.AbstractButton.IconOnly
         // A click on a button leaves the keys on the grid: Tab still reaches the buttons
@@ -87,9 +87,10 @@ Kirigami.ScrollablePage {
         Controls.ToolTip.text: text
         Controls.ToolTip.visible: hovered || visualFocus || held
         Controls.ToolTip.delay: held ? 0 : Kirigami.Units.toolTipDelay
-        onPressAndHold: held = true
-        onReleased: held = false
-        onCanceled: held = false
+
+        ButtonHold {
+            id: rowButtonHold
+        }
     }
 
     // The first section with cards takes the keys as soon as the page shows
@@ -465,6 +466,11 @@ Kirigami.ScrollablePage {
                 border.color: row.ring ? Kirigami.Theme.highlightColor : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
             }
 
+            ButtonHold {
+                id: rowHold
+                named: nameLabel.truncated
+            }
+
             contentItem: RowLayout {
                 spacing: Kirigami.Units.largeSpacing
 
@@ -513,7 +519,8 @@ Kirigami.ScrollablePage {
                         font.weight: Font.DemiBold
                         HoverHandler { id: nameHover }
                         PlainToolTip {
-                            visible: nameLabel.truncated && nameHover.hovered
+                            held: rowHold.held
+                            visible: nameLabel.truncated && (nameHover.hovered || rowHold.held)
                             text: nameLabel.text
                         }
                     }

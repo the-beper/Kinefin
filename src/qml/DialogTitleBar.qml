@@ -52,8 +52,13 @@ QQC2.Control {
                 id: titleHover
             }
 
+            LabelHold {
+                id: titleHold
+            }
+
             PlainToolTip {
-                visible: heading.truncated && titleHover.hovered
+                held: titleHold.held
+                visible: heading.truncated && (titleHover.hovered || titleHold.held)
                 text: heading.text
             }
         }
@@ -67,9 +72,13 @@ QQC2.Control {
             Layout.preferredWidth: bar.itemSize
             Layout.preferredHeight: bar.itemSize
             QQC2.ToolTip.text: text
-            QQC2.ToolTip.visible: hovered || visualFocus
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            QQC2.ToolTip.visible: hovered || visualFocus || closeHold.held
+            QQC2.ToolTip.delay: closeHold.held ? 0 : Kirigami.Units.toolTipDelay
             onClicked: bar.closeRequested()
+
+            ButtonHold {
+                id: closeHold
+            }
         }
     }
 

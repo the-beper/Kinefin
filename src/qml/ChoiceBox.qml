@@ -15,6 +15,8 @@ Controls.ComboBox {
     property string shownText: currentText
 
     displayText: shownMetrics.elidedText
+    // Qt gives a combo box no value of its own and the callers name the box after its label, so the whole text of the closed box (`displayText` is cut short) is its description
+    Accessible.description: shownText
 
     PopupPlacement { popup: choiceBox.popup; anchor: choiceBox }
 
@@ -27,7 +29,7 @@ Controls.ComboBox {
         elideWidth: Math.max(0, choiceBox.availableWidth - Kirigami.Units.iconSizes.small - Kirigami.Units.largeSpacing * 2)
     }
     PlainToolTip {
-        visible: choiceBox.hovered && !choiceBox.popup.visible && shownMetrics.elidedText !== choiceBox.shownText
+        visible: (choiceBox.hovered || choiceBox.visualFocus) && !choiceBox.popup.visible && shownMetrics.elidedText !== choiceBox.shownText
         text: choiceBox.shownText
     }
 
@@ -58,9 +60,14 @@ Controls.ComboBox {
             color: choice.highlighted || choice.pressed ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
         }
 
+        ButtonHold {
+            id: choiceHold
+            named: choiceLabel.truncated
+        }
         PlainToolTip {
-            // The highlighted row: under the pointer or reached with the arrow keys
-            visible: choice.highlighted && choiceLabel.truncated
+            // The highlighted row (under the pointer or reached with the arrow keys) or one a finger holds, which it then does not choose
+            held: choiceHold.held
+            visible: (choice.highlighted || choiceHold.held) && choiceLabel.truncated
             text: choice.plain
         }
     }

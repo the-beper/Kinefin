@@ -894,9 +894,10 @@ class TestUiNavigation : public UiTestCase {
         QQuickItem *favorites = ui.sectionEntry(QStringLiteral("favorites"));
         QVERIFY(favorites);
         const QPoint heldAt = sceneRect(favorites).center().toPoint();
-        QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, heldAt);
+        QPointingDevice *touch = QTest::createTouchDevice();
+        QTest::touchEvent(ui.window, touch).press(0, heldAt);
         QTRY_VERIFY_WITH_TIMEOUT(favorites->property("held").toBool(), scaled(5000));
-        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, heldAt);
+        QTest::touchEvent(ui.window, touch).release(0, heldAt);
         QTRY_VERIFY(!favorites->property("held").toBool());
         QTest::qWait(200);
         QCOMPARE(ui.rootTab(), QStringLiteral("home"));

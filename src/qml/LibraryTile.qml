@@ -160,9 +160,13 @@ Kirigami.AbstractCard {
                 }
                 Accessible.name: KI18n.i18n("More Actions for %1", tile.library.name)
                 Controls.ToolTip.text: KI18n.i18n("More Actions")
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Controls.ToolTip.visible: hovered || menuHold.held
+                Controls.ToolTip.delay: menuHold.held ? 0 : Kirigami.Units.toolTipDelay
                 onClicked: tile.shell?.openLibraryMenuFrom(menuButton, tile.library)
+
+                ButtonHold {
+                    id: menuHold
+                }
             }
         }
 

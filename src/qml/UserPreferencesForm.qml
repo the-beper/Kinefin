@@ -526,10 +526,14 @@ ColumnLayout {
                             display: Controls.AbstractButton.IconOnly
                             Accessible.name: KI18n.i18nc("@action:button %1 is a library name", "Move %1 up", orderRow.text)
                             Controls.ToolTip.text: KI18n.i18nc("@info:tooltip", "Move up")
-                            Controls.ToolTip.visible: hovered
-                            Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                            Controls.ToolTip.visible: hovered || upHold.held
+                            Controls.ToolTip.delay: upHold.held ? 0 : Kirigami.Units.toolTipDelay
                             enabled: orderRow.index > 0
                             onClicked: form.moveLibrary(orderRow.index, -1)
+
+                            ButtonHold {
+                                id: upHold
+                            }
                         }
                         Controls.ToolButton {
                             objectName: "prefMoveDown_" + orderRow.index
@@ -539,10 +543,14 @@ ColumnLayout {
                             display: Controls.AbstractButton.IconOnly
                             Accessible.name: KI18n.i18nc("@action:button %1 is a library name", "Move %1 down", orderRow.text)
                             Controls.ToolTip.text: KI18n.i18nc("@info:tooltip", "Move down")
-                            Controls.ToolTip.visible: hovered
-                            Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                            Controls.ToolTip.visible: hovered || downHold.held
+                            Controls.ToolTip.delay: downHold.held ? 0 : Kirigami.Units.toolTipDelay
                             enabled: orderRow.index < form.prefs.orderedViews.length - 1
                             onClicked: form.moveLibrary(orderRow.index, 1)
+
+                            ButtonHold {
+                                id: downHold
+                            }
                         }
                     }
                 }

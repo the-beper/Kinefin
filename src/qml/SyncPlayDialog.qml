@@ -352,9 +352,13 @@ Kirigami.Dialog {
                                 display: QQC2.AbstractButton.IconOnly
                                 Accessible.name: KI18n.i18nc("@action:button %1 title", "Play %1", entryRow.title)
                                 QQC2.ToolTip.text: text
-                                QQC2.ToolTip.visible: hovered || visualFocus
-                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                QQC2.ToolTip.visible: hovered || visualFocus || playHold.held
+                                QQC2.ToolTip.delay: playHold.held ? 0 : Kirigami.Units.toolTipDelay
                                 onClicked: dialog.syncPlay.playEntry(entryRow.playlistItemId)
+
+                                ButtonHold {
+                                    id: playHold
+                                }
                             }
                             // The HIG allows two buttons in a row at most: Play and the menu, as the Downloads rows have
                             QQC2.ToolButton {
@@ -366,9 +370,13 @@ Kirigami.Dialog {
                                 display: QQC2.AbstractButton.IconOnly
                                 Accessible.name: KI18n.i18nc("@action:button %1 is the item", "More Actions for %1", entryRow.title)
                                 QQC2.ToolTip.text: text
-                                QQC2.ToolTip.visible: hovered || visualFocus
-                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                QQC2.ToolTip.visible: hovered || visualFocus || moreHold.held
+                                QQC2.ToolTip.delay: moreHold.held ? 0 : Kirigami.Units.toolTipDelay
                                 onClicked: rowMenu.open()
+
+                                ButtonHold {
+                                    id: moreHold
+                                }
 
                                 // Below the button, above it when there is no room below
                                 PopupPlacement { popup: rowMenu; anchor: rowMore }

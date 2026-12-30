@@ -167,8 +167,13 @@ Kirigami.Dialog {
                 text: row.name
             }
 
+            ButtonHold {
+                id: rowHold
+                named: playlistLabel.truncated
+            }
             PlainToolTip {
-                visible: row.hovered && playlistLabel.truncated
+                held: rowHold.held
+                visible: (row.hovered || rowHold.held) && playlistLabel.truncated
                 text: row.name
             }
         }

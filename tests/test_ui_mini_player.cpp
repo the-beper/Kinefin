@@ -404,6 +404,13 @@ class TestUiMiniPlayer : public UiTestCase {
         tap(pause);
         QTRY_COMPARE(stub.calls.count(QStringLiteral("togglePause")), 1);
         QCOMPARE(mode(), QStringLiteral("mini"));
+        // A finger held on it presses it as well: it has no tooltip to show instead
+        const QPoint onPause =
+            pause->mapToScene(QPointF(pause->width() / 2, pause->height() / 2)).toPoint();
+        QTest::touchEvent(ui.window, touch).press(0, onPause);
+        QTest::qWait(QGuiApplication::styleHints()->mousePressAndHoldInterval() + 300);
+        QTest::touchEvent(ui.window, touch).release(0, onPause);
+        QTRY_COMPARE(stub.calls.count(QStringLiteral("togglePause")), 2);
         // A second tap on the video expands the player
         tap(mini);
         QTRY_COMPARE(mode(), QStringLiteral("full"));

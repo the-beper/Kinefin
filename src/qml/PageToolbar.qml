@@ -98,10 +98,15 @@ Item {
             flat: false
             action: bar.trailingAction
             display: bar.wide ? Controls.AbstractButton.TextBesideIcon : Controls.AbstractButton.IconOnly
+            ButtonHold {
+                id: trailingHold
+                named: trailingButton.display === Controls.AbstractButton.IconOnly
+            }
             // The action is the page's: its name shows as plain text
             PlainToolTip {
+                held: trailingHold.held
                 text: trailingButton.text
-                visible: (trailingButton.hovered || trailingButton.visualFocus) && trailingButton.display === Controls.AbstractButton.IconOnly
+                visible: (trailingButton.hovered || trailingButton.visualFocus || trailingHold.held) && trailingButton.display === Controls.AbstractButton.IconOnly
             }
         }
     }

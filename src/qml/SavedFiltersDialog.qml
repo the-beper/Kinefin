@@ -226,10 +226,14 @@ Kirigami.Dialog {
                         display: Controls.AbstractButton.IconOnly
                         Accessible.name: KI18n.i18nc("@action:button %1 is the name", "Rename %1", row.modelData.name)
                         Controls.ToolTip.text: text
-                        Controls.ToolTip.visible: hovered || visualFocus
-                        Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        Controls.ToolTip.visible: hovered || visualFocus || renameHold.held
+                        Controls.ToolTip.delay: renameHold.held ? 0 : Kirigami.Units.toolTipDelay
                         onActiveFocusChanged: if (activeFocus) list.currentIndex = row.index
                         onClicked: dialog.askRename(row.modelData.name)
+
+                        ButtonHold {
+                            id: renameHold
+                        }
                     }
                     Controls.ToolButton {
                         objectName: "savedFilterDelete_" + row.index
@@ -239,10 +243,14 @@ Kirigami.Dialog {
                         display: Controls.AbstractButton.IconOnly
                         Accessible.name: KI18n.i18nc("@action:button %1 is the name", "Delete %1", row.modelData.name)
                         Controls.ToolTip.text: text
-                        Controls.ToolTip.visible: hovered || visualFocus
-                        Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        Controls.ToolTip.visible: hovered || visualFocus || deleteHold.held
+                        Controls.ToolTip.delay: deleteHold.held ? 0 : Kirigami.Units.toolTipDelay
                         onActiveFocusChanged: if (activeFocus) list.currentIndex = row.index
                         onClicked: dialog.remove(row.modelData.name)
+
+                        ButtonHold {
+                            id: deleteHold
+                        }
                     }
                 }
             }

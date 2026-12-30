@@ -202,9 +202,13 @@ Kirigami.ApplicationWindow {
         icon.name: "application-menu"
         display: QQC2.AbstractButton.IconOnly
         QQC2.ToolTip.text: text
-        QQC2.ToolTip.visible: hovered || visualFocus
-        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+        QQC2.ToolTip.visible: hovered || visualFocus || navigationHold.held
+        QQC2.ToolTip.delay: navigationHold.held ? 0 : Kirigami.Units.toolTipDelay
         onClicked: shellSidebar.openDrawer()
+
+        ButtonHold {
+            id: navigationHold
+        }
     }
 
     // The pages read the corner from the one place that holds the sizes of their content

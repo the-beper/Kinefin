@@ -567,9 +567,14 @@ Kirigami.Dialog {
             border.color: Qt.alpha(Kirigami.Theme.highlightColor, 0.7)
         }
 
+        ButtonHold {
+            id: optionHold
+            named: optionLabel.truncated
+        }
         PlainToolTip {
+            held: optionHold.held
             text: option.entry.label
-            visible: option.hovered && optionLabel.truncated
+            visible: (option.hovered || optionHold.held) && optionLabel.truncated
         }
 
         contentItem: RowLayout {
@@ -802,10 +807,14 @@ Kirigami.Dialog {
                         icon.name: dialog.rtl ? "go-next" : "go-previous"
                         display: Controls.AbstractButton.IconOnly
                         Controls.ToolTip.text: text
-                        Controls.ToolTip.visible: hovered || visualFocus
-                        Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        Controls.ToolTip.visible: hovered || visualFocus || backHold.held
+                        Controls.ToolTip.delay: backHold.held ? 0 : Kirigami.Units.toolTipDelay
                         onClicked: dialog.leavePane()
                         Keys.onShortcutOverride: event => dialog.keepEscape(event)
+
+                        ButtonHold {
+                            id: backHold
+                        }
                     }
 
                     Kirigami.Heading {
@@ -1005,8 +1014,8 @@ Kirigami.Dialog {
                     // A narrow window has no room for the text beside the three buttons
                     display: dialog.narrow ? Controls.AbstractButton.IconOnly : Controls.AbstractButton.TextBesideIcon
                     Controls.ToolTip.text: text
-                    Controls.ToolTip.visible: (hovered || visualFocus) && display === Controls.AbstractButton.IconOnly
-                    Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    Controls.ToolTip.visible: (hovered || visualFocus || savedHold.held) && display === Controls.AbstractButton.IconOnly
+                    Controls.ToolTip.delay: savedHold.held ? 0 : Kirigami.Units.toolTipDelay
                     // Not a stop of Tab, which goes from the facet list to the pane: Down from the last facet and Up from here are the keys
                     focusPolicy: Qt.ClickFocus
                     onClicked: savedFilters.open()
@@ -1014,6 +1023,11 @@ Kirigami.Dialog {
                     Keys.onReturnPressed: savedFilters.open()
                     Keys.onEnterPressed: savedFilters.open()
                     Keys.onShortcutOverride: event => dialog.keepEscape(event)
+
+                    ButtonHold {
+                        id: savedHold
+                        named: savedButton.display === Controls.AbstractButton.IconOnly
+                    }
                 }
             }
 

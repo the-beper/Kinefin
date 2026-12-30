@@ -248,9 +248,13 @@ Controls.ItemDelegate {
             // The tooltip keeps the short text: a screen reader hears which item the button belongs to
             Accessible.name: KI18n.i18n("More Actions for %1", row.name)
             Controls.ToolTip.text: text
-            Controls.ToolTip.visible: hovered
-            Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+            Controls.ToolTip.visible: hovered || menuHold.held
+            Controls.ToolTip.delay: menuHold.held ? 0 : Kirigami.Units.toolTipDelay
             onClicked: row.openMenu(0, 0, listRowMenuButton)
+
+            ButtonHold {
+                id: menuHold
+            }
         }
     }
 }

@@ -72,9 +72,13 @@ Flow {
                     text: KI18n.i18n("Remove this filter")
                     Accessible.name: KI18n.i18nc("accessible name of the button that removes one filter, %1 is the filter", "Remove the filter %1", chip.modelData.label)
                     Controls.ToolTip.text: text
-                    Controls.ToolTip.visible: hovered || visualFocus
-                    Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    Controls.ToolTip.visible: hovered || visualFocus || removeHold.held
+                    Controls.ToolTip.delay: removeHold.held ? 0 : Kirigami.Units.toolTipDelay
                     onClicked: bar.dialog.removeChip(chip.modelData)
+
+                    ButtonHold {
+                        id: removeHold
+                    }
                 }
             }
         }

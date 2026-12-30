@@ -20,8 +20,13 @@ Controls.Label {
         id: hover
     }
 
+    LabelHold {
+        id: hold
+    }
+
     PlainToolTip {
-        visible: label.truncated && hover.hovered
+        held: hold.held
+        visible: label.truncated && (hover.hovered || hold.held)
         text: label.text
     }
 }

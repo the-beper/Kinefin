@@ -1154,7 +1154,7 @@ Kirigami.Page {
                     text: KI18n.i18nc("@action:button", "Cast…")
                     Accessible.description: blockedByGroup ? Controls.ToolTip.text : ""
                     Controls.ToolTip.text: blockedByGroup ? KI18n.i18nc("@info:tooltip", "Not available while following a SyncPlay group") : text
-                    Controls.ToolTip.visible: (hovered || visualFocus) && (display === Controls.AbstractButton.IconOnly || blockedByGroup)
+                    Controls.ToolTip.visible: (hovered || visualFocus || held) && (display === Controls.AbstractButton.IconOnly || blockedByGroup)
                     onClicked: page.shell.castCurrent()
                 }
                 // The video in a window of its own; the mini player has no button here, it is an entry of More Actions and of the context menu, and Back leads to it as well
@@ -1165,7 +1165,7 @@ Kirigami.Page {
                     enabled: !page.player.casting
                     Accessible.description: page.player.casting ? Controls.ToolTip.text : ""
                     Controls.ToolTip.text: page.player.casting ? KI18n.i18nc("@info:tooltip", "Not available while casting") : text
-                    Controls.ToolTip.visible: (hovered || visualFocus) && (display === Controls.AbstractButton.IconOnly || page.player.casting)
+                    Controls.ToolTip.visible: (hovered || visualFocus || held) && (display === Controls.AbstractButton.IconOnly || page.player.casting)
                     onClicked: page.pictureInPicture()
                 }
             }
@@ -1454,9 +1454,13 @@ Kirigami.Page {
                         Accessible.name: page.showRemaining ? KI18n.i18nc("@action:button accessible name", "Remaining time %1", page.player.timeText(Math.max(0, page.player.durationTicks - page.player.positionTicks))) : KI18n.i18nc("@action:button accessible name", "Total time %1", page.player.timeText(page.player.durationTicks))
                         Accessible.description: Controls.ToolTip.text
                         Controls.ToolTip.text: page.showRemaining ? KI18n.i18nc("@info:tooltip", "Show total time") : KI18n.i18nc("@info:tooltip", "Show remaining time")
-                        Controls.ToolTip.visible: hovered || visualFocus
-                        Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        Controls.ToolTip.visible: hovered || visualFocus || timeHold.held
+                        Controls.ToolTip.delay: timeHold.held ? 0 : Kirigami.Units.toolTipDelay
                         onClicked: { page.showRemaining = !page.showRemaining; page.wakeChrome(); }
+
+                        ButtonHold {
+                            id: timeHold
+                        }
                     }
                     // The time button with its widest text, never shown: the style paints the text inside margins of its own, so only the style can say how wide that is
                     Controls.ToolButton {
@@ -1548,6 +1552,7 @@ Kirigami.Page {
                         Accessible.description: KI18n.i18nc("@info volume level", "Volume %1%", page.player.volume)
                         // The volume slider takes the tooltip's place beside the button (a deliberate HIG exception, see the architecture notes)
                         Controls.ToolTip.visible: (hovered || visualFocus) && !volumePopup.opened
+                        tipOnHold: false
                         onClicked: { page.player.toggleMute(); page.wakeChrome(); }
                         onPressAndHold: page.showVolume()
                         onHoveredChanged: hovered ? page.showVolume() : volumeCloser.restart()
@@ -1986,8 +1991,13 @@ Kirigami.Page {
                         color: queueRow.highlighted || queueRow.down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                     }
 
+                    ButtonHold {
+                        id: rowHold
+                        named: queueName.truncated
+                    }
                     PlainToolTip {
-                        visible: queueRow.hovered && queueName.truncated
+                        held: rowHold.held
+                        visible: (queueRow.hovered || rowHold.held) && queueName.truncated
                         text: queueRow.name
                     }
                 }
@@ -2003,6 +2013,7 @@ Kirigami.Page {
     // A button that stands alone on the top line, a box of the bars as high as the one of Back; its text is the tooltip when only the icon shows. The keys stay with the page: Tab reaches it
     component TopAction: Controls.Button {
         id: action
+        readonly property alias held: actionHold.held
 
         // The desktop style gives a button the colours of the Button set, the window's, as the other boxes have, are asked for again
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
@@ -2016,12 +2027,16 @@ Kirigami.Page {
         rightPadding: Kirigami.Units.largeSpacing
         topPadding: 0
         bottomPadding: 0
-        Controls.ToolTip.visible: display === Controls.AbstractButton.IconOnly && (hovered || visualFocus)
-        Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+        Controls.ToolTip.visible: display === Controls.AbstractButton.IconOnly && (hovered || visualFocus || held)
+        Controls.ToolTip.delay: held ? 0 : Kirigami.Units.toolTipDelay
         // The style draws the text and the icon in its own background: both are drawn here, with the box
         background: OsdBox {
             control: action
             showIcon: false
+        }
+        ButtonHold {
+            id: actionHold
+            named: action.display === Controls.AbstractButton.IconOnly
         }
         contentItem: RowLayout {
             spacing: Kirigami.Units.smallSpacing

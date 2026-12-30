@@ -113,9 +113,13 @@ Item {
         icon.name: Application.layoutDirection === Qt.RightToLeft ? "go-next" : "go-previous"
         display: QQC2.AbstractButton.IconOnly
         QQC2.ToolTip.text: text
-        QQC2.ToolTip.visible: hovered || visualFocus
-        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+        QQC2.ToolTip.visible: hovered || visualFocus || backHold.held
+        QQC2.ToolTip.delay: backHold.held ? 0 : Kirigami.Units.toolTipDelay
         onClicked: root.shell.pageStack.goBack()
+
+        ButtonHold {
+            id: backHold
+        }
     }
 
     RowLayout {
@@ -146,11 +150,16 @@ Item {
             Accessible.role: Accessible.ButtonMenu
             display: QQC2.AbstractButton.IconOnly
             QQC2.ToolTip.text: text
-            QQC2.ToolTip.visible: (hovered || visualFocus) && !mainMenu.shown
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            QQC2.ToolTip.visible: (hovered || visualFocus || menuHold.held) && !mainMenu.shown
+            QQC2.ToolTip.delay: menuHold.held ? 0 : Kirigami.Units.toolTipDelay
             // Down while pressed and while its menu shows, as the rail's entry; the menu marks where its entries lead while one of them shows
             down: pressed || root.mainMenuOpened || root.shell.markedSection === "settings"
             onClicked: root.openMainMenu()
+
+            ButtonHold {
+                id: menuHold
+                named: !mainMenu.shown
+            }
         }
     }
 

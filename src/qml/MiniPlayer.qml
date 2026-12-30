@@ -91,6 +91,7 @@ Item {
     component MiniButton: OsdButton {
         id: miniButton
         Controls.ToolTip.visible: false
+        tipOnHold: false
         property bool touchPress: false
         property bool shownAtPress: false
         signal activated
@@ -346,9 +347,13 @@ Item {
                     HoverHandler {
                         id: titleHover
                     }
+                    LabelHold {
+                        id: titleHold
+                    }
                     // Server text, cut at two fifths of the row: only where the title cannot move
                     PlainToolTip {
-                        visible: !titleBox.animated && titleLabel.truncated && titleHover.hovered
+                        held: titleHold.held
+                        visible: !titleBox.animated && titleLabel.truncated && (titleHover.hovered || titleHold.held)
                         text: titleLabel.text
                     }
                 }

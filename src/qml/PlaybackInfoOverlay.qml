@@ -268,8 +268,12 @@ Rectangle {
         icon.name: "window-close"
         text: KI18n.i18nc("@action:button", "Close Playback Info")
         Controls.ToolTip.text: text
-        Controls.ToolTip.visible: hovered || visualFocus
-        Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+        Controls.ToolTip.visible: hovered || visualFocus || closeHold.held
+        Controls.ToolTip.delay: closeHold.held ? 0 : Kirigami.Units.toolTipDelay
         onClicked: overlay.closeRequested()
+
+        ButtonHold {
+            id: closeHold
+        }
     }
 }

@@ -53,14 +53,20 @@ Controls.ItemDelegate {
     Accessible.name: accessibleLabel
     Accessible.description: [caption, locked ? lockedText : ""].filter(part => part.length > 0).join(" · ")
     Controls.ToolTip.text: lockedText
-    Controls.ToolTip.visible: hovered && locked && !menuButton.hovered && !editPictureButton.hovered && !nameLabel.truncated
+    Controls.ToolTip.visible: (hovered || tileHold.held) && locked && !menuButton.hovered && !editPictureButton.hovered && !nameLabel.truncated
+
+    ButtonHold {
+        id: tileHold
+        named: (tile.locked || nameLabel.truncated) && !menuButton.hovered && !editPictureButton.hovered
+    }
 
     // A name too long for its line shows whole here, with the lock's words when there is one; the name is server text
     PlainToolTip {
+        held: tileHold.held
         text: tile.locked ? tile.name + " · " + tile.lockedText : tile.name
-        visible: tile.hovered && nameLabel.truncated && !menuButton.hovered && !editPictureButton.hovered
+        visible: (tile.hovered || tileHold.held) && nameLabel.truncated && !menuButton.hovered && !editPictureButton.hovered
     }
-    Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+    Controls.ToolTip.delay: tileHold.held ? 0 : Kirigami.Units.toolTipDelay
 
     Controls.ToolButton {
         id: editPictureButton
@@ -87,8 +93,8 @@ Controls.ItemDelegate {
         text: KI18n.i18nc("@action:button", "Change Picture…")
         Accessible.name: KI18n.i18nc("@label %1 is a user name", "Change Picture of %1", tile.name)
         Controls.ToolTip.text: text
-        Controls.ToolTip.visible: hovered
-        Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+        Controls.ToolTip.visible: hovered || visualFocus || editHold.held
+        Controls.ToolTip.delay: editHold.held ? 0 : Kirigami.Units.toolTipDelay
         onClicked: tile.editPictureRequested()
         Keys.onReturnPressed: tile.editPictureRequested()
         Keys.onEnterPressed: tile.editPictureRequested()
@@ -96,6 +102,10 @@ Controls.ItemDelegate {
         Keys.onEscapePressed: tile.pencilLeft()
         Keys.onBacktabPressed: tile.pencilLeft()
         Keys.onTabPressed: tile.pencilTabbed()
+
+        ButtonHold {
+            id: editHold
+        }
     }
 
     TapHandler {
@@ -199,9 +209,13 @@ Controls.ItemDelegate {
                 // The tooltip keeps the short text: a screen reader hears which user the button belongs to
                 Accessible.name: KI18n.i18nc("@label %1 is a user name", "More Actions for %1", tile.name)
                 Controls.ToolTip.text: text
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Controls.ToolTip.visible: hovered || menuHold.held
+                Controls.ToolTip.delay: menuHold.held ? 0 : Kirigami.Units.toolTipDelay
                 onClicked: tile.menuRequested(0, 0, menuButton)
+
+                ButtonHold {
+                    id: menuHold
+                }
             }
         }
 

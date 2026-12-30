@@ -654,9 +654,13 @@ Controls.ItemDelegate {
                 // No text either: with no icon the style would paint it, elided to a row of dots. The tooltip has the short text, a screen reader hears which card the button belongs to
                 Accessible.name: KI18n.i18n("More Actions for %1", card.name)
                 Controls.ToolTip.text: KI18n.i18n("More Actions")
-                Controls.ToolTip.visible: hovered
-                Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Controls.ToolTip.visible: hovered || menuHold.held
+                Controls.ToolTip.delay: menuHold.held ? 0 : Kirigami.Units.toolTipDelay
                 onClicked: card.openMenu(0, 0, menuButton)
+
+                ButtonHold {
+                    id: menuHold
+                }
             }
         }
 

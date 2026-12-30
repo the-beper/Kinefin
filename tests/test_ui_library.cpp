@@ -3490,6 +3490,19 @@ class TestUiLibrary : public UiTestCase {
         QTRY_VERIFY2(selector->width() <= cap + 1,
                      qPrintable(QStringLiteral("selector is %1 wide").arg(selector->width())));
         QTRY_VERIFY(selector->width() < ui.window->width() / 2);
+        // The box is named after its label and describes the whole name, which the keyboard focus shows in a tooltip
+        const QString name = selector->property("shownText").toString();
+        QCOMPARE(accessibleNameOf(selector), QStringLiteral("Library"));
+        QCOMPARE(QQmlProperty(selector, QStringLiteral("Accessible.description"), qmlContext(selector)).read().toString(), name);
+        QObject *tip = nullptr;
+        for (QObject *child : selector->children()) {
+            if (child->inherits("QQuickToolTip") && child->property("text").toString() == name)
+                tip = child;
+        }
+        QVERIFY(tip);
+        QVERIFY(ui.pointerLeaves());
+        selector->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(tip->property("visible").toBool());
     }
 
     // Search is the popup's at every width: a tab has no field of its own (a Compact window had one under its toolbar), and what is typed in the popup never reaches the list of a tab

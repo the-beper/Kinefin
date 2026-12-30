@@ -172,8 +172,13 @@ Kirigami.ScrollablePage {
                 Spatial.reveal(actionButton);
         }
 
+        ButtonHold {
+            id: actionHold
+            named: actionButton.display === Controls.AbstractButton.IconOnly && actionButton.text.length > 0
+        }
         PlainToolTip {
-            visible: (actionButton.hovered || actionButton.visualFocus) && actionButton.display === Controls.AbstractButton.IconOnly && actionButton.text.length > 0
+            held: actionHold.held
+            visible: (actionButton.hovered || actionButton.visualFocus || actionHold.held) && actionButton.display === Controls.AbstractButton.IconOnly && actionButton.text.length > 0
             text: actionButton.text
         }
     }
@@ -187,8 +192,13 @@ Kirigami.ScrollablePage {
                 Spatial.reveal(iconButton);
         }
 
+        ButtonHold {
+            id: iconHold
+            named: iconButton.text.length > 0
+        }
         PlainToolTip {
-            visible: (iconButton.hovered || iconButton.visualFocus) && iconButton.text.length > 0
+            held: iconHold.held
+            visible: (iconButton.hovered || iconButton.visualFocus || iconHold.held) && iconButton.text.length > 0
             text: iconButton.text
         }
     }

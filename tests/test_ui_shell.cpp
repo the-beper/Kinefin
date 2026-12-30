@@ -118,6 +118,109 @@ class TestUiShell : public UiTestCase {
         QVERIFY(found);
     }
 
+    // A touch screen has no hover: a finger held on a button or on a name cut short shows its tooltip until it lifts, and the lift clicks nothing. A short tap, a mouse press held as long and a finger held on a button that shows no tooltip still click
+    void aHeldTouchShowsTheTooltipAndClicksNothing()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QQmlComponent component(&ui.engine);
+        component.setData("import QtQuick\nimport QtQuick.Controls as Controls\nimport org.kde.kinefin\n"
+                          "Window {\n"
+                          "    id: root\n"
+                          "    property int clicks: 0\n"
+                          "    property bool named: true\n"
+                          "    property int triggers: 0\n"
+                          "    property QtObject hold: buttonHold\n"
+                          "    property QtObject buttonTip: buttonTipItem\n"
+                          "    property QtObject labelTip: labelTipItem\n"
+                          "    width: 400\n"
+                          "    height: 200\n"
+                          "    visible: true\n"
+                          "    Controls.ToolButton {\n"
+                          "        id: button\n"
+                          "        x: 20; y: 80; width: 80; height: 40\n"
+                          "        text: \"Name\"\n"
+                          "        onClicked: root.clicks += 1\n"
+                          "        ButtonHold { id: buttonHold; named: root.named }\n"
+                          "        PlainToolTip { id: buttonTipItem; text: button.text; held: buttonHold.held; visible: (button.hovered || buttonHold.held) && root.named }\n"
+                          "    }\n"
+                          "    Controls.ToolButton {\n"
+                          "        x: 20; y: 140; width: 80; height: 40\n"
+                          "        action: Controls.Action { text: \"Act\"; onTriggered: root.triggers += 1 }\n"
+                          "        ButtonHold { named: false }\n"
+                          "    }\n"
+                          "    Controls.Label {\n"
+                          "        id: label\n"
+                          "        x: 200; y: 80; width: 60\n"
+                          "        elide: Text.ElideRight\n"
+                          "        text: \"A name far too long for its place\"\n"
+                          "        LabelHold { id: labelHold }\n"
+                          "        PlainToolTip { id: labelTipItem; text: label.text; held: labelHold.held; visible: labelHold.held && label.truncated }\n"
+                          "    }\n"
+                          "}",
+                          QUrl());
+        std::unique_ptr<QObject> created(component.create());
+        QVERIFY2(created, qPrintable(component.errorString()));
+        auto *window = qobject_cast<QWindow *>(created.get());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QObject *buttonTip = created->property("buttonTip").value<QObject *>();
+        QObject *labelTip = created->property("labelTip").value<QObject *>();
+        QVERIFY(buttonTip && labelTip);
+        const int hold = QGuiApplication::styleHints()->mousePressAndHoldInterval() + 300;
+        QPointingDevice *touch = QTest::createTouchDevice();
+        const QPoint onButton(60, 100);
+        const QPoint onLabel(230, 90);
+
+        QTest::touchEvent(window, touch).press(0, onButton);
+        QTest::qWait(hold);
+        QTRY_VERIFY(buttonTip->property("visible").toBool());
+        QTest::touchEvent(window, touch).release(0, onButton);
+        QTRY_VERIFY(!buttonTip->property("visible").toBool());
+        QTest::qWait(200);
+        QCOMPARE(created->property("clicks").toInt(), 0);
+
+        QTest::touchEvent(window, touch).press(0, onButton);
+        QTest::touchEvent(window, touch).release(0, onButton);
+        QTRY_COMPARE(created->property("clicks").toInt(), 1);
+
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, onButton);
+        QTest::qWait(hold);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, onButton);
+        QTRY_COMPARE(created->property("clicks").toInt(), 2);
+        QTest::mouseMove(window, QPoint(390, 190));
+        QTRY_VERIFY(!buttonTip->property("visible").toBool());
+
+        QVERIFY(created->setProperty("named", false));
+        QObject *buttonHold = created->property("hold").value<QObject *>();
+        QVERIFY(buttonHold);
+        QTest::touchEvent(window, touch).press(0, onButton);
+        QTest::qWait(hold);
+        QVERIFY(!buttonHold->property("held").toBool());
+        QTest::touchEvent(window, touch).release(0, onButton);
+        QTRY_COMPARE(created->property("clicks").toInt(), 3);
+
+        // A button with an action gets the action back, once
+        const QPoint onAction(60, 160);
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, onAction);
+        QTest::qWait(hold);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, onAction);
+        QTRY_COMPARE(created->property("triggers").toInt(), 1);
+        QTest::touchEvent(window, touch).press(0, onAction);
+        QTest::qWait(hold);
+        QTest::touchEvent(window, touch).release(0, onAction);
+        QTRY_COMPARE(created->property("triggers").toInt(), 2);
+        QTest::qWait(200);
+        QCOMPARE(created->property("triggers").toInt(), 2);
+
+        QTest::touchEvent(window, touch).press(0, onLabel);
+        QTest::qWait(hold);
+        QTRY_VERIFY(labelTip->property("visible").toBool());
+        QCOMPARE(labelTip->property("text").toString(), QStringLiteral("A name far too long for its place"));
+        QTest::touchEvent(window, touch).release(0, onLabel);
+        QTRY_VERIFY(!labelTip->property("visible").toBool());
+    }
+
     void aMessageBoxIsBuiltWhenItFirstShowsAndKept()
     {
         Ui ui(m_home->path());

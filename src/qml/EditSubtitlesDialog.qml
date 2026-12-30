@@ -176,8 +176,13 @@ Kirigami.Dialog {
                         width: list.width - list.barRoom
                         focusPolicy: Qt.NoFocus
 
+                        ButtonHold {
+                            id: rowHold
+                            named: trackLabelText.truncated
+                        }
                         PlainToolTip {
-                            visible: row.hovered && trackLabelText.truncated
+                            held: rowHold.held
+                            visible: (row.hovered || rowHold.held) && trackLabelText.truncated
                             text: trackLabelText.text
                         }
 
@@ -197,10 +202,14 @@ Kirigami.Dialog {
                                 icon.name: "edit-delete"
                                 display: Controls.AbstractButton.IconOnly
                                 Accessible.name: KI18n.i18nc("@action:button", "Delete subtitle %1", dialog.trackLabel(row.modelData))
-                                Controls.ToolTip.visible: hovered || visualFocus
+                                Controls.ToolTip.visible: hovered || visualFocus || deleteHold.held
                                 Controls.ToolTip.text: text
-                                Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                Controls.ToolTip.delay: deleteHold.held ? 0 : Kirigami.Units.toolTipDelay
                                 onClicked: dialog.confirmDelete(row.modelData)
+
+                                ButtonHold {
+                                    id: deleteHold
+                                }
                             }
                         }
                     }

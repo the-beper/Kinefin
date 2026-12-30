@@ -16,7 +16,11 @@ Controls.ToolButton {
     icon.name: Application.layoutDirection === Qt.RightToLeft ? "go-next" : "go-previous"
     display: Controls.AbstractButton.IconOnly
     Controls.ToolTip.text: text
-    Controls.ToolTip.visible: hovered || visualFocus
-    Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+    Controls.ToolTip.visible: hovered || visualFocus || backHold.held
+    Controls.ToolTip.delay: backHold.held ? 0 : Kirigami.Units.toolTipDelay
     onClicked: shell?.pageStack.goBack()
+
+    ButtonHold {
+        id: backHold
+    }
 }

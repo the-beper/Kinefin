@@ -361,9 +361,14 @@ Kirigami.Page {
                     id: networkNameHover
                 }
 
+                LabelHold {
+                    id: networkNameHold
+                }
+
                 // A long name is cut: the whole one shows under the pointer, as plain text
                 PlainToolTip {
-                    visible: networkNameLabel.truncated && networkNameHover.hovered
+                    held: networkNameHold.held
+                    visible: networkNameLabel.truncated && (networkNameHover.hovered || networkNameHold.held)
                     text: networkNameLabel.text
                 }
             }
@@ -689,8 +694,13 @@ Kirigami.Page {
                 }
                 display: page.wideShell && labelFits ? Controls.AbstractButton.TextBesideIcon : Controls.AbstractButton.IconOnly
                 Controls.ToolTip.text: text
-                Controls.ToolTip.visible: (hovered || visualFocus) && display === Controls.AbstractButton.IconOnly
-                Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Controls.ToolTip.visible: (hovered || visualFocus || returnToTopHold.held) && display === Controls.AbstractButton.IconOnly
+                Controls.ToolTip.delay: returnToTopHold.held ? 0 : Kirigami.Units.toolTipDelay
+
+                ButtonHold {
+                    id: returnToTopHold
+                    named: returnToTopButton.display === Controls.AbstractButton.IconOnly
+                }
             }
             // The button with its label, never shown: only the style can say how wide that is
             Controls.ToolButton {

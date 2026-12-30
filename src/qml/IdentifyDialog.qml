@@ -336,8 +336,13 @@ Kirigami.Dialog {
                             list.forceActiveFocus(Qt.MouseFocusReason);
                         }
 
+                        ButtonHold {
+                            id: rowHold
+                            named: resultName.truncated
+                        }
                         PlainToolTip {
-                            visible: row.hovered && resultName.truncated
+                            held: rowHold.held
+                            visible: (row.hovered || rowHold.held) && resultName.truncated
                             text: row.modelData.name
                         }
 

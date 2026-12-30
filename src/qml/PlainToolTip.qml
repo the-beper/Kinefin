@@ -5,7 +5,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Templates as T
 import org.kde.kirigami as Kirigami
 
-// A tooltip that shows its text as plain text: the style's own tooltip lets Qt guess the format, so server text (item, library, user and device names) that starts with a tag would be read as rich text, and it builds that label even when a replacement content item takes its place (Qt 6.12 requests the images of such a text as soon as it is set). It is therefore built on the template, with the look of the desktop style's tooltip (ToolTip.qml of qqc2-desktop-style 6.33). Declare it inside the control it belongs to and bind `visible` (for example `visible: hovered && label.truncated`); a control's own fixed text keeps the attached Controls.ToolTip
+// A tooltip that shows its text as plain text: the style's own tooltip lets Qt guess the format, so server text (item, library, user and device names) that starts with a tag would be read as rich text, and it builds that label even when a replacement content item takes its place (Qt 6.12 requests the images of such a text as soon as it is set). It is therefore built on the template, with the look of the desktop style's tooltip (ToolTip.qml of qqc2-desktop-style 6.33). Declare it inside the control it belongs to and bind `visible`, with the `held` of a ButtonHold or LabelHold for touch (for example `held: hold.held` and `visible: (hovered || hold.held) && label.truncated`); a control's own fixed text keeps the attached Controls.ToolTip
 T.ToolTip {
     id: tip
 
@@ -21,7 +21,9 @@ T.ToolTip {
 
     margins: 6
     padding: 6
-    delay: Kirigami.Units.toolTipDelay
+    // A press held on the control: the hold was the wait, so the tip shows at once
+    property bool held: false
+    delay: held ? 0 : Kirigami.Units.toolTipDelay
     timeout: -1
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent | T.Popup.CloseOnReleaseOutsideParent
 

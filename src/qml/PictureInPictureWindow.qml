@@ -525,7 +525,7 @@ Controls.ApplicationWindow {
                             Accessible.role: Accessible.ButtonMenu
                             icon.name: "audio-headphones"
                             text: KI18n.i18nc("@action:button audio tracks", "Audio")
-                            Controls.ToolTip.visible: (hovered || visualFocus) && !audioMenu.visible
+                            Controls.ToolTip.visible: (hovered || visualFocus || held) && !audioMenu.visible
                             enabled: (pip.player?.audioTracks?.length ?? 0) > 0 && !(pip.player?.casting ?? false)
                             onClicked: {
                                 pip.touched();
@@ -543,7 +543,7 @@ Controls.ApplicationWindow {
                             icon.name: "media-view-subtitles-symbolic"
                             text: KI18n.i18nc("@action:button subtitle tracks", "Subtitles")
                             // The tooltip gives way to the menu it opens
-                            Controls.ToolTip.visible: (hovered || visualFocus) && !subtitlesMenu.visible
+                            Controls.ToolTip.visible: (hovered || visualFocus || held) && !subtitlesMenu.visible
                             // Off and the tracks are all its menu holds: the other choices are the full player's
                             enabled: (pip.player?.subtitleTracks?.length ?? 0) > 0 && !(pip.player?.casting ?? false)
                             onClicked: {
@@ -561,7 +561,7 @@ Controls.ApplicationWindow {
                             Accessible.role: Accessible.ButtonMenu
                             icon.name: "speedometer-symbolic"
                             text: speedMenu.title
-                            Controls.ToolTip.visible: (hovered || visualFocus) && !speedMenu.visible
+                            Controls.ToolTip.visible: (hovered || visualFocus || held) && !speedMenu.visible
                             enabled: speedMenu.available
                             onClicked: {
                                 pip.touched();

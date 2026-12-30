@@ -190,7 +190,8 @@ Kirigami.ScrollablePage {
                             id: nameHover
                         }
                         PlainToolTip {
-                            visible: nameLabel.truncated && nameHover.hovered
+                            held: rowHold.held
+                            visible: nameLabel.truncated && (nameHover.hovered || rowHold.held)
                             text: nameLabel.text
                         }
                     }
@@ -223,9 +224,13 @@ Kirigami.ScrollablePage {
                     onActiveFocusChanged: if (activeFocus) list.currentIndex = row.index
                     Accessible.name: KI18n.i18nc("@action:button %1 is the series", "Edit Automatic Downloads of %1", row.shownName)
                     Controls.ToolTip.text: text
-                    Controls.ToolTip.visible: hovered || visualFocus
-                    Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    Controls.ToolTip.visible: hovered || visualFocus || editHold.held
+                    Controls.ToolTip.delay: editHold.held ? 0 : Kirigami.Units.toolTipDelay
                     onClicked: page.editRule(ruleModel.get(row.index))
+
+                    ButtonHold {
+                        id: editHold
+                    }
                 }
                 Controls.ToolButton {
                     objectName: "downloadRuleStop_" + row.seriesId
@@ -234,11 +239,20 @@ Kirigami.ScrollablePage {
                     display: Controls.AbstractButton.IconOnly
                     Accessible.name: KI18n.i18nc("@action:button %1 is the series", "Stop Automatic Downloads of %1", row.shownName)
                     Controls.ToolTip.text: text
-                    Controls.ToolTip.visible: hovered || visualFocus
-                    Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    Controls.ToolTip.visible: hovered || visualFocus || stopHold.held
+                    Controls.ToolTip.delay: stopHold.held ? 0 : Kirigami.Units.toolTipDelay
                     onActiveFocusChanged: if (activeFocus) list.currentIndex = row.index
                     onClicked: page.stopRule(row)
+
+                    ButtonHold {
+                        id: stopHold
+                    }
                 }
+            }
+
+            ButtonHold {
+                id: rowHold
+                named: nameLabel.truncated
             }
         }
 

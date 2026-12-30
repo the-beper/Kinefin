@@ -897,8 +897,12 @@ Kirigami.ScrollablePage {
         HoverHandler {
             id: valueHover
         }
+        LabelHold {
+            id: valueHold
+        }
         PlainToolTip {
-            visible: valueHover.hovered && value.truncated
+            held: valueHold.held
+            visible: (valueHover.hovered || valueHold.held) && value.truncated
             text: value.text
         }
     }

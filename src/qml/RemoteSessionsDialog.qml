@@ -787,9 +787,13 @@ Kirigami.Dialog {
                             Accessible.name: text
                             onClicked: dialog.openItem(deviceFrame.itemId)
 
+                            ButtonHold {
+                                id: coverHold
+                            }
                             // The title is the server's text: the style's tooltip would let Qt guess its format
                             PlainToolTip {
-                                visible: coverButton.hovered || coverButton.visualFocus
+                                held: coverHold.held
+                                visible: coverButton.hovered || coverButton.visualFocus || coverHold.held
                                 text: coverButton.text
                             }
 
@@ -895,9 +899,14 @@ Kirigami.Dialog {
                                     down: pressed || (sessionMenu.showing && sessionMenu.row === deviceFrame)
                                     Accessible.name: KI18n.i18nc("@action:button %1 device", "More Controls for %1", deviceFrame.shownName)
                                     QQC2.ToolTip.text: text
-                                    QQC2.ToolTip.visible: (hovered || visualFocus) && !sessionMenu.showing
-                                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                    QQC2.ToolTip.visible: (hovered || visualFocus || moreHold.held) && !sessionMenu.showing
+                                    QQC2.ToolTip.delay: moreHold.held ? 0 : Kirigami.Units.toolTipDelay
                                     onClicked: deviceFrame.openMenu()
+
+                                    ButtonHold {
+                                        id: moreHold
+                                        named: !sessionMenu.showing
+                                    }
                                 }
                             }
                             QQC2.Label {
@@ -975,9 +984,13 @@ Kirigami.Dialog {
                                         display: QQC2.AbstractButton.IconOnly
                                         Accessible.name: KI18n.i18nc("@action:button %1 device", "Previous Episode on %1", deviceFrame.shownName)
                                         QQC2.ToolTip.text: text
-                                        QQC2.ToolTip.visible: hovered || visualFocus
-                                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                        QQC2.ToolTip.visible: hovered || visualFocus || previousHold.held
+                                        QQC2.ToolTip.delay: previousHold.held ? 0 : Kirigami.Units.toolTipDelay
                                         onClicked: dialog.remote.control(deviceFrame.sessionId, "PreviousTrack")
+
+                                        ButtonHold {
+                                            id: previousHold
+                                        }
                                     }
                                     QQC2.Button {
                                         id: pauseButton
@@ -989,9 +1002,13 @@ Kirigami.Dialog {
                                             ? KI18n.i18nc("@action:button %1 device", "Resume %1", deviceFrame.shownName)
                                             : KI18n.i18nc("@action:button %1 device", "Pause %1", deviceFrame.shownName)
                                         QQC2.ToolTip.text: text
-                                        QQC2.ToolTip.visible: hovered || visualFocus
-                                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                        QQC2.ToolTip.visible: hovered || visualFocus || pauseHold.held
+                                        QQC2.ToolTip.delay: pauseHold.held ? 0 : Kirigami.Units.toolTipDelay
                                         onClicked: dialog.remote.control(deviceFrame.sessionId, deviceFrame.paused ? "Unpause" : "Pause")
+
+                                        ButtonHold {
+                                            id: pauseHold
+                                        }
                                     }
                                     QQC2.Button {
                                         objectName: "remoteStopButton"
@@ -1000,9 +1017,13 @@ Kirigami.Dialog {
                                         display: QQC2.AbstractButton.IconOnly
                                         Accessible.name: KI18n.i18nc("@action:button %1 device", "Stop %1", deviceFrame.shownName)
                                         QQC2.ToolTip.text: text
-                                        QQC2.ToolTip.visible: hovered || visualFocus
-                                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                        QQC2.ToolTip.visible: hovered || visualFocus || stopHold.held
+                                        QQC2.ToolTip.delay: stopHold.held ? 0 : Kirigami.Units.toolTipDelay
                                         onClicked: dialog.remote.control(deviceFrame.sessionId, "Stop")
+
+                                        ButtonHold {
+                                            id: stopHold
+                                        }
                                     }
                                 }
                                 QQC2.ToolButton {
@@ -1014,9 +1035,13 @@ Kirigami.Dialog {
                                     display: QQC2.AbstractButton.IconOnly
                                     Accessible.name: KI18n.i18nc("@action:button %1 device", "Playback Info for %1", deviceFrame.shownName)
                                     QQC2.ToolTip.text: text
-                                    QQC2.ToolTip.visible: hovered || visualFocus
-                                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                    QQC2.ToolTip.visible: hovered || visualFocus || infoHold.held
+                                    QQC2.ToolTip.delay: infoHold.held ? 0 : Kirigami.Units.toolTipDelay
                                     onClicked: infoPopup.toggleFor(deviceFrame, infoButton)
+
+                                    ButtonHold {
+                                        id: infoHold
+                                    }
                                 }
                             }
                             // Where it plays: a drag seeks on release, a key step once the keys rest for half a second

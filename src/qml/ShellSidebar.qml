@@ -368,11 +368,12 @@ Item {
         Accessible.name: entryLabel
         Keys.onReturnPressed: animateClick()
         Keys.onEnterPressed: animateClick()
-        // A touch has no hover: a press held on an entry names it in the tooltip until the finger lifts, and chooses nothing
-        property bool held: false
-        onPressAndHold: held = true
-        onReleased: held = false
-        onCanceled: held = false
+        // A touch has no hover: a finger held on an entry names it in the tooltip until it lifts, and chooses nothing
+        readonly property alias held: entryHold.held
+        ButtonHold {
+            id: entryHold
+            named: !tab.labelled && tab.railTipNeeded && !tab.opened
+        }
 
         TextMetrics {
             id: labelMetrics
@@ -384,6 +385,7 @@ Item {
         readonly property bool railTipNeeded: compact || text.length === 0 || entryText.truncated || badgeCount > 0 || stateText.length > 0
         PlainToolTip {
             text: tab.entryLabel
+            held: tab.held
             visible: !tab.labelled && tab.railTipNeeded && (tab.hovered || tab.visualFocus || tab.held) && !tab.opened
             x: tab.mirrored ? -width - Kirigami.Units.smallSpacing : tab.width + Kirigami.Units.smallSpacing
             y: Math.round((tab.height - height) / 2)
