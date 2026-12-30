@@ -124,41 +124,44 @@ class TestUiShell : public UiTestCase {
         Ui ui(m_home->path());
         QVERIFY(ui.load());
         QQmlComponent component(&ui.engine);
-        component.setData("import QtQuick\nimport QtQuick.Controls as Controls\nimport org.kde.kinefin\n"
-                          "Window {\n"
-                          "    id: root\n"
-                          "    property int clicks: 0\n"
-                          "    property bool named: true\n"
-                          "    property int triggers: 0\n"
-                          "    property QtObject hold: buttonHold\n"
-                          "    property QtObject buttonTip: buttonTipItem\n"
-                          "    property QtObject labelTip: labelTipItem\n"
-                          "    width: 400\n"
-                          "    height: 200\n"
-                          "    visible: true\n"
-                          "    Controls.ToolButton {\n"
-                          "        id: button\n"
-                          "        x: 20; y: 80; width: 80; height: 40\n"
-                          "        text: \"Name\"\n"
-                          "        onClicked: root.clicks += 1\n"
-                          "        ButtonHold { id: buttonHold; named: root.named }\n"
-                          "        PlainToolTip { id: buttonTipItem; text: button.text; held: buttonHold.held; visible: (button.hovered || buttonHold.held) && root.named }\n"
-                          "    }\n"
-                          "    Controls.ToolButton {\n"
-                          "        x: 20; y: 140; width: 80; height: 40\n"
-                          "        action: Controls.Action { text: \"Act\"; onTriggered: root.triggers += 1 }\n"
-                          "        ButtonHold { named: false }\n"
-                          "    }\n"
-                          "    Controls.Label {\n"
-                          "        id: label\n"
-                          "        x: 200; y: 80; width: 60\n"
-                          "        elide: Text.ElideRight\n"
-                          "        text: \"A name far too long for its place\"\n"
-                          "        LabelHold { id: labelHold }\n"
-                          "        PlainToolTip { id: labelTipItem; text: label.text; held: labelHold.held; visible: labelHold.held && label.truncated }\n"
-                          "    }\n"
-                          "}",
-                          QUrl());
+        component.setData(
+            "import QtQuick\nimport QtQuick.Controls as Controls\nimport org.kde.kinefin\n"
+            "Window {\n"
+            "    id: root\n"
+            "    property int clicks: 0\n"
+            "    property bool named: true\n"
+            "    property int triggers: 0\n"
+            "    property QtObject hold: buttonHold\n"
+            "    property QtObject buttonTip: buttonTipItem\n"
+            "    property QtObject labelTip: labelTipItem\n"
+            "    width: 400\n"
+            "    height: 200\n"
+            "    visible: true\n"
+            "    Controls.ToolButton {\n"
+            "        id: button\n"
+            "        x: 20; y: 80; width: 80; height: 40\n"
+            "        text: \"Name\"\n"
+            "        onClicked: root.clicks += 1\n"
+            "        ButtonHold { id: buttonHold; named: root.named }\n"
+            "        PlainToolTip { id: buttonTipItem; text: button.text; held: buttonHold.held; "
+            "visible: (button.hovered || buttonHold.held) && root.named }\n"
+            "    }\n"
+            "    Controls.ToolButton {\n"
+            "        x: 20; y: 140; width: 80; height: 40\n"
+            "        action: Controls.Action { text: \"Act\"; onTriggered: root.triggers += 1 }\n"
+            "        ButtonHold { named: false }\n"
+            "    }\n"
+            "    Controls.Label {\n"
+            "        id: label\n"
+            "        x: 200; y: 80; width: 60\n"
+            "        elide: Text.ElideRight\n"
+            "        text: \"A name far too long for its place\"\n"
+            "        LabelHold { id: labelHold }\n"
+            "        PlainToolTip { id: labelTipItem; text: label.text; held: labelHold.held; "
+            "visible: labelHold.held && label.truncated }\n"
+            "    }\n"
+            "}",
+            QUrl());
         std::unique_ptr<QObject> created(component.create());
         QVERIFY2(created, qPrintable(component.errorString()));
         auto *window = qobject_cast<QWindow *>(created.get());
@@ -216,7 +219,8 @@ class TestUiShell : public UiTestCase {
         QTest::touchEvent(window, touch).press(0, onLabel);
         QTest::qWait(hold);
         QTRY_VERIFY(labelTip->property("visible").toBool());
-        QCOMPARE(labelTip->property("text").toString(), QStringLiteral("A name far too long for its place"));
+        QCOMPARE(labelTip->property("text").toString(),
+                 QStringLiteral("A name far too long for its place"));
         QTest::touchEvent(window, touch).release(0, onLabel);
         QTRY_VERIFY(!labelTip->property("visible").toBool());
     }

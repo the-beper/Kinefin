@@ -3493,7 +3493,11 @@ class TestUiLibrary : public UiTestCase {
         // The box is named after its label and describes the whole name, which the keyboard focus shows in a tooltip
         const QString name = selector->property("shownText").toString();
         QCOMPARE(accessibleNameOf(selector), QStringLiteral("Library"));
-        QCOMPARE(QQmlProperty(selector, QStringLiteral("Accessible.description"), qmlContext(selector)).read().toString(), name);
+        QCOMPARE(
+            QQmlProperty(selector, QStringLiteral("Accessible.description"), qmlContext(selector))
+                .read()
+                .toString(),
+            name);
         QObject *tip = nullptr;
         for (QObject *child : selector->children()) {
             if (child->inherits("QQuickToolTip") && child->property("text").toString() == name)
