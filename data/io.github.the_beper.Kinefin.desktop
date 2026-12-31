@@ -17,3 +17,4 @@ SingleMainWindow=true
 StartupNotify=true
 StartupWMClass=io.github.the_beper.Kinefin
 X-KDE-StartupNotify=true
+X-KDE-FormFactors=desktop;mediacenter;

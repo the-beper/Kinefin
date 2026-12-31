@@ -100,7 +100,17 @@ Loader {
             enabled: !row.disabled && !row.hdrUnavailable
             Accessible.name: row.accessibleLabel
             text: row.label
-            description: row.hdrUnavailable ? row.hdrOutput.unavailableReason : row.key === "uiScale" ? KI18n.i18n("Takes effect the next time Kinefin starts") : ""
+            description: {
+                if (row.hdrUnavailable)
+                    return row.hdrOutput.unavailableReason;
+                switch (row.key) {
+                case "uiScale":
+                    return KI18n.i18n("Takes effect the next time Kinefin starts");
+                case "layout":
+                    return KI18n.i18n("Auto uses the TV layout in Plasma Bigscreen. In the TV layout the arrow keys move the focus by position. Takes effect the next time Kinefin starts");
+                }
+                return "";
+            }
             model: row.options
             textRole: "text"
             valueRole: "value"

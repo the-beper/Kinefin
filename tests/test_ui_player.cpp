@@ -4985,6 +4985,91 @@ class TestUiPlayer : public UiTestCase {
         QVERIFY(!stub.paused);
     }
 
+    void realMediaKeysControlThePlayer_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::newRow("full player") << QStringLiteral("full");
+        QTest::newRow("mini player") << QStringLiteral("mini");
+        QTest::newRow("picture in picture") << QStringLiteral("pip");
+    }
+
+    // The media keys of a remote (Media Play toggles, Media Pause only pauses, Rewind and Fast Forward skip by the web client's lengths) act once per press, in the full player, in the mini player and in the picture-in-picture window
+    void realMediaKeysControlThePlayer()
+    {
+        QFETCH(QString, mode);
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        // The window the keys are sent to
+        QWindow *target = ui.window;
+        if (mode == QLatin1String("mini")) {
+            QVERIFY(openMiniPlayer(ui, stub));
+        } else if (mode == QLatin1String("pip")) {
+            QQuickWindow *pip = openPictureInPicture(ui, stub);
+            QVERIFY(pip);
+            target = pip;
+        } else {
+            QQuickItem *page = openPlayer(ui, stub);
+            QVERIFY(page);
+            page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+                ->setProperty("interval", 600000);
+        }
+        const auto press = [&](Qt::Key key) {
+            stub.calls.clear();
+            RealKeys::click(target, key);
+            return stub.calls;
+        };
+        QVERIFY(!stub.paused);
+        QCOMPARE(press(Qt::Key_MediaPlay), QStringList{QStringLiteral("togglePause")});
+        QVERIFY(stub.paused);
+        QCOMPARE(press(Qt::Key_MediaPlay), QStringList{QStringLiteral("togglePause")});
+        QVERIFY(!stub.paused);
+        QCOMPARE(press(Qt::Key_MediaPause), QStringList{QStringLiteral("pause")});
+        QVERIFY(stub.paused);
+        // Pause never resumes
+        QVERIFY2(press(Qt::Key_MediaPause).isEmpty(), "a second pause must do nothing");
+        QVERIFY(stub.paused);
+        stub.resume();
+        QCOMPARE(press(Qt::Key_AudioRewind), QStringList{QStringLiteral("seekRelative -10")});
+        QCOMPARE(press(Qt::Key_AudioForward), QStringList{QStringLiteral("seekRelative 30")});
+        // A held key acts once, with its first press
+        stub.calls.clear();
+        for (const Qt::Key key :
+             {Qt::Key_MediaPlay, Qt::Key_MediaPause, Qt::Key_AudioRewind, Qt::Key_AudioForward})
+            RealKeys::held(target, key);
+        QVERIFY2(stub.calls.isEmpty(), qPrintable(stub.calls.join(QLatin1Char(','))));
+    }
+
+    // The Subtitle key of a remote opens the Subtitles menu, as its button does
+    void realSubtitleKeyOpensTheSubtitlesMenu()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        QObject *menu = ui.popup(QStringLiteral("playerSubtitlesMenu"));
+        QVERIFY(menu);
+        QVERIFY(!menu->property("visible").toBool());
+        RealKeys::click(ui.window, Qt::Key_Subtitle);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(Ui::closeMenu(menu));
+        // Not while casting, where the button is disabled
+        stub.casting = true;
+        Q_EMIT stub.changed();
+        RealKeys::click(ui.window, Qt::Key_Subtitle);
+        QTest::qWait(200);
+        QVERIFY(!menu->property("visible").toBool());
+    }
+
     // Home goes to the start and a digit, on the top row or the keypad, to that many tenths of the item, where the timeline could seek; End does nothing, Ctrl+0 still clears the audio delay, and a held key seeks no more
     void playerHomeAndDigitsSeekToAPartOfTheItem()
     {

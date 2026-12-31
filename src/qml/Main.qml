@@ -28,6 +28,8 @@ Kirigami.ApplicationWindow {
     property var gamepad: null
     // "fullscreen" or "windowed" when a command line flag decides this run; empty to follow the setting. Changing the setting from the Settings page ends the override
     property string startupWindowMode: ""
+    // "tv" or "desktop": the layout this run started with, resolved before the application object exists
+    property string startupLayout: "desktop"
     // "settings" or "about": the Settings page or the About dialog to open right after the shell loads (the smoke test uses it to render what needs no server)
     property string startupPage: ""
     // What About names this build: a development build's time, else empty for the version

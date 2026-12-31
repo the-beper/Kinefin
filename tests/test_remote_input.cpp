@@ -499,6 +499,28 @@ class TestRemoteInput : public QObject {
         QVERIFY(m_actions.isEmpty());
     }
 
+    // What InputFilter turns the real keys of a remote into: every one is a keycode of the table, and a command reaches the shell with no window to take it
+    void theKeycodesOfTheRealKeysAreDispatched()
+    {
+        auto server = startServer();
+        QVERIFY(server);
+        m_actions.clear();
+        for (const char *keycode : {"playpause", "pause", "rewind", "fastforward", "back"}) {
+            QVERIFY2(server->dispatchKeycode(QString::fromLatin1(keycode)), keycode);
+            QCOMPARE(m_actions.constLast(), QString::fromLatin1(keycode));
+        }
+        QCOMPARE(m_actions.size(), 5);
+
+        KeyWindow window;
+        server->setWindow(&window);
+        // Menu is the Menu key of Keys.onMenuPressed, the arrows keep the held key's repeat flag
+        QVERIFY(server->dispatchKeycode(QStringLiteral("menu")));
+        QVERIFY(server->dispatchKeycode(QStringLiteral("left"), true));
+        QCOMPARE(window.presses, (QList<int>{Qt::Key_Menu, Qt::Key_Left}));
+        QCOMPARE(window.repeats, (QList<bool>{false, true}));
+        QCOMPARE(m_actions.size(), 5);
+    }
+
     void backFallsBackWhenEscapeIsIgnored()
     {
         KeyWindow window;

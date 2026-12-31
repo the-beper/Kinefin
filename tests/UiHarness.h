@@ -11,6 +11,7 @@
 #include "app/ConnectionController.h"
 #include "app/HdrOutput.h"
 #include "app/ImageNetworkFactory.h"
+#include "app/InputFilter.h"
 #include "app/PipSurface.h"
 #include "downloads/DownloadStore.h"
 #include "imagecache/ImageOrigin.h"
@@ -296,7 +297,8 @@ struct Ui {
              {QStringLiteral("settings"), QVariant::fromValue(&settings)},
              {QStringLiteral("syncPlay"), QVariant::fromValue(&syncPlay)},
              {QStringLiteral("themeMedia"), QVariant::fromValue(&themeMedia)},
-             {QStringLiteral("startupWindowMode"), QStringLiteral("windowed")}});
+             {QStringLiteral("startupWindowMode"), QStringLiteral("windowed")},
+             {QStringLiteral("startupLayout"), QStringLiteral("desktop")}});
         engine.loadFromModule(QStringLiteral("org.kde.kinefin"), QStringLiteral("Main"));
         if (engine.rootObjects().isEmpty())
             return false;
@@ -3947,6 +3949,48 @@ inline bool attach(Ui &ui, const char *property, QObject *object)
     return ui.engine.rootObjects().constFirst()->setProperty(
         property, QVariant::fromValue<QObject *>(object));
 }
+
+// The application-wide key routing of src/main.cpp for one test: a real remote-control server on the window, the shell's `remoteInput`, and the InputFilter on the application. Keys sent with QTest::keyClick are spontaneous and go through the shortcut map as the window system's do. Declare it after the Ui, so the filter is gone before the window
+struct RealKeys {
+    explicit RealKeys(Ui &ui, bool tvLayout = false)
+        : remote(QString(), QStringLiteral("test")), m_ui(&ui)
+    {
+        remote.setWindow(ui.window);
+        filter.setRemoteInput(&remote);
+        filter.setTvLayout(tvLayout);
+        qApp->installEventFilter(&filter);
+        attached = attach(ui, "remoteInput", &remote);
+    }
+    ~RealKeys()
+    {
+        qApp->removeEventFilter(&filter);
+        // The shell must not keep a server that is about to go
+        if (attached)
+            attach(*m_ui, "remoteInput", nullptr);
+    }
+
+    // QTest::keyClick warns about a key with no ASCII text (Menu, Cancel, the media keys), and any warning fails a UI test
+    static void click(QWindow *window, Qt::Key key,
+                      Qt::KeyboardModifiers modifiers = Qt::NoModifier)
+    {
+        QTest::sendKeyEvent(QTest::Click, window, key, QString(), modifiers);
+    }
+
+    // A press of the key that repeats, as a held key sends it, then its release
+    static void held(QWindow *window, Qt::Key key, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
+    {
+        qt_handleKeyEvent(window, QEvent::KeyPress, key, modifiers, QString(), true);
+        qt_handleKeyEvent(window, QEvent::KeyRelease, key, modifiers, QString(), true);
+        qApp->processEvents();
+    }
+
+    Kinefin::RemoteInputServer remote;
+    Kinefin::InputFilter filter;
+    bool attached = false;
+
+  private:
+    Ui *m_ui;
+};
 
 // True while the middle-click autoscroll shows its overlay
 inline bool autoScrolling(const Ui &ui)

@@ -374,6 +374,10 @@
     <control>keyboard</control>
     <control>pointing</control>
   </recommends>
+  <supports>
+    <control>gamepad</control>
+    <control>tv-remote</control>
+  </supports>
   <provides>
     <binary>kinefin</binary>
     <mediatype>x-scheme-handler/jellyfin</mediatype>

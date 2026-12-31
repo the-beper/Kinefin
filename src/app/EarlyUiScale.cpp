@@ -20,6 +20,9 @@ const QString kGeneral = QStringLiteral("General");
 const QString kVersion = QStringLiteral("version");
 const QString kMain = QStringLiteral("main");
 const QString kUiScale = QStringLiteral("uiScale");
+const QString kLayout = QStringLiteral("layout");
+const QString kTv = QStringLiteral("tv");
+const QString kDesktop = QStringLiteral("desktop");
 
 // The last value of `--name value` or `--name=value`, as QCommandLineParser takes it; what follows a lone `--` is not an option
 std::optional<QString> optionValue(const QStringList &arguments, const QString &name)
@@ -55,22 +58,63 @@ QString settingsPathForRun(const QStringList &arguments)
     setProfileRoot(previousRoot);
     return path;
 }
+
+// The raw text stored under `main.<key>` in the profile of this run, or nothing when there is no readable file of a supported format
+std::optional<QString> storedMainValue(const QStringList &arguments, const QString &key)
+{
+    const QString path = settingsPathForRun(arguments);
+    if (path.isEmpty() || !QFileInfo(path).isFile())
+        return std::nullopt;
+    KConfig config(path, KConfig::SimpleConfig);
+    // The same rule as ClientSettings: a file of a newer format is not read
+    const int version = config.group(kGeneral).readEntry(kVersion, ClientSettings::kFormatVersion);
+    if (version > ClientSettings::kFormatVersion)
+        return std::nullopt;
+    return config.group(kMain).readEntry(key, QString());
+}
+
+// The last of `--tv` and `--desktop` before a lone `--`, or empty when neither is there
+QString layoutFlag(const QStringList &arguments)
+{
+    QString flag;
+    for (const QString &argument : arguments) {
+        if (argument == QLatin1String("--"))
+            break;
+        if (argument == QLatin1String("--tv"))
+            flag = kTv;
+        else if (argument == QLatin1String("--desktop"))
+            flag = kDesktop;
+    }
+    return flag;
+}
 } // namespace
 
 int startupUiScalePercent(const QStringList &arguments)
 {
     const SettingDefinition *definition = findSetting(kMain, kUiScale);
     const int fallback = definition->defaultValue.toInt();
-    const QString path = settingsPathForRun(arguments);
-    if (path.isEmpty() || !QFileInfo(path).isFile())
-        return fallback;
-    KConfig config(path, KConfig::SimpleConfig);
-    // The same rule as ClientSettings: a file of a newer format is not read
-    const int version = config.group(kGeneral).readEntry(kVersion, ClientSettings::kFormatVersion);
-    if (version > ClientSettings::kFormatVersion)
+    const auto stored = storedMainValue(arguments, kUiScale);
+    if (!stored)
         return fallback;
     bool ok = false;
-    const int percent = config.group(kMain).readEntry(kUiScale, QString()).toInt(&ok);
+    const int percent = stored->toInt(&ok);
     return ok && validatedSettingValue(*definition, percent).isValid() ? percent : fallback;
+}
+
+bool startupTvLayout(const QStringList &arguments)
+{
+    const QString flag = layoutFlag(arguments);
+    if (!flag.isEmpty())
+        return flag == kTv;
+    const SettingDefinition *definition = findSetting(kMain, kLayout);
+    QString layout = definition->defaultValue.toString();
+    if (const auto stored = storedMainValue(arguments, kLayout);
+        stored && validatedSettingValue(*definition, *stored).isValid())
+        layout = *stored;
+    if (layout != QLatin1String("auto"))
+        return layout == kTv;
+    return qEnvironmentVariable("PLASMA_PLATFORM")
+        .split(QLatin1Char(':'))
+        .contains(QLatin1String("mediacenter"));
 }
 } // namespace Kinefin

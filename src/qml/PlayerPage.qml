@@ -357,7 +357,7 @@ Kirigami.Page {
         const speedStep = page.speedKeyStep(event);
         const digit = event.key >= Qt.Key_0 && event.key <= Qt.Key_9;
         // A held key repeats the seeks and the steps only: a toggle would flicker, and a jump to a place, an item or a speed would run on
-        if (event.isAutoRepeat && (speedStep !== 0 || digit || [Qt.Key_Space, Qt.Key_K, Qt.Key_Pause, Qt.Key_M, Qt.Key_F, Qt.Key_Home, Qt.Key_Menu].includes(event.key) || (shift && [Qt.Key_I, Qt.Key_L, Qt.Key_N, Qt.Key_P, Qt.Key_F10].includes(event.key)))) {
+        if (event.isAutoRepeat && (speedStep !== 0 || digit || [Qt.Key_Space, Qt.Key_K, Qt.Key_Pause, Qt.Key_Subtitle, Qt.Key_M, Qt.Key_F, Qt.Key_Home, Qt.Key_Menu].includes(event.key) || (shift && [Qt.Key_I, Qt.Key_L, Qt.Key_N, Qt.Key_P, Qt.Key_F10].includes(event.key)))) {
             event.accepted = true;
             return;
         }
@@ -379,6 +379,15 @@ Kirigami.Page {
             return;
         case Qt.Key_Pause:
             page.shell.playerAction("pause");
+            event.accepted = true;
+            return;
+        // The Subtitles key of a remote opens the Subtitles menu, as the button does
+        case Qt.Key_Subtitle:
+            if (page.player.casting)
+                return;
+            page.wakeChrome();
+            if (!page.menuOpen && !volumePopup.opened)
+                subtitlesMenu.open();
             event.accepted = true;
             return;
         case Qt.Key_M: page.playerAction("togglemute"); break;

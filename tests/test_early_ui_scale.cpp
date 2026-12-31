@@ -14,6 +14,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+using Kinefin::startupTvLayout;
 using Kinefin::startupUiScalePercent;
 
 namespace {
@@ -94,6 +95,11 @@ class TestEarlyUiScale : public QObject {
     {
         return startupUiScalePercent(QStringList{QStringLiteral("--config-dir"), m_root.path()}
                                      + more);
+    }
+
+    bool tv(const QStringList &more = {}) const
+    {
+        return startupTvLayout(QStringList{QStringLiteral("--config-dir"), m_root.path()} + more);
     }
 
   private Q_SLOTS:
@@ -225,6 +231,118 @@ class TestEarlyUiScale : public QObject {
         QCOMPARE(everythingUnder(m_root.path()), withIndex);
         QCOMPARE(Kinefin::profileRoot(), QDir::cleanPath(other.path()));
         QVERIFY(everythingUnder(other.path()).isEmpty());
+    }
+
+    void theLayoutFollowsTheStoredChoice()
+    {
+        const EnvironmentGuard platformGuard("PLASMA_PLATFORM");
+        qunsetenv("PLASMA_PLATFORM");
+        writeDefaultIndex();
+        writeFile(conf(), "[main]\nlayout=tv\n");
+        QVERIFY(tv());
+        writeFile(conf(), "[main]\nlayout=desktop\n");
+        QVERIFY(!tv());
+        // The stored choice beats the session
+        qputenv("PLASMA_PLATFORM", "mediacenter");
+        QVERIFY(!tv());
+        writeFile(conf(), "[main]\nlayout=tv\n");
+        qunsetenv("PLASMA_PLATFORM");
+        QVERIFY(tv());
+    }
+
+    void autoFollowsThePartsOfPlasmaPlatform()
+    {
+        const EnvironmentGuard platformGuard("PLASMA_PLATFORM");
+        writeDefaultIndex();
+        struct Case {
+            const char *value;
+            bool expected;
+        };
+        for (const char *stored : {"[main]\nlayout=auto\n", "[main]\nfullscreen=true\n"}) {
+            writeFile(conf(), stored);
+            const QList<Case> cases{{"mediacenter", true},
+                                    {"phone:mediacenter", true},
+                                    {"mediacenter:handset", true},
+                                    {"a:mediacenter:b", true},
+                                    {"phone:handset", false},
+                                    {"desktop", false},
+                                    {"mediacenter2", false},
+                                    {"Mediacenter", false},
+                                    {"media", false},
+                                    {"", false}};
+            for (const Case &c : cases) {
+                qputenv("PLASMA_PLATFORM", c.value);
+                QVERIFY2(tv() == c.expected, c.value);
+            }
+            qunsetenv("PLASMA_PLATFORM");
+            QVERIFY(!tv());
+        }
+    }
+
+    void noProfileFileOrIndexMeansAuto()
+    {
+        const EnvironmentGuard platformGuard("PLASMA_PLATFORM");
+        qputenv("PLASMA_PLATFORM", "mediacenter");
+        // No index at all
+        QVERIFY(tv());
+        writeDefaultIndex();
+        // The profile has no settings file
+        QVERIFY(tv());
+        writeFile(conf(), "");
+        QVERIFY(tv());
+        qputenv("PLASMA_PLATFORM", "phone:handset");
+        QVERIFY(!tv());
+    }
+
+    void anUnknownOrUnreadableLayoutIsAuto()
+    {
+        const EnvironmentGuard platformGuard("PLASMA_PLATFORM");
+        writeDefaultIndex();
+        for (const char *stored : {"neon", "TV", "Desktop", "", "1", "tv;desktop"}) {
+            writeFile(conf(), QByteArray("[main]\nlayout=") + stored + "\n");
+            qputenv("PLASMA_PLATFORM", "mediacenter");
+            QVERIFY2(tv(), stored);
+            qputenv("PLASMA_PLATFORM", "desktop");
+            QVERIFY2(!tv(), stored);
+        }
+        // A file of a newer format is not read
+        qputenv("PLASMA_PLATFORM", "mediacenter");
+        const QByteArray newer = QByteArray::number(Kinefin::ClientSettings::kFormatVersion + 1);
+        writeFile(conf(), "[General]\nversion=" + newer + "\n[main]\nlayout=desktop\n");
+        QVERIFY(tv());
+        // The key belongs to the main group
+        writeFile(conf(), "[video]\nlayout=desktop\n");
+        QVERIFY(tv());
+    }
+
+    void theFlagsBeatTheSettingAndTheSession()
+    {
+        const EnvironmentGuard platformGuard("PLASMA_PLATFORM");
+        writeDefaultIndex();
+        writeFile(conf(), "[main]\nlayout=desktop\n");
+        qunsetenv("PLASMA_PLATFORM");
+        QVERIFY(tv({QStringLiteral("--tv")}));
+        writeFile(conf(), "[main]\nlayout=tv\n");
+        qputenv("PLASMA_PLATFORM", "mediacenter");
+        QVERIFY(!tv({QStringLiteral("--desktop")}));
+        // Even when the file or the index is missing
+        const QStringList noProfile{QStringLiteral("--config-dir"),
+                                    m_root.filePath(QStringLiteral("none"))};
+        QVERIFY(startupTvLayout(noProfile + QStringList{QStringLiteral("--tv")}));
+        QVERIFY(!startupTvLayout(noProfile + QStringList{QStringLiteral("--desktop")}));
+        qunsetenv("PLASMA_PLATFORM");
+        QVERIFY(startupTvLayout(noProfile + QStringList{QStringLiteral("--tv")}));
+        QVERIFY(!startupTvLayout(noProfile + QStringList{QStringLiteral("--desktop")}));
+        // The last one counts
+        QVERIFY(tv({QStringLiteral("--desktop"), QStringLiteral("--tv")}));
+        QVERIFY(!tv({QStringLiteral("--tv"), QStringLiteral("--desktop")}));
+        // Other options leave the setting in charge, and what follows `--` is not an option
+        QVERIFY(tv({QStringLiteral("--fullscreen"), QStringLiteral("--profile=default")}));
+        QVERIFY(tv({QStringLiteral("--"), QStringLiteral("--desktop")}));
+        // Look-alikes of the flags are not the flags
+        QVERIFY(tv({QStringLiteral("--desktop-mode")}));
+        QVERIFY(tv({QStringLiteral("--desktop=1")}));
+        QVERIFY(tv({QStringLiteral("-desktop")}));
     }
 };
 QTEST_APPLESS_MAIN(TestEarlyUiScale)

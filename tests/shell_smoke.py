@@ -5,6 +5,7 @@
 
 Usage: shell_smoke.py <kinefin binary>. The app must still be running after the grace period (killed by this script, which is the pass), with a private HOME-like tree and its own session bus; any QML warning, a crash or an early exit fails.
 """
+import glob
 import os
 import subprocess
 import sys
@@ -38,7 +39,22 @@ KNOWN_NOISE += ("kirigami/controls/PageRow.qml:1061:25 depends on non-bindable p
 PAGES = (None, "settings", "about", "login", "home")
 
 
-def run(binary: str, page: str | None) -> int:
+def stored_layout(home: str) -> str | None:
+    """The main.layout that the run left in its profile's settings file, None when none is stored."""
+    for path in glob.glob(f"{home}/data/kinefin/profiles/*/kinefin.conf"):
+        section = ""
+        with open(path, encoding="utf-8") as settings:
+            for line in settings:
+                line = line.strip()
+                if line.startswith("["):
+                    section = line
+                elif section == "[main]" and line.startswith("layout="):
+                    return line.partition("=")[2]
+    return None
+
+
+def run(binary: str, page: str | None, arguments: tuple[str, ...] = (), layout: str | None = None) -> int:
+    label = " ".join([page or "servers", *arguments])
     with tempfile.TemporaryDirectory() as home:
         env = dict(os.environ)
         env.update(
@@ -54,12 +70,12 @@ def run(binary: str, page: str | None) -> int:
         if page:
             env["KINEFIN_START_PAGE"] = page
         os.makedirs(env["XDG_RUNTIME_DIR"], mode=0o700)
-        command = ["dbus-run-session", "--", "timeout", "--signal=TERM", str(GRACE_SECONDS), binary]
+        command = ["dbus-run-session", "--", "timeout", "--signal=TERM", str(GRACE_SECONDS), binary, *arguments]
         result = subprocess.run(command, env=env, capture_output=True, text=True)
         output = result.stdout + result.stderr
         # timeout(1) answers 124 when it had to stop a still-running app: the pass.
         if result.returncode != 124:
-            print(f"kinefin ({page or 'servers'}) exited early with {result.returncode}:\n{output}")
+            print(f"kinefin ({label}) exited early with {result.returncode}:\n{output}")
             return 1
         bad = [
             line
@@ -67,14 +83,18 @@ def run(binary: str, page: str | None) -> int:
             if any(marker in line for marker in BAD_MARKERS) and not any(noise in line for noise in KNOWN_NOISE)
         ]
         if bad:
-            print(f"QML problems ({page or 'servers'}):\n" + "\n".join(bad))
+            print(f"QML problems ({label}):\n" + "\n".join(bad))
+            return 1
+        # A layout flag also becomes the Interface Layout setting of the profile
+        if layout and stored_layout(home) != layout:
+            print(f"kinefin ({label}) did not store layout={layout}: {stored_layout(home)!r}")
             return 1
     return 0
 
 
 def main() -> int:
     binary = os.path.abspath(sys.argv[1])
-    if any(run(binary, page) for page in PAGES):
+    if any(run(binary, page) for page in PAGES) or run(binary, None, ("--tv",), "tv"):
         return 1
     print("shell loaded without QML problems")
     return 0

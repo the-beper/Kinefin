@@ -254,6 +254,135 @@ class TestUiNavigation : public UiTestCase {
         QTRY_VERIFY(ui.item(QStringLiteral("libraryGrid"))->hasActiveFocus());
     }
 
+    // The Back key of a remote goes back like Escape; with a dialog open it closes only the dialog, because Kirigami's own Back shortcut never fires for it
+    void realBackKeyClosesOnlyTheOpenDialog()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("details")));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QObject *dialog = ui.popup(QStringLiteral("shortcutsDialog"));
+        QVERIFY(dialog);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        const int depth = ui.stackDepth();
+        QTest::keyClick(ui.window, Qt::Key_Back);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QTest::qWait(300);
+        QCOMPARE(ui.stackDepth(), depth);
+        QCOMPARE(ui.currentDetails()->objectName(), QStringLiteral("itemDetailsPage"));
+    }
+
+    void realBackKeyGoesBackOnAPage()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("details")));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QPointer<QQuickItem> details = ui.item(QStringLiteral("itemDetailsPage"));
+        QVERIFY(details);
+        const int depth = ui.stackDepth();
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        QTest::keyClick(ui.window, Qt::Key_Back);
+        QTRY_COMPARE(ui.stackDepth(), depth - 1);
+        QTRY_VERIFY(!details);
+        QTRY_VERIFY(ui.item(QStringLiteral("libraryPage")) != nullptr);
+    }
+
+    // A gamepad's B sends Cancel with Escape: the Escape is the action, so Cancel neither closes a popup nor goes back
+    void realCancelKeyDoesNothing()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("details")));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        const int depth = ui.stackDepth();
+        RealKeys::click(ui.window, Qt::Key_Cancel);
+        QTest::qWait(300);
+        QCOMPARE(ui.stackDepth(), depth);
+        QObject *dialog = ui.popup(QStringLiteral("shortcutsDialog"));
+        QVERIFY(dialog);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        RealKeys::click(ui.window, Qt::Key_Cancel);
+        QTest::qWait(300);
+        QVERIFY(dialog->property("opened").toBool());
+        QCOMPARE(ui.stackDepth(), depth);
+        // The Escape that comes with it closes the dialog, once
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QTest::qWait(200);
+        QCOMPARE(ui.stackDepth(), depth);
+    }
+
+    // The Menu button of a pad or a remote reaches Keys.onMenuPressed as the Menu key does
+    void realMenuButtonOpensTheCardMenu()
+    {
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QQuickItem *page = ui.item(QStringLiteral("libraryPage"));
+        QTRY_VERIFY(Ui::itemIn(page, QStringLiteral("mediaCard_") + kMovieId));
+        QTRY_VERIFY(ui.item(QStringLiteral("libraryGrid"))->hasActiveFocus());
+        QObject *menu = ui.popup(QStringLiteral("cardMenu"));
+        QVERIFY(menu);
+        RealKeys::click(ui.window, Qt::Key_MenuKB);
+        QTRY_VERIFY(menu->property("visible").toBool());
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+    }
+
+    // In the TV layout a real arrow does what the pad's key does (the focus moves by screen position); in the desktop layout it keeps Qt's own rules, which leave a grid's first column where it is
+    void realArrowsMoveByGeometryOnlyInTheTvLayout()
+    {
+        Ui ui(m_home->path());
+        ui.server.generatedItemTotal = 30;
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QQuickItem *grid = ui.item(QStringLiteral("libraryGrid"));
+        QVERIFY(grid);
+        QTRY_COMPARE(ui.controller.movies()->status(), Kinefin::LibraryItemsModel::Ready);
+        QTRY_VERIFY(listBuilt(grid));
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        const auto startAtTheFirstCard = [&] {
+            grid->setProperty("currentIndex", 0);
+            grid->forceActiveFocus(Qt::TabFocusReason);
+            return grid->hasActiveFocus();
+        };
+        // The pad's answer: where Left takes the focus from the first card
+        QVERIFY(startAtTheFirstCard());
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("left")));
+        QQuickItem *byPad = padFocus(ui.window);
+        QVERIFY(byPad);
+        QVERIFY2(byPad != grid,
+                 "the pad's Left must leave the grid for this test to tell the layouts apart");
+
+        QVERIFY(startAtTheFirstCard());
+        QTest::keyClick(ui.window, Qt::Key_Left);
+        QCoreApplication::processEvents();
+        QCOMPARE(padFocus(ui.window), grid);
+
+        keys.filter.setTvLayout(true);
+        QVERIFY(startAtTheFirstCard());
+        QTest::keyClick(ui.window, Qt::Key_Left);
+        QCoreApplication::processEvents();
+        QCOMPARE(padFocus(ui.window), byPad);
+
+        // A combination keeps its own meaning: Shift+Left is not the pad's Left
+        QVERIFY(startAtTheFirstCard());
+        QTest::keyClick(ui.window, Qt::Key_Left, Qt::ShiftModifier);
+        QCoreApplication::processEvents();
+        QCOMPARE(padFocus(ui.window), grid);
+    }
+
     void backReturnsTheFocusToTheOpenedTile()
     {
         Ui ui(m_home->path());

@@ -15,9 +15,8 @@
 
 namespace Kinefin {
 namespace {
-// One tick while a window is in front, a slower hotplug check without one, the slowest with no pad
+// One tick while a pad is open, a slower hotplug check with none (pads are closed while no window has the focus)
 constexpr int kActiveIntervalMs = 16;
-constexpr int kBackgroundIntervalMs = 250;
 constexpr int kIdleIntervalMs = 1000;
 
 // An app with no window of its own (the offscreen tests) has nothing to protect: input is taken
@@ -132,19 +131,31 @@ QStringList GamepadInput::faceLabels() const
 
 void GamepadInput::followApplicationState()
 {
-    const bool active = windowHasFocus();
+    setActive(windowHasFocus());
+}
+
+void GamepadInput::setActive(bool active)
+{
     if (m_active == active)
         return;
     m_active = active;
     m_mapper->setActive(active);
+    if (!m_running)
+        return;
+    // Plasma Bigscreen's input handler translates a pad for the shell only while no other process holds its device open
+    if (active) {
+        openConnectedPads();
+    } else {
+        const QList<quint32> ids = m_pads.keys();
+        for (const quint32 id : ids)
+            closePad(id, false);
+    }
     applyInterval();
 }
 
 void GamepadInput::applyInterval()
 {
-    m_timer.setInterval(m_pads.isEmpty() ? kIdleIntervalMs
-                        : m_active       ? kActiveIntervalMs
-                                         : kBackgroundIntervalMs);
+    m_timer.setInterval(m_pads.isEmpty() ? kIdleIntervalMs : kActiveIntervalMs);
 }
 
 void GamepadInput::pump()
@@ -161,7 +172,7 @@ void GamepadInput::pump()
     while (m_running && SDL_PollEvent(&event)) {
         switch (event.type) {
         case SDL_EVENT_GAMEPAD_ADDED:
-            openPad(event.gdevice.which);
+            openPad(event.gdevice.which, true);
             break;
         case SDL_EVENT_GAMEPAD_REMOVED:
             closePad(event.gdevice.which);
@@ -182,9 +193,10 @@ void GamepadInput::pump()
         applyInterval();
 }
 
-void GamepadInput::openPad(quint32 id)
+void GamepadInput::openPad(quint32 id, bool announce)
 {
-    if (m_pads.contains(id))
+    // A pad that is plugged in while no window has the focus is opened when one gets it
+    if (m_pads.contains(id) || !m_active)
         return;
     SDL_Gamepad *pad = SDL_OpenGamepad(id);
     if (!pad) {
@@ -192,21 +204,37 @@ void GamepadInput::openPad(quint32 id)
         return;
     }
     m_pads.insert(id, pad);
-    const char *name = SDL_GetGamepadName(pad);
-    qInfo("Gamepad connected: %s",
-          qPrintable(mprisText(QString::fromUtf8(name ? name : "")).left(64)));
+    if (announce) {
+        const char *name = SDL_GetGamepadName(pad);
+        qInfo("Gamepad connected: %s",
+              qPrintable(mprisText(QString::fromUtf8(name ? name : "")).left(64)));
+    }
     applyInterval();
     Q_EMIT connectedChanged();
 }
 
-void GamepadInput::closePad(quint32 id)
+// The pads that were closed for lack of focus, and any plugged in meanwhile: SDL announced them once and does not again
+void GamepadInput::openConnectedPads()
+{
+    int count = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    if (!ids)
+        return;
+    for (int i = 0; i < count; ++i)
+        openPad(ids[i]);
+    SDL_free(ids);
+}
+
+void GamepadInput::closePad(quint32 id, bool unplugged)
 {
     SDL_Gamepad *pad = m_pads.take(id);
     if (!pad)
         return;
-    const char *name = SDL_GetGamepadName(pad);
-    qInfo("Gamepad disconnected: %s",
-          qPrintable(mprisText(QString::fromUtf8(name ? name : "")).left(64)));
+    if (unplugged) {
+        const char *name = SDL_GetGamepadName(pad);
+        qInfo("Gamepad disconnected: %s",
+              qPrintable(mprisText(QString::fromUtf8(name ? name : "")).left(64)));
+    }
     m_mapper->deviceRemoved(id);
     SDL_CloseGamepad(pad);
     applyInterval();

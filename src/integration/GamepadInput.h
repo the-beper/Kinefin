@@ -28,6 +28,8 @@ class GamepadInput final : public QObject {
     void stop();
     [[nodiscard]] bool running() const { return m_running; }
     void setRepeatEnabled(bool enabled);
+    // False while no Kinefin window has the focus: the pads are closed then, and the next true opens every pad that is connected. The application state drives it; the tests call it directly
+    void setActive(bool active);
 
     int connectedCount() const { return int(m_pads.size()); }
     QStringList faceLabels() const;
@@ -39,8 +41,11 @@ class GamepadInput final : public QObject {
   private:
     void pump();
     void followApplicationState();
-    void openPad(quint32 id);
-    void closePad(quint32 id);
+    // `announce` true: SDL reported the pad as just plugged in, so it is logged; a pad reopened on focus is not
+    void openPad(quint32 id, bool announce = false);
+    // `unplugged` false: the pad is only let go (no focus), not gone, so nothing is logged
+    void closePad(quint32 id, bool unplugged = true);
+    void openConnectedPads();
     void applyInterval();
 
     GamepadMapper *m_mapper = nullptr;

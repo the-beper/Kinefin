@@ -104,6 +104,50 @@ class TestGamepadInput : public QObject {
         SDL_DetachVirtualJoystick(id);
     }
 
+    // No window with the focus: the pad is let go, so the desktop or the Bigscreen shell can read it, and it is opened again with the focus; a pad plugged in or removed meanwhile is accounted for then
+    void padsAreClosedWithoutFocusAndReopenedWithIt()
+    {
+        GamepadInput input;
+        QVERIFY(input.start());
+        const SDL_JoystickID first = attachPad();
+        QVERIFY(first > 0);
+        QTRY_COMPARE(input.connectedCount(), 1);
+        QSignalSpy keys(&input, &GamepadInput::keycodeRequested);
+
+        input.setActive(false);
+        QCOMPARE(input.connectedCount(), 0);
+        QVERIFY(input.faceLabels().isEmpty());
+        // The idle pump ticks once a second: a second pad plugged in without focus stays closed through at least one tick
+        QVERIFY(!SDL_GetJoystickFromID(first));
+        const SDL_JoystickID second = attachPad();
+        QVERIFY(second > 0);
+        QTest::qWait(1200);
+        QCOMPARE(input.connectedCount(), 0);
+        QVERIFY(!SDL_GetJoystickFromID(second));
+        QVERIFY(keys.isEmpty());
+
+        input.setActive(true);
+        QCOMPARE(input.connectedCount(), 2);
+        QCOMPARE(input.faceLabels().size(), 4);
+        // Reopened pads work: a press is a keycode again
+        SDL_Joystick *joystick = SDL_GetJoystickFromID(first);
+        QVERIFY(joystick);
+        QVERIFY(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, true));
+        QTRY_VERIFY(!keys.isEmpty());
+        QCOMPARE(keys.constFirst().constFirst().toString(), QStringLiteral("select"));
+        SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+
+        // A pad removed without focus is gone when the focus comes back
+        input.setActive(false);
+        QCOMPARE(input.connectedCount(), 0);
+        SDL_DetachVirtualJoystick(second);
+        QTest::qWait(1200);
+        input.setActive(true);
+        QCOMPARE(input.connectedCount(), 1);
+        SDL_DetachVirtualJoystick(first);
+        QTRY_COMPARE(input.connectedCount(), 0);
+    }
+
     void sdlIsInitialisedOnlyWhileRunning()
     {
         SDL_QuitSubSystem(SDL_INIT_GAMEPAD);

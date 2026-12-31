@@ -79,15 +79,21 @@ void applyPlatformOption(int argc, char **argv)
     }
 }
 
+// The command-line arguments after the program name, for what is read before QCommandLineParser can run
+QStringList rawArguments(int argc, char **argv)
+{
+    QStringList arguments;
+    for (int i = 1; i < argc; ++i)
+        arguments << QString::fromLocal8Bit(argv[i]);
+    return arguments;
+}
+
 // Qt reads QT_SCALE_FACTOR only while QApplication is constructed, so the interface scale of the profile is applied here; a variable that is already set wins
 void applyInterfaceScale(int argc, char **argv)
 {
     if (qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
         return;
-    QStringList arguments;
-    for (int i = 1; i < argc; ++i)
-        arguments << QString::fromLocal8Bit(argv[i]);
-    const int percent = Kinefin::startupUiScalePercent(arguments);
+    const int percent = Kinefin::startupUiScalePercent(rawArguments(argc, argv));
     if (percent > 100)
         qputenv("QT_SCALE_FACTOR", QByteArray::number(percent / 100.0));
 }
@@ -128,6 +134,7 @@ int main(int argc, char *argv[])
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     applyPlatformOption(argc, argv);
     applyInterfaceScale(argc, argv);
+    const bool tvLayout = Kinefin::startupTvLayout(rawArguments(argc, argv));
     QApplication app(argc, argv);
     Kinefin::HdrOutput::prepareApplication();
     // org.kde.desktop needs QApplication; an environment variable naming another style wins
@@ -169,9 +176,12 @@ int main(int argc, char *argv[])
          QStringLiteral("level")});
     parser.addOption({QStringLiteral("fullscreen"), QStringLiteral("Start in full screen.")});
     parser.addOption({QStringLiteral("windowed"), QStringLiteral("Start in a window.")});
+    parser.addOption({QStringLiteral("desktop"),
+                      QStringLiteral("Start with the desktop layout and store it in the "
+                                     "Interface Layout setting.")});
     parser.addOption(
-        {QStringLiteral("desktop"), QStringLiteral("Start the desktop interface (the only one).")});
-    parser.addOption({QStringLiteral("tv"), QStringLiteral("Not supported.")});
+        {QStringLiteral("tv"), QStringLiteral("Start with the TV layout and store it in the "
+                                              "Interface Layout setting.")});
     parser.addOption({QStringLiteral("platform"), QStringLiteral("Equivalent to QT_QPA_PLATFORM."),
                       QStringLiteral("platform")});
     parser.addOption({QStringLiteral("config-dir"),
@@ -221,8 +231,8 @@ int main(int argc, char *argv[])
         }
         Kinefin::setProfileRoot(root);
     }
-    if (parser.isSet(QStringLiteral("tv"))) {
-        qCritical("The TV interface is not supported");
+    if (parser.isSet(QStringLiteral("tv")) && parser.isSet(QStringLiteral("desktop"))) {
+        qCritical("--tv and --desktop exclude each other");
         return 2;
     }
     if (parser.isSet(QStringLiteral("fullscreen")) && parser.isSet(QStringLiteral("windowed"))) {
@@ -324,6 +334,11 @@ int main(int argc, char *argv[])
         parser.isSet(QStringLiteral("ignore-certificate-errors")));
     // Before the engine loads Main.qml, so the window never shows the wrong scheme first
     Kinefin::followColorScheme(settings);
+    // The flags choose this run in startupTvLayout; here they also become the setting, as in Jellyfin Desktop
+    if (parser.isSet(QStringLiteral("tv")) || parser.isSet(QStringLiteral("desktop")))
+        settings.setValue(QStringLiteral("main"), QStringLiteral("layout"),
+                          parser.isSet(QStringLiteral("tv")) ? QStringLiteral("tv")
+                                                             : QStringLiteral("desktop"));
     const auto settingsLevel = Kinefin::parseLogLevel(
         settings.value(QStringLiteral("main"), QStringLiteral("logLevel")).toString());
     // Warnings of the settings constructor (a newer-format file moved aside) precede the log file: they reach stderr only, because the log level is itself a setting
@@ -419,6 +434,8 @@ int main(int argc, char *argv[])
         settings.value(QStringLiteral("main"), QStringLiteral("enableInputRepeat")).toBool());
     inputFilter.setMouseBlocked(
         settings.value(QStringLiteral("main"), QStringLiteral("disablemouse")).toBool());
+    inputFilter.setRemoteInput(&remoteInput);
+    inputFilter.setTvLayout(tvLayout);
     qApp->installEventFilter(&inputFilter);
     QObject::connect(&gamepad, &Kinefin::GamepadInput::keycodeRequested, &remoteInput,
                      [&remoteInput](const QString &keycode, bool autoRepeat) {
@@ -459,6 +476,8 @@ int main(int argc, char *argv[])
          {QStringLiteral("remoteInput"), QVariant::fromValue(&remoteInput)},
          {QStringLiteral("gamepad"), QVariant::fromValue(&gamepad)},
          {QStringLiteral("startupWindowMode"), windowMode},
+         {QStringLiteral("startupLayout"),
+          tvLayout ? QStringLiteral("tv") : QStringLiteral("desktop")},
          {QStringLiteral("startupPage"), qEnvironmentVariable("KINEFIN_START_PAGE")},
          // About names a development Flatpak after its build time; the version stays KINEFIN_VERSION everywhere else
          {QStringLiteral("displayVersion"), QStringLiteral(KINEFIN_DISPLAY_VERSION)}});

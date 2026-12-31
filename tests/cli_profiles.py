@@ -55,6 +55,9 @@ class ProfileFlags(unittest.TestCase):
         self.assertEqual(self.run_kinefin("--list-profiles", "--create-profile", "x").returncode, 2)
         self.assertEqual(self.run_kinefin("--list-profiles", "--profile", "default").returncode, 2)
 
+    def test_tv_and_desktop_exclude_each_other(self) -> None:
+        self.assertEqual(self.run_kinefin("--tv", "--desktop").returncode, 2)
+
     def test_bad_log_level_exits_2(self) -> None:
         self.assertEqual(self.run_kinefin("--log-level", "loud").returncode, 2)
 

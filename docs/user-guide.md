@@ -52,6 +52,7 @@
 - [Use the keyboard or a gamepad](#use-the-keyboard-or-a-gamepad)
   - [Keyboard](#keyboard)
   - [Gamepad (experimental)](#gamepad-experimental)
+  - [Choose the layout](#choose-the-layout)
 - [Control Kinefin from a script](#control-kinefin-from-a-script)
 - [Troubleshooting](#troubleshooting)
   - [The server is not reachable](#the-server-is-not-reachable)
@@ -617,11 +618,14 @@ While the volume slider is closed, the volume keys and the wheel show the new le
 | Key                     | Action                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------ |
 | Space, K                | Play or pause                                                                  |
-| Pause                   | Pause, never resume                                                            |
+| Media Play              | Play or pause                                                                  |
+| Pause, Media Pause      | Pause, never resume                                                            |
+| Subtitle                | Open the **Subtitles** menu                                                    |
 | M                       | Mute or unmute                                                                 |
 | Up, Down or +, -        | Volume up, down                                                                |
 | F, F11                  | Toggle full screen                                                             |
 | Left, Right or J, L     | Skip back, forward by the web client's skip lengths                            |
+| Rewind, Fast Forward    | Skip back, forward by the same lengths                                         |
 | Shift+Left, Shift+Right | Skip back, forward 1 minute                                                    |
 | Home                    | Go to the start                                                                |
 | 0 to 9                  | Go to 0% to 90% of the item, from the top row or the keypad                    |
@@ -888,7 +892,7 @@ Ctrl+Shift+/ opens the shortcuts dialog, which lists the keys below and, while a
 | Key                                                              | Action                                  |
 | ---------------------------------------------------------------- | --------------------------------------- |
 | Ctrl+Q                                                           | Quit                                    |
-| Escape, Alt+Left                                                 | Go back                                 |
+| Escape, Alt+Left, Back                                           | Go back                                 |
 | Ctrl+F, /                                                        | Search                                  |
 | Ctrl+R                                                           | Refresh                                 |
 | Ctrl+1 to Ctrl+6                                                 | Rail entry by position                  |
@@ -904,6 +908,8 @@ Ctrl+Shift+/ opens the shortcuts dialog, which lists the keys below and, while a
 | Return, Enter                                                    | Press the focused button                |
 
 The player keys are in [Control playback](#control-playback). Quit has no menu entry: use Ctrl+Q or close the window.
+
+A remote or a gamepad that sends keyboard keys, as Plasma Bigscreen's input handler does, also gets Back, Menu and the media keys, in every [layout](#choose-the-layout). With a dialog or a menu open, Back closes only that. The media keys also work in the mini player and the picture-in-picture window. Cancel does nothing: a gamepad's B button sends it together with Escape, which already goes back. A held key does not repeat these commands.
 
 Return and Enter press a focused button as Space does, where the focused item does not use them itself: a card or a search result still opens, and a text field keeps them. Check boxes, switches and radio buttons stay on Space, and a held Return presses the button only once.
 
@@ -927,9 +933,19 @@ Kinefin reads SDL3 gamepads and shows no notice when one connects or leaves. The
 | Triggers            | Previous or next chapter | Previous or next chapter                      |
 | Right stick         | Volume up or down        | Volume up or down                             |
 
-The pad only works while a Kinefin window has focus. To turn gamepad input off, switch off **Gamepad (Experimental)** in **Settings**, **General**, or set `sdlEnabled=false` in the `[main]` group of `kinefin.conf` while Kinefin is closed; Kinefin then never opens an input device. The mapping is fixed: buttons cannot be remapped. [Where Kinefin keeps its files](#where-kinefin-keeps-its-files) has the folder.
+The pad only works while a Kinefin window has focus: Kinefin closes it when its last window loses focus, so the desktop or Plasma Bigscreen can use the pad in the meantime, and reopens it when a window regains focus. To turn gamepad input off, switch off **Gamepad (Experimental)** in **Settings**, **General**, or set `sdlEnabled=false` in the `[main]` group of `kinefin.conf` while Kinefin is closed; Kinefin then never opens an input device. The mapping is fixed: buttons cannot be remapped. [Where Kinefin keeps its files](#where-kinefin-keeps-its-files) has the folder.
 
 If the pad is not seen, check that your user can read the pad's device node, which the desktop session normally grants when the pad is plugged in. In the Flatpak the sandbox gets `/dev/input` alone, which is why the app needs Flatpak 1.16 or later to install.
+
+### Choose the layout
+
+**Interface Layout** in **Settings**, **General** picks how the keyboard arrows behave and takes effect the next time Kinefin starts:
+
+**Auto**, the default, starts the TV layout under Plasma Bigscreen and the desktop layout anywhere else; **Desktop** and **TV** force one of them. [Settings](settings.md) has the exact rule.
+
+`--tv` and `--desktop` on the command line choose the layout for that run and store it as **Interface Layout**, so the next start keeps it. Give one of them, not both. Choose **Auto** again in the settings to follow the session.
+
+In the TV layout the arrow keys of a keyboard or a remote move the focus by position on screen, the way a gamepad's D-pad does, instead of through the tab order. A text field keeps Left and Right for its cursor, the full player keeps its arrows for seeking and the volume, and an arrow with a modifier, such as Shift+Left, keeps its usual meaning.
 
 ## Control Kinefin from a script
 
