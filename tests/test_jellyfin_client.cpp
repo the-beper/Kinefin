@@ -4247,6 +4247,64 @@ class TestJellyfinClient : public QObject {
         run(tooMany);
     }
 
+    void imageTypesRideTheListingAndBadOnesAreRefused()
+    {
+        FakeJellyfin server;
+        QVERIFY(server.listen());
+        Kinefin::JellyfinClient client;
+        QVERIFY(login(client, server));
+        QSignalSpy ready(&client, &Kinefin::JellyfinClient::itemsReady);
+        const auto lastWire = [&] {
+            return FakeJellyfin::capturedListingQuery(
+                server.lastListingRoute.value(QStringLiteral("Items")));
+        };
+        // Nothing is sent when it is empty
+        QVERIFY(client.fetchItems(Kinefin::ItemQuery()));
+        QTRY_COMPARE(ready.size(), 1);
+        QVERIFY(!lastWire().hasQueryItem(QStringLiteral("imageTypes")));
+        // The query of the backdrop screensaver
+        Kinefin::ItemQuery query;
+        query.includeItemTypes = QStringLiteral("Movie,Series");
+        query.sortBy = QStringLiteral("Random");
+        query.recursive = true;
+        query.limit = 100;
+        query.cardImages = true;
+        query.imageTypes = QStringLiteral("Backdrop");
+        QVERIFY(client.fetchItems(query));
+        QTRY_COMPARE(ready.size(), 2);
+        const QUrlQuery wire = lastWire();
+        QCOMPARE(wire.queryItemValue(QStringLiteral("includeItemTypes"), QUrl::FullyDecoded),
+                 QStringLiteral("Movie,Series"));
+        QCOMPARE(wire.queryItemValue(QStringLiteral("sortBy")), QStringLiteral("Random"));
+        QCOMPARE(wire.queryItemValue(QStringLiteral("recursive")), QStringLiteral("true"));
+        QCOMPARE(wire.queryItemValue(QStringLiteral("limit")), QStringLiteral("100"));
+        QCOMPARE(wire.queryItemValue(QStringLiteral("imageTypes")), QStringLiteral("Backdrop"));
+        QVERIFY(wire.hasQueryItem(QStringLiteral("enableImageTypes")));
+        // Several types ride comma-delimited
+        query.imageTypes = QStringLiteral("Backdrop,Thumb");
+        QVERIFY(client.fetchItems(query));
+        QTRY_COMPARE(ready.size(), 3);
+        QCOMPARE(lastWire().queryItemValue(QStringLiteral("imageTypes"), QUrl::FullyDecoded),
+                 QStringLiteral("Backdrop,Thumb"));
+        // A bad token is refused without a request
+        for (const QString &bad : {QStringLiteral("Poster"), QStringLiteral("Backdrop,"),
+                                   QStringLiteral("Backdrop,,Thumb"), QStringLiteral("Back drop"),
+                                   QStringLiteral("Backdrop&limit=1")}) {
+            const int before = server.listingRequests;
+            Kinefin::ItemQuery refused = query;
+            refused.imageTypes = bad;
+            QVERIFY2(!client.fetchItems(refused), qPrintable(bad));
+            QCOMPARE(server.listingRequests, before);
+        }
+        // An ids= resolution never carries it
+        Kinefin::ItemQuery byIds;
+        byIds.itemIds = {QStringLiteral("aa00000000000000000000000000ff01")};
+        byIds.imageTypes = QStringLiteral("Backdrop");
+        QVERIFY(client.fetchItems(byIds));
+        QTRY_COMPARE(ready.size(), 4);
+        QVERIFY(!lastWire().hasQueryItem(QStringLiteral("imageTypes")));
+    }
+
     void genresAndFiltersCarryTheItemKindsOfALibrary()
     {
         FakeJellyfin server;

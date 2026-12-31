@@ -2,7 +2,7 @@
 
 ## Planned
 
-- Plasma Bigscreen support, with a backdrop screensaver
+- Plasma Bigscreen support
 - An interface density setting
 - Flathub
 - Music, with lyrics

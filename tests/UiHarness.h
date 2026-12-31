@@ -6,6 +6,7 @@
 #include "FakeJellyfin.h"
 #include "MemoryTokenStore.h"
 
+#include "app/BackdropScreensaver.h"
 #include "app/BlurHashImageProvider.h"
 #include "app/ColorSchemeSetting.h"
 #include "app/ConnectionController.h"
@@ -255,10 +256,24 @@ struct Ui {
           groupPlayer(controller.playbackClient(), *controller.queue(), settings, QString()),
           syncPlay(controller.playbackClient(), *controller.socket(), groupPlayer),
           themeMedia(controller.playbackClient(), settings, {QStringLiteral("ao=null")}),
+          screensaver(controller.playbackClient(), settings),
           origin(std::make_shared<Kinefin::ImageOrigin>()),
           imageFactory(origin, root + QStringLiteral("/images"))
     {
         controller.setImageOrigin(origin);
+        // As the application installs it: the screensaver's filter sees every input event of the windows
+        qApp->installEventFilter(&screensaver);
+    }
+
+    // The requests of the screensaver among the other /Items requests of the window
+    int screensaverRequests() const
+    {
+        int count = 0;
+        for (const QByteArray &route : server.listingRoutes.value(QStringLiteral("Items"))) {
+            if (route.contains("imageTypes=Backdrop"))
+                ++count;
+        }
+        return count;
     }
 
     // Lets the engine finish creating the items of a page pushed a moment ago before it is torn down (Qt warns otherwise); the fixed wait is for a window that is already gone, where settle() returns at once
@@ -296,6 +311,7 @@ struct Ui {
              {QStringLiteral("settings"), QVariant::fromValue(&settings)},
              {QStringLiteral("syncPlay"), QVariant::fromValue(&syncPlay)},
              {QStringLiteral("themeMedia"), QVariant::fromValue(&themeMedia)},
+             {QStringLiteral("screensaver"), QVariant::fromValue(&screensaver)},
              {QStringLiteral("startupWindowMode"), QStringLiteral("windowed")}});
         engine.loadFromModule(QStringLiteral("org.kde.kinefin"), QStringLiteral("Main"));
         if (engine.rootObjects().isEmpty())
@@ -1225,6 +1241,8 @@ struct Ui {
     Kinefin::SyncPlayController syncPlay;
     // The theme songs play on an mpv handle of their own, with no audio output
     Kinefin::ThemeMediaController themeMedia;
+    // The backdrop screensaver, off until a test sets `main.screensaver`
+    Kinefin::BackdropScreensaver screensaver;
     std::shared_ptr<Kinefin::ImageOrigin> origin;
     Kinefin::ImageNetworkFactory imageFactory;
     QQmlApplicationEngine engine;

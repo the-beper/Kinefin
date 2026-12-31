@@ -19,7 +19,7 @@ Loader {
     required property real minimum
     required property real maximum
     required property bool disabled
-    // The heading of the group the row sits under: a short label ("Color" under Border) is read with it
+    // The heading of the group the row sits under: a short label ("Color" under Border) is read with it, unless it already starts with it ("Screensaver Time" under Screensaver)
     property string groupTitle: ""
     // --ignore-certificate-errors forces ignoreSSLErrors on for the run: its switch shows on and cannot be turned off
     property bool certificateErrorsForced: false
@@ -29,7 +29,7 @@ Loader {
     // The HDR output of the shell: the row is disabled with the reason it gives while the build or the desktop cannot offer it
     readonly property var hdrOutput: row.shell?.hdrOutput ?? null
     readonly property bool hdrUnavailable: key === "hdr_output" && hdrOutput !== null && !hdrOutput.available
-    readonly property string accessibleLabel: groupTitle.length > 0 ? KI18n.i18nc("@info:accessible a settings group heading and a setting under it", "%1: %2", groupTitle, label) : label
+    readonly property string accessibleLabel: groupTitle.length > 0 && !label.startsWith(groupTitle) ? KI18n.i18nc("@info:accessible a settings group heading and a setting under it", "%1: %2", groupTitle, label) : label
 
     Layout.fillWidth: true
     sourceComponent: {
@@ -100,7 +100,7 @@ Loader {
             enabled: !row.disabled && !row.hdrUnavailable
             Accessible.name: row.accessibleLabel
             text: row.label
-            description: row.hdrUnavailable ? row.hdrOutput.unavailableReason : row.key === "uiScale" ? KI18n.i18n("Takes effect the next time Kinefin starts") : ""
+            description: row.hdrUnavailable ? row.hdrOutput.unavailableReason : row.key === "uiScale" ? KI18n.i18n("Takes effect the next time Kinefin starts") : row.key === "screensaverTime" ? KI18n.i18n("Keep it shorter than the time after which the system turns the screen off") : ""
             model: row.options
             textRole: "text"
             valueRole: "value"

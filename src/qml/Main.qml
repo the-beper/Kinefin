@@ -19,6 +19,8 @@ Kirigami.ApplicationWindow {
     property var syncPlay: null
     // The theme songs of the details pages (ThemeMediaController); null when the application gives none
     property var themeMedia: null
+    // The backdrop screensaver (BackdropScreensaver, C++); null when the application gives none
+    property var screensaver: null
     readonly property bool groupJoined: syncPlay?.status === SyncPlayController.Joined
     // The player's play actions go to the group: joined, following and online
     readonly property bool groupRouting: groupJoined && syncPlay.following && !syncPlay.offline
@@ -218,12 +220,20 @@ Kirigami.ApplicationWindow {
         value: window.cornerNavigation
     }
 
-    // Theme songs stop for a playback (paused, in the mini player or on a cast device too), a SyncPlay group, a minimized window and the end of the session
+    // Theme songs stop for a playback (paused, in the mini player or on a cast device too), a SyncPlay group, a minimized window, the screensaver and the end of the session
     Binding {
         target: window.themeMedia
         property: "blocked"
         when: !!window.themeMedia
-        value: !window.signedIn || window.groupJoined || window.visibility === Window.Minimized || !!window.player?.active || !!window.player?.casting || !!window.player?.castTargetId
+        value: !window.signedIn || window.groupJoined || window.visibility === Window.Minimized || !!window.player?.active || !!window.player?.casting || !!window.player?.castTargetId || !!window.screensaver?.showing
+    }
+
+    // The screensaver needs a session that is signed in and online and a window that shows, and never covers a playback that runs, in the full player, the mini player or picture in picture: a paused one and one that plays on a cast device leave it free, and a failed open is not active
+    Binding {
+        target: window.screensaver
+        property: "blocked"
+        when: !!window.screensaver
+        value: !window.signedIn || window.visibility === Window.Minimized || window.visibility === Window.Hidden || (!!window.player?.active && !window.player.paused && !window.player.casting)
     }
 
     function focusNavigationButton() {
@@ -1406,6 +1416,11 @@ Kirigami.ApplicationWindow {
             Qt.callLater(window.focusCurrentPage);
         }
         onFocusLost: Qt.callLater(window.focusCurrentPage)
+    }
+
+    // Above every dialog and popup; shows only while the controller says so
+    BackdropScreensaver {
+        controller: window.screensaver
     }
 
     // The genre rails of the library page that asks (its model: a tab or a collections library) go above it, and the page stays below

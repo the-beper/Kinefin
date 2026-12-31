@@ -1251,6 +1251,8 @@ QUrlQuery listingQuery(const ItemQuery &query, const QString &userId)
             wire.addQueryItem(QStringLiteral("excludeItemTypes"), query.excludeItemTypes);
         if (!query.mediaTypes.isEmpty())
             wire.addQueryItem(QStringLiteral("mediaTypes"), query.mediaTypes);
+        if (!query.imageTypes.isEmpty())
+            wire.addQueryItem(QStringLiteral("imageTypes"), query.imageTypes);
         // Comma-joined like studioIds: 12.4 ignores a '|' between genre ids
         if (!query.genreIds.isEmpty())
             wire.addQueryItem(QStringLiteral("genreIds"), query.genreIds.join(QLatin1Char(',')));
@@ -1378,6 +1380,14 @@ bool validListingQuery(const ItemQuery &query)
         if (!std::all_of(wanted.cbegin(), wanted.cend(),
                          [](const QString &type) { return mediaTypes.contains(type); }))
             return false;
+    }
+    if (!query.imageTypes.isEmpty()) {
+        if (!splitTokenList(query.imageTypes, &tokens))
+            return false;
+        for (const QString &token : tokens) {
+            if (!isValidImageTypeToken(token))
+                return false;
+        }
     }
     for (const QString &id : query.itemIds) {
         if (!isValidJellyfinId(id))

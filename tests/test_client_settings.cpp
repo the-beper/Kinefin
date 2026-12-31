@@ -125,6 +125,39 @@ class TestClientSettings : public QObject {
         QVERIFY(!readAll(path()).contains("uiScale"));
     }
 
+    // The screensaver keeps jellyfin-web's keys and defaults; the two times take only the listed seconds
+    void theScreensaverSettingsKeepTheirChoices()
+    {
+        const auto choices = [](const QString &key) {
+            QList<int> values;
+            const auto *definition = Kinefin::findSetting(QStringLiteral("main"), key);
+            if (definition) {
+                for (const auto &option : definition->options)
+                    values.append(option.value.toInt());
+            }
+            return values;
+        };
+        ClientSettings settings(path());
+        QCOMPARE(settings.value(QStringLiteral("main"), QStringLiteral("screensaver")),
+                 QStringLiteral("none"));
+        QCOMPARE(settings.value(QStringLiteral("main"), QStringLiteral("screensaverTime")), 180);
+        QCOMPARE(
+            settings.value(QStringLiteral("main"), QStringLiteral("backdropScreensaverInterval")),
+            5);
+        QCOMPARE(choices(QStringLiteral("screensaverTime")),
+                 (QList<int>{60, 120, 180, 300, 600, 900, 1800}));
+        QCOMPARE(choices(QStringLiteral("backdropScreensaverInterval")),
+                 (QList<int>{5, 10, 15, 30, 60}));
+        QVERIFY(settings.setValue(QStringLiteral("main"), QStringLiteral("screensaver"),
+                                  QStringLiteral("backdropscreensaver")));
+        QVERIFY(!settings.setValue(QStringLiteral("main"), QStringLiteral("screensaver"),
+                                   QStringLiteral("logoscreensaver")));
+        QVERIFY(settings.setValue(QStringLiteral("main"), QStringLiteral("screensaverTime"), 900));
+        QVERIFY(!settings.setValue(QStringLiteral("main"), QStringLiteral("screensaverTime"), 45));
+        QVERIFY(!settings.setValue(QStringLiteral("main"),
+                                   QStringLiteral("backdropScreensaverInterval"), 7));
+    }
+
     void invalidWritesAreRefused()
     {
         ClientSettings settings(path());

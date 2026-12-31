@@ -450,6 +450,8 @@ bool RemoteInputServer::handleLine(QLocalSocket *socket, QByteArrayView line)
 
 bool RemoteInputServer::dispatchKeycode(const QString &code, bool autoRepeat)
 {
+    if (m_inputGate && m_inputGate(code, autoRepeat))
+        return true;
     const auto *navigation = std::ranges::find_if(
         kNavigationKeys, [&code](const NavigationKey &entry) { return code == entry.code; });
     if (navigation != std::end(kNavigationKeys))

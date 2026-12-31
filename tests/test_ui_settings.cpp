@@ -1447,7 +1447,7 @@ class TestUiSettings : public UiTestCase {
         const auto select = [page](const QString &section) {
             return QMetaObject::invokeMethod(page, "selectSection", Q_ARG(QVariant, section));
         };
-        QVERIFY(select(QStringLiteral("main")));
+        QVERIFY(select(QStringLiteral("audio")));
         QTRY_VERIFY(cardEdges().width() > 0);
         QTest::qWait(300);
         QVERIFY(!scrolls());

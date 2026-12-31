@@ -141,7 +141,7 @@ Each area is one file, `tests/test_ui_<area>.cpp`, built as `test_ui_<area>` on 
 
 | Area | Covers |
 |---|---|
-| `shell` | The rail, the drawer, the main menu, the header, tabs, Back and Escape, the search popup |
+| `shell` | The rail, the drawer, the main menu, the header, tabs, Back and Escape, the search popup, the backdrop screensaver |
 | `navigation` | Keyboard, gamepad and focus navigation; invariants that hold on every page |
 | `sign_in` | The servers page, sign-in, the user picker, sign-out, the loss of the session |
 | `home` | Home rows, tiles and cards, Continue Watching, the see-all pages |

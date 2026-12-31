@@ -13,8 +13,10 @@
 #include <QString>
 #include <QWindow>
 #include <Qt>
+#include <functional>
 #include <optional>
 #include <sys/types.h>
+#include <utility>
 
 class QLocalSocket;
 class QQuickItem;
@@ -44,6 +46,10 @@ class RemoteInputServer final : public QObject {
 
     // False, with one warning, when there is no path, the folder cannot be made private, a live server owns the path, something that is not a socket sits there, or listening fails
     bool listen();
+
+    // Looked at first by dispatchKeycode, the one entry of the socket, the gamepads and the keycodes of other sessions: true consumes the keycode and nothing is dispatched. The screensaver is the gate, as moves of the focus that send no key event escape its event filter
+    using InputGate = std::function<bool(const QString &keycode, bool autoRepeat)>;
+    void setInputGate(InputGate gate) { m_inputGate = std::move(gate); }
 
     // Plays a keycode as a frame of this socket does; false for a keycode outside the table. Keys go to the focused Kinefin window (the picture-in-picture window included) or else to the main one; `autoRepeat` marks a held direction's repeat
     bool dispatchKeycode(const QString &keycode, bool autoRepeat = false);
@@ -83,6 +89,7 @@ class RemoteInputServer final : public QObject {
     QByteArray m_welcome;
     QLocalServer m_server;
     QPointer<QWindow> m_window;
+    InputGate m_inputGate;
     // The current second of network keycodes and how many it let through
     QElapsedTimer m_networkSecond;
     int m_networkKeys = 0;
