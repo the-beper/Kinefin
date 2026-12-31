@@ -59,6 +59,8 @@ Kirigami.ScrollablePage {
     title: KI18n.i18n("Favorites")
     // No title bar, no toolbar: the filters are chosen on the Show All pages, and the Favorites tab of the header says which page this is
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
+    // Kirigami's default padding, a grid unit, at least: Compact keeps it and the other densities follow the page margin
+    padding: Math.max(PageMetrics.margin, Kirigami.Units.gridUnit)
     // Without Kirigami's title row the page names itself to a screen reader
     Accessible.role: Accessible.Pane
     Accessible.name: title
@@ -150,7 +152,7 @@ Kirigami.ScrollablePage {
 
     ColumnLayout {
         id: rowsColumn
-        spacing: Kirigami.Units.largeSpacing
+        spacing: PageMetrics.sectionSpacing
 
         // The states of the page without rows, centred in the room the page has
         Item {

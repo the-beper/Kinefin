@@ -216,7 +216,7 @@ Kirigami.ScrollablePage {
 
         MessageBox {
             objectName: "editImagesError"
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.failed
             type: Kirigami.MessageType.Error
             text: KI18n.i18n("Could not load the images of this item: check the connection to the server and try again")
@@ -265,14 +265,14 @@ Kirigami.ScrollablePage {
         id: scroller
         objectName: "editImagesList"
 
-        // The page margin at the edges and between the cards
-        readonly property real gap: PageMetrics.margin
-        readonly property real usableWidth: Math.max(0, width - gap * 2)
+        // The page margin at the edges, the gutter between the cards
+        readonly property real gap: PageMetrics.gutter
+        readonly property real usableWidth: Math.max(0, width - PageMetrics.margin * 2)
         readonly property int columns: Math.max(1, Math.floor((usableWidth + gap) / (page.cardMinWidth + gap)))
         readonly property real cardWidth: Math.floor((usableWidth - gap * (columns - 1)) / columns)
 
         contentWidth: width
-        contentHeight: column.implicitHeight + gap * 2
+        contentHeight: column.implicitHeight + PageMetrics.margin * 2
 
         // On the view, not in its content: the shadow stays under the toolbar while the cards scroll
         TopShadow {
@@ -283,10 +283,10 @@ Kirigami.ScrollablePage {
 
         ColumnLayout {
             id: column
-            x: scroller.gap
-            y: scroller.gap
+            x: PageMetrics.margin
+            y: PageMetrics.margin
             width: scroller.usableWidth
-            spacing: scroller.gap
+            spacing: PageMetrics.sectionSpacing
 
             // Hidden buttons that measure what the labelled ones need: the real ones lose their labels in a card too narrow for them, and their own width then says nothing
             Item {

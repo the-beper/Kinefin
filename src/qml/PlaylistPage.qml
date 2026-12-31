@@ -237,7 +237,7 @@ Kirigami.ScrollablePage {
         MessageBox {
             objectName: "playlistFailed"
             Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.notice === "failed"
             type: Kirigami.MessageType.Warning
             text: KI18n.i18n("The playlist could not be read again")
@@ -252,7 +252,7 @@ Kirigami.ScrollablePage {
         MessageBox {
             objectName: "playlistEditFailed"
             Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.notice === "editFailed"
             type: Kirigami.MessageType.Warning
             text: page.entries.editError === PlaylistEntriesModel.EditForbidden ? KI18n.i18n("Missing permission to change this playlist") : KI18n.i18n("The change could not be saved and the playlist was read again from the server: try the change again")
@@ -260,14 +260,14 @@ Kirigami.ScrollablePage {
         MessageBox {
             objectName: "playlistReadOnly"
             Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.notice === "readOnly"
             text: KI18n.i18n("This playlist is shared with you for viewing: you cannot change it")
         }
         MessageBox {
             objectName: "playlistCapped"
             Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.notice === "capped"
             text: KI18n.i18np("Showing the first %1 entry of %2", "Showing the first %1 entries of %2", page.entries.count, page.entries.total)
         }

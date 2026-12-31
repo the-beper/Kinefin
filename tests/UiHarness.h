@@ -2494,12 +2494,13 @@ inline QString describeButtons(const Ui &ui)
                            : parts.join(QStringLiteral("; "));
 }
 
-// The first row of cards of the library grid, left to right (scene coordinates), with the grid, its scroll bar and its gutter
+// The first row of cards of the library grid, left to right (scene coordinates), with the grid, its scroll bar, its gutter and its margin at the left edge
 struct CardGridGeometry {
     QList<QRectF> firstRow;
     QRectF scrollBar;
     QRectF grid;
     qreal gutter = 0;
+    qreal margin = 0;
 };
 
 inline CardGridGeometry cardGridGeometry(Ui &ui)
@@ -2510,15 +2511,17 @@ inline CardGridGeometry cardGridGeometry(Ui &ui)
     if (!grid || !bar)
         return geometry;
     geometry.gutter = grid->property("gutter").toReal();
+    geometry.margin = grid->property("leftMargin").toReal();
     geometry.grid = QRectF(grid->mapToScene(QPointF(0, 0)), QSizeF(grid->width(), grid->height()));
     geometry.scrollBar =
         QRectF(bar->mapToScene(QPointF(0, 0)), QSizeF(bar->width(), bar->height()));
     QList<QRectF> cards;
     const QList<QQuickItem *> items = ui.itemsStartingWith(QStringLiteral("mediaCard_"));
     for (QQuickItem *card : items) {
-        if (card->isVisible() && card->isEnabled())
-            cards.append(
-                QRectF(card->mapToScene(QPointF(0, 0)), QSizeF(card->width(), card->height())));
+        // The card's place in the grid, not its drawn rectangle: the current card grows around its centre
+        if (grid->isAncestorOf(card) && card->isVisible() && card->isEnabled()
+            && card->parentItem())
+            cards.append(QRectF(card->parentItem()->mapToScene(card->position()), card->size()));
     }
     std::sort(cards.begin(), cards.end(), [](const QRectF &a, const QRectF &b) {
         return a.y() < b.y() || (qFuzzyCompare(a.y() + 1, b.y() + 1) && a.x() < b.x());

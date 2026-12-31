@@ -2,15 +2,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma Singleton
 import QtQuick
+import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 
-// The one margin of the content pages: the room between the edge of a page (the bar above it, the sides) and its first item, and the gap between two cards of a grid
+// The room of the content pages by role, at the density the shell sets from main.uiDensity (Default when nothing sets it): Compact is the original look, largeSpacing for all three tokens, and Default and Comfortable are built from gridUnit and smallSpacing so they follow the Interface Scale as largeSpacing does
 QtObject {
-    readonly property int margin: Kirigami.Units.largeSpacing
+    // "compact", "default" or "comfortable"; any other value counts as "default"
+    property string density: "default"
+    // The room between the edge of a page (the bar above it, the sides) and its first item
+    readonly property int margin: density === "compact" ? Kirigami.Units.largeSpacing : density === "comfortable" ? Math.round(Kirigami.Units.gridUnit * 1.5) : Kirigami.Units.gridUnit
+    // The gap between two cards of a grid or a row
+    readonly property int gutter: density === "compact" ? Kirigami.Units.largeSpacing : density === "comfortable" ? Kirigami.Units.gridUnit : Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing
+    // The gap between two sections of a page (the rows of Home, the groups of a details page), the same as the margin at every density
+    readonly property int sectionSpacing: margin
     // How much the card under the pointer or under the keyboard grows (as the focused card of Jellyfin's TV layout), and the room it takes on each side of a card that tall or wide
     readonly property real cardRaise: 1.06
     function cardRaiseRoom(size: real): int {
         return Math.ceil(size * (cardRaise - 1) / 2);
+    }
+    // The width of the view of a ScrollablePage as if its scroll bar showed: the desktop style takes the bar's width from the view only while the bar shows, so cells sized on the bare width would make the bar come and go without end
+    function widthWithScrollBar(page: Kirigami.ScrollablePage, width: real): real {
+        const view = page.contentItem as Controls.ScrollView;
+        const bar = view ? view.Controls.ScrollBar.vertical : null;
+        return bar && bar.interactive && !bar.visible ? width - bar.width : width;
     }
 
     // Set by the shell: a Compact window has no bar, and the button that opens the navigation floats in the top corner (the leading one), which the pages keep free

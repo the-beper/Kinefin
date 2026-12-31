@@ -72,7 +72,7 @@ Kirigami.ScrollablePage {
     }
 
     // The space the page keeps around its content
-    readonly property real margin: Kirigami.Units.largeSpacing
+    readonly property real margin: PageMetrics.margin
     // The episodes and the people under them keep the reading width of the header, centred
     readonly property real listColumnWidth: Math.min(Math.max(0, list.width - margin * 2), page.shell?.readingWidth ?? Infinity)
     readonly property ItemChildrenModel childModel: details.below
@@ -912,7 +912,7 @@ Kirigami.ScrollablePage {
         property alias text: sectionTitle.text
 
         Layout.fillWidth: true
-        Layout.topMargin: Kirigami.Units.largeSpacing
+        Layout.topMargin: PageMetrics.sectionSpacing
         spacing: Kirigami.Units.largeSpacing
 
         Kirigami.Separator {
@@ -1276,7 +1276,7 @@ Kirigami.ScrollablePage {
                 // Prose and metadata stay readable on ultrawide monitors: the cap is the shell's reading width
                 width: Math.min(Math.max(0, parent.width - page.margin * 2), page.shell?.readingWidth ?? Infinity)
                 x: (parent.width - width) / 2
-                spacing: Kirigami.Units.largeSpacing
+                spacing: PageMetrics.sectionSpacing
 
                 Kirigami.LoadingPlaceholder {
                     FadeInOnShow {}
@@ -1562,9 +1562,9 @@ Kirigami.ScrollablePage {
                             id: heroText
                             objectName: "detailsHeroText"
 
-                            x: hero.overlay ? page.margin : 0
+                            x: hero.overlay ? Kirigami.Units.largeSpacing : 0
                             y: hero.overlay ? hero.height - height - page.margin : hero.imageHeight + (hero.hasBackdrop ? headerContent.spacing : 0)
-                            width: hero.width - (hero.overlay ? page.margin * 2 : 0)
+                            width: hero.width - (hero.overlay ? Kirigami.Units.largeSpacing * 2 : 0)
                             spacing: Kirigami.Units.smallSpacing
 
                             Image {
@@ -1709,7 +1709,7 @@ Kirigami.ScrollablePage {
                                     objectName: "detailsFacts"
 
                                     // Every fact has the height of a badge, so a row of mixed facts stays level
-                                    readonly property real rowHeight: Kirigami.Units.gridUnit + Kirigami.Units.smallSpacing
+                                    readonly property real rowHeight: Kirigami.Units.gridUnit + Kirigami.Units.smallSpacing * 2
 
                                     Layout.fillWidth: true
                                     spacing: Kirigami.Units.largeSpacing * 2
@@ -1954,7 +1954,7 @@ Kirigami.ScrollablePage {
                         columns: besides ? 2 : 1
                         columnSpacing: Kirigami.Units.gridUnit * 2
                         // Stacked, the tagline stands as far from the selectors as from its overview
-                        rowSpacing: page.margin + Kirigami.Units.largeSpacing
+                        rowSpacing: PageMetrics.gutter + Kirigami.Units.largeSpacing
 
                         // The version and the tracks picked before playback, each label before its box, then the picture of the version: the version's id and the server's track indexes go in the PlaybackInfo request and select the track once the file loads. First in the code, so Tab reaches it right after the play buttons
                         GridLayout {
@@ -1965,7 +1965,7 @@ Kirigami.ScrollablePage {
                             // Under the play buttons when no text stands beside them either
                             Layout.alignment: Qt.AlignTop | (detailsBody.textShown || hero.narrow ? Qt.AlignLeft : Qt.AlignRight)
                             // Over the backdrop the buttons above keep the page margin from the edge
-                            Layout.rightMargin: hero.overlay ? page.margin : 0
+                            Layout.rightMargin: hero.overlay ? Kirigami.Units.largeSpacing : 0
                             visible: shown
                             columns: 2
                             columnSpacing: Kirigami.Units.largeSpacing
@@ -2112,7 +2112,7 @@ Kirigami.ScrollablePage {
                             Layout.alignment: Qt.AlignTop
                             visible: page.details.tagline.length > 0 || page.details.overview.length > 0
                             // The tagline stands as far from the overview as from the play buttons above it: the hero's margin, then the column's spacing
-                            spacing: page.margin + Kirigami.Units.largeSpacing
+                            spacing: PageMetrics.gutter + Kirigami.Units.largeSpacing
 
                             // The tagline heads the overview, at the same reading width
                             Kirigami.Heading {
@@ -2636,7 +2636,7 @@ Kirigami.ScrollablePage {
                 id: footerContent
 
                 x: (parent.width - width) / 2
-                y: page.margin
+                y: Kirigami.Units.largeSpacing
                 width: page.listColumnWidth
 
                 MessageBox {

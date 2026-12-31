@@ -120,8 +120,10 @@ Kirigami.ScrollablePage {
         readonly property MediaCard currentCard: currentItem as MediaCard
         objectName: "favoritesSectionGrid"
 
-        // Poster tiles of about ten grid units, at least one to a row
-        readonly property real usableWidth: Math.max(0, width - leftMargin)
+        // The gap between two cards
+        readonly property real gutter: PageMetrics.gutter
+        // Poster tiles of about ten grid units, at least one to a row; the page margin shows at the right edge too, so the last card ends a gutter inside its cell
+        readonly property real usableWidth: Math.max(0, PageMetrics.widthWithScrollBar(page, width) - leftMargin - (PageMetrics.margin - gutter))
         readonly property int columns: Math.max(1, Math.floor(usableWidth / (Kirigami.Units.gridUnit * 10)))
 
         // After a long scroll the current tile is far out of view: the keys start from the first tile in view, so the view does not jump back to the top
@@ -204,9 +206,8 @@ Kirigami.ScrollablePage {
         // The page margin on the left, as the library grid has it: the cards do not touch the edge
         leftMargin: PageMetrics.margin
         cellWidth: Math.floor(usableWidth / columns)
-        cellHeight: Math.round((cellWidth - Kirigami.Units.largeSpacing - Kirigami.Units.smallSpacing * 2) * 1.5) + Kirigami.Units.gridUnit * 3.5 + Kirigami.Units.largeSpacing
+        cellHeight: Math.round((cellWidth - gutter - Kirigami.Units.smallSpacing * 2) * 1.5) + Kirigami.Units.gridUnit * 3.5 + gutter
         topMargin: PageMetrics.margin
-        bottomMargin: Kirigami.Units.largeSpacing
         activeFocusOnTab: true
         keyNavigationEnabled: true
         currentIndex: 0
@@ -226,8 +227,8 @@ Kirigami.ScrollablePage {
 
         delegate: FavoriteCard {
             objectName: "favoritesSectionCard_" + index
-            width: grid.cellWidth - Kirigami.Units.largeSpacing
-            height: grid.cellHeight - Kirigami.Units.largeSpacing
+            width: grid.cellWidth - grid.gutter
+            height: grid.cellHeight - grid.gutter
             highlighted: GridView.isCurrentItem && grid.activeFocus
             onClicked: page.shell.openItem(itemId, page)
         }

@@ -14,8 +14,8 @@ Rectangle {
     property string iconName
     property bool strong: false
 
-    implicitWidth: badgeRow.implicitWidth + Kirigami.Units.largeSpacing
-    implicitHeight: badgeRow.implicitHeight + Kirigami.Units.smallSpacing
+    implicitWidth: badgeRow.implicitWidth + 2 * Kirigami.Units.largeSpacing
+    implicitHeight: badgeRow.implicitHeight + 2 * Kirigami.Units.smallSpacing
     color: "transparent"
     radius: Kirigami.Units.cornerRadius
     border.width: 1
@@ -27,7 +27,7 @@ Rectangle {
         id: badgeRow
         anchors.centerIn: parent
         // Never wider than the badge, which a layout may make narrower than its text: the caption elides then
-        width: Math.min(implicitWidth, badge.width - Kirigami.Units.largeSpacing)
+        width: Math.min(implicitWidth, badge.width - 2 * Kirigami.Units.largeSpacing)
         spacing: Kirigami.Units.smallSpacing
 
         Kirigami.Icon {

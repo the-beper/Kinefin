@@ -283,8 +283,9 @@ Kirigami.Page {
             id: toolbarRow
 
             Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.largeSpacing
-            Layout.rightMargin: Kirigami.Units.largeSpacing
+            // The side room of the row of PageToolbar, which lines it up with the page's content
+            Layout.leftMargin: PageMetrics.cornerNavigation ? Kirigami.Units.largeSpacing : PageMetrics.margin
+            Layout.rightMargin: PageMetrics.cornerNavigation ? Kirigami.Units.largeSpacing : PageMetrics.margin
             // The height of the row of PageToolbar: the bars of the pages look alike
             Layout.preferredHeight: Math.max(toolbarRow.implicitHeight, Kirigami.Units.gridUnit * 2.5)
             visible: page.listModel !== null || page.hasSubtabs || page.tabType === ""
@@ -732,7 +733,7 @@ Kirigami.Page {
         MessageBox {
             id: libraryFailedBox
             objectName: "libraryFailedBox"
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.listModel !== null && page.listModel.status === LibraryItemsModel.Failed
             type: Kirigami.MessageType.Error
             readonly property bool tooLong: page.listModel !== null && page.listModel.queryTooLong
@@ -756,7 +757,7 @@ Kirigami.Page {
 
         MessageBox {
             Layout.fillWidth: true
-            Layout.topMargin: Kirigami.Units.largeSpacing
+            Layout.topMargin: PageMetrics.margin
             visible: page.listModel !== null && page.listModel.pageError && page.listModel.status !== LibraryItemsModel.Failed
             type: Kirigami.MessageType.Warning
             text: KI18n.i18n("Some items could not be loaded")
@@ -771,7 +772,7 @@ Kirigami.Page {
 
         MessageBox {
             objectName: "subtabFailedBox"
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.flatSubtab && page.subtabs.status === LibrarySubtabController.Failed
             type: Kirigami.MessageType.Error
             text: KI18n.i18n("Could not load this section: check the connection to the server and try again")
@@ -891,7 +892,7 @@ Kirigami.Page {
                 objectName: "recommendationRows"
 
                 model: page.subtabs.recommendations
-                spacing: Kirigami.Units.largeSpacing
+                spacing: PageMetrics.sectionSpacing
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 Accessible.role: Accessible.List
@@ -933,7 +934,7 @@ Kirigami.Page {
 
                     Kirigami.Heading {
                         Layout.fillWidth: true
-                        Layout.leftMargin: Kirigami.Units.largeSpacing
+                        Layout.leftMargin: PageMetrics.margin
                         level: 2
                         // The names come from the server: plain text only
                         textFormat: Text.PlainText
@@ -946,7 +947,7 @@ Kirigami.Page {
                         listObjectName: "recommendationRowList_" + rail.index
                         model: rail.items
                         cardHeight: rail.cardHeight
-                        edgeMargin: Kirigami.Units.largeSpacing
+                        edgeMargin: PageMetrics.margin
                         accessibleName: rail.title
                         pageFlickable: rows
 

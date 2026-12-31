@@ -331,7 +331,7 @@ Kirigami.ScrollablePage {
         // The sections before and after this one, which Up and Down reach past the first and the last row
         property DownloadGrid previous: null
         property DownloadGrid next: null
-        readonly property real gap: Kirigami.Units.largeSpacing
+        readonly property real gap: PageMetrics.gutter
         readonly property int columns: width >= Kirigami.Units.gridUnit * 52 + gap ? 2 : 1
 
         // The current card at `column` of the first or the last row, with the keys and in view
@@ -732,8 +732,8 @@ Kirigami.ScrollablePage {
                      || page.downloads.storageFailed
                      || page.outboxConflicts.length > 0
             Layout.fillWidth: true
-            Layout.topMargin: Kirigami.Units.largeSpacing
-            Layout.bottomMargin: Kirigami.Units.largeSpacing
+            Layout.topMargin: PageMetrics.margin
+            Layout.bottomMargin: PageMetrics.sectionSpacing
             Layout.leftMargin: page.sideMargin
             Layout.rightMargin: page.sideMargin
             spacing: Kirigami.Units.smallSpacing
@@ -814,7 +814,7 @@ Kirigami.ScrollablePage {
         }
         // The last row of cards keeps the page margin above the footer
         Item {
-            Layout.preferredHeight: Kirigami.Units.largeSpacing
+            Layout.preferredHeight: PageMetrics.margin
         }
     }
 
@@ -848,7 +848,7 @@ Kirigami.ScrollablePage {
                 Accessible.ignored: true
             }
         }
-        // The page margin on both sides, as the bars at the top have it
+        // The room of the bars at the top on both sides
         leftPadding: Kirigami.Units.largeSpacing
         rightPadding: Kirigami.Units.largeSpacing
 

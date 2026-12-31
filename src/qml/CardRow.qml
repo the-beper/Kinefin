@@ -23,8 +23,10 @@ Item {
     property string listObjectName: ""
     // A page that builds its rows lazily moves between them itself: Up and Down then emit the signals below instead of moving the focus
     property bool externalVerticalNavigation: false
-    // The room left before the first and after the last card: zero in a page that pads its content, Kirigami.Units.largeSpacing where the row sits against the window edge, so the focus frame is never cut
+    // The room left before the first and after the last card: zero in a page that pads its content, the page margin where the row sits against the window edge, so the focus frame is never cut
     property real edgeMargin: 0
+    // The gap between two cards: the page gutter, a popup sets its own
+    property real cardSpacing: PageMetrics.gutter
 
     signal upRequested
     signal downRequested
@@ -121,8 +123,7 @@ Item {
 
                 anchors.fill: parent
                 orientation: ListView.Horizontal
-                // The gap between two cards, the same as the grids
-                spacing: Kirigami.Units.largeSpacing
+                spacing: root.cardSpacing
                 leftMargin: root.edgeMargin + root.frameRoom
                 rightMargin: root.edgeMargin + root.frameRoom
                 // The frame around the list clips, with the room a raised card needs

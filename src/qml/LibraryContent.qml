@@ -270,12 +270,12 @@ Item {
 
             // A narrow window must be allowed a single legible poster instead of squeezing two cards below their minimum useful width
             readonly property int columns: Math.max(1, Math.floor(usableWidth / (Kirigami.Units.gridUnit * (content.tileUnits[content.listModel.imageType] ?? 10))))
-            // The gap between two cards and the margin around them; the width the page margin and the vertical scroll bar take is not shared out to the cells, so no card sits under the bar
-            readonly property real gutter: PageMetrics.margin
-            readonly property real usableWidth: Math.max(0, width - leftMargin - vbar.implicitWidth)
+            // The gap between two cards; the width the page margin at both sides and the vertical scroll bar take is not shared out to the cells, so no card sits under the bar and the last one ends a page margin inside its edge
+            readonly property real gutter: PageMetrics.gutter
+            readonly property real usableWidth: Math.max(0, width - leftMargin - (PageMetrics.margin - gutter) - vbar.implicitWidth)
 
             clip: true
-            leftMargin: gutter
+            leftMargin: PageMetrics.margin
             boundsBehavior: Flickable.StopAtBounds
             model: content.listModel
             cellWidth: Math.floor(usableWidth / columns)

@@ -400,6 +400,14 @@ class TestUiScreenshots : public UiTestCase {
                     QStringLiteral("%1-%2.png").arg(++number, 2, 10, QLatin1Char('0')).arg(name))),
                 qPrintable(name));
         };
+        // The page in front at each Interface Density, ending at the default one
+        const auto densityShots = [&](const QString &name) {
+            for (const char *density : {"compact", "comfortable", "default"}) {
+                ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiDensity"),
+                                     QString::fromLatin1(density));
+                shot(QStringLiteral("%1-density-%2").arg(name, QLatin1String(density)));
+            }
+        };
         QTRY_VERIFY(ui.item(QStringLiteral("libraryCard_") + kMovies) != nullptr);
         // Quick Connect, from the main menu in front of a page of the session
         QVERIFY(ui.openMainMenuByClick());
@@ -414,6 +422,7 @@ class TestUiScreenshots : public UiTestCase {
         QVERIFY(QMetaObject::invokeMethod(quickConnect, "close"));
         QTRY_VERIFY(!quickConnect->property("visible").toBool());
         shot(QStringLiteral("home"));
+        densityShots(QStringLiteral("home"));
         // The main menu beside the rail's Menu entry, the users page its avatar opens, and the rows of a Compact window's drawer
         QObject *mainMenu = ui.openMainMenuByClick();
         QVERIFY(mainMenu);
@@ -478,6 +487,7 @@ class TestUiScreenshots : public UiTestCase {
                                        QStringLiteral("mediaCard_") + kMovieId))
                     != nullptr);
         shot(QStringLiteral("library"));
+        densityShots(QStringLiteral("library"));
         // The filter dialog: its facet list and value pane, a second facet, then the narrow layout
         QObject *filterDialog = ui.popup(QStringLiteral("filterDialog"));
         QVERIFY(filterDialog);
@@ -503,6 +513,7 @@ class TestUiScreenshots : public UiTestCase {
         QQuickItem *page = ui.item(QStringLiteral("itemDetailsPage"));
         QVERIFY(page);
         shot(QStringLiteral("details-wide"));
+        densityShots(QStringLiteral("details"));
         // A window wider than the reading column, as a full screen is: the column and what stands behind its text move together
         QVERIFY(ui.opensWindowOfWidth(2560));
         shot(QStringLiteral("details-full-screen"));

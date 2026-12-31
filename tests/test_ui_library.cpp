@@ -262,6 +262,7 @@ class TestUiLibrary : public UiTestCase {
         Ui ui(m_home->path());
         ui.server.generatedItemTotal = 120;
         QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1400));
         QVERIFY(ui.signIn());
         QTRY_VERIFY(ui.item(QStringLiteral("libraryCard_") + kMovies) != nullptr);
         QVERIFY(ui.openLibraryTile(kMovies));
@@ -272,8 +273,16 @@ class TestUiLibrary : public UiTestCase {
         QTRY_VERIFY(cardGridGeometry(ui).firstRow.size() > 1);
         const CardGridGeometry geometry = cardGridGeometry(ui);
         QVERIFY(geometry.gutter > 0);
-        // The first card starts at least the page margin (the gutter) from the window's left edge
-        QVERIFY(geometry.firstRow.constFirst().x() >= geometry.gutter - 0.5);
+        // The first card starts at least the page margin from the grid's left edge, and the margin is no less than the gap between two cards
+        QVERIFY(geometry.margin >= geometry.gutter);
+        QVERIFY(geometry.firstRow.constFirst().x() - geometry.grid.x() >= geometry.margin - 0.5);
+        // The right-most card ends the page margin before the scroll bar, as the first starts it after the left edge
+        const QRectF last = geometry.firstRow.constLast();
+        QVERIFY2(last.right() <= geometry.scrollBar.x() - geometry.margin + 0.5,
+                 qPrintable(QStringLiteral("card right %1, scroll bar x %2, margin %3")
+                                .arg(last.right())
+                                .arg(geometry.scrollBar.x())
+                                .arg(geometry.margin)));
         // Two neighbours are at least the gutter apart
         for (qsizetype i = 1; i < geometry.firstRow.size(); ++i) {
             const qreal gap = geometry.firstRow.at(i).x() - geometry.firstRow.at(i - 1).right();
