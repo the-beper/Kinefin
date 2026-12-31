@@ -499,6 +499,14 @@ ConnectionController::ConnectionController(const QString &profileId, const QStri
     });
     connect(&m_client, &JellyfinClient::serverReady, this, [this] { onServerReady(); });
     connect(&m_client, &JellyfinClient::loginSucceeded, this, [this] { onLoginSucceeded(); });
+    // The skip lengths come with each read of the web display preferences: the Home sections' at sign-in and the player's own
+    const auto takeSkipLengths = [this](const QJsonObject &customPrefs) {
+        setSkipLengths(skipLengthsFrom(customPrefs));
+    };
+    connect(&m_client, &JellyfinClient::displayHomeSectionsReady, this, takeSkipLengths);
+    connect(&m_client, &JellyfinClient::webClientSettingsReady, this, takeSkipLengths);
+    // Every end of a session clears the token, and a reply of the session that ended is dropped
+    connect(&m_client, &JellyfinClient::credentialsCleared, this, [this] { setSkipLengths({}); });
     connect(&m_client, &JellyfinClient::sessionExpired, this,
             [this](const QString &userId) { onSessionExpired(userId); });
     // The record keeps the name and avatar the picker shows up to date
@@ -1914,6 +1922,19 @@ ItemDetailsModel *ConnectionController::createItemDetails(const QString &itemId,
     const int channel = m_nextDetailsChannel;
     m_nextDetailsChannel += ItemDetailsModel::ChannelsPerModel;
     return new ItemDetailsModel(&m_client, itemId, channel, owner);
+}
+
+void ConnectionController::refreshSkipLengths()
+{
+    m_client.fetchWebClientSettings();
+}
+
+void ConnectionController::setSkipLengths(const SkipLengths &lengths)
+{
+    if (lengths == m_skipLengths)
+        return;
+    m_skipLengths = lengths;
+    Q_EMIT skipLengthsChanged();
 }
 
 void ConnectionController::holdUserDataRefresh(bool hold)

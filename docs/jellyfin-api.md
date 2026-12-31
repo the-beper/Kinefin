@@ -74,7 +74,7 @@ Home rows, libraries, details pages, search, filters and what you watched or mar
 | GET | `/Channels/Items/Latest` | Channel | Not needed |  |
 | GET | `/Channels/{channelId}/Features` | Channel | Not needed |  |
 | GET | `/Channels/{channelId}/Items` | Channel | Not needed |  |
-| GET | `/DisplayPreferences/{displayPreferencesId}` | DisplayPreference | Used |  |
+| GET | `/DisplayPreferences/{displayPreferencesId}` | DisplayPreference | Used | `usersettings`: the Home sections at sign-in, and the skip lengths then and each time the player opens |
 | POST | `/DisplayPreferences/{displayPreferencesId}` | DisplayPreference | Not needed |  |
 | GET | `/Items/Filters` | Filter | Used |  |
 | GET | `/Items/Filters2` | Filter | Used |  |

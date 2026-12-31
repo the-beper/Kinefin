@@ -586,6 +586,8 @@ Item {
         objectName: "shortcutsDialog"
         tabActions: root.navigation.actions
         gamepad: root.shell.gamepad ?? null
+        skipBackSeconds: root.connection.skipBackSeconds
+        skipForwardSeconds: root.connection.skipForwardSeconds
     }
 
     // A hairline under the bar, as Dolphin and the other Breeze applications draw; it starts where the sidebar's own line ends

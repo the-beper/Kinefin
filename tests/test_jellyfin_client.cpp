@@ -4,6 +4,7 @@
 #include "api/DeviceProfile.h"
 #include "api/DisplayName.h"
 #include "api/JellyfinClient.h"
+#include "api/SkipLengths.h"
 #include "models/LibraryFilterState.h"
 #include "models/LibraryItemsModel.h"
 
@@ -7665,6 +7666,91 @@ class TestJellyfinClient : public QObject {
         QVERIFY(!client.updateCurrentUserConfiguration(QJsonObject()));
         QTest::qWait(50);
         QVERIFY(server.accountCalls.isEmpty());
+    }
+
+    void skipLengthsComeFromTheWebClientSettings_data()
+    {
+        QTest::addColumn<QJsonObject>("prefs");
+        QTest::addColumn<int>("back");
+        QTest::addColumn<int>("forward");
+        const auto both = [](const QJsonValue &back, const QJsonValue &forward) {
+            return QJsonObject{{QStringLiteral("skipBackLength"), back},
+                               {QStringLiteral("skipForwardLength"), forward}};
+        };
+        QTest::newRow("none, jellyfin-web's defaults") << QJsonObject{} << 10 << 30;
+        QTest::newRow("strings, as jellyfin-web writes them")
+            << both(QStringLiteral("5000"), QStringLiteral("15000")) << 5 << 15;
+        QTest::newRow("whole numbers") << both(20000, 25000.0) << 20 << 25;
+        QTest::newRow("rounded to the nearest second")
+            << both(QStringLiteral("2499"), QStringLiteral("2500")) << 2 << 3;
+        QTest::newRow("the shortest and the longest")
+            << both(QStringLiteral("1000"), QStringLiteral("600000")) << 1 << 600;
+        QTest::newRow("out of range") << both(QStringLiteral("999"), 600001) << 10 << 30;
+        QTest::newRow("zero and negative") << both(0, -5000) << 10 << 30;
+        QTest::newRow("not only digits")
+            << both(QStringLiteral(" 5000"), QStringLiteral("5000ms")) << 10 << 30;
+        QTest::newRow("sign and fraction") << both(QStringLiteral("+5000"), 5000.5) << 10 << 30;
+        QTest::newRow("too many digits")
+            << both(QStringLiteral("00000005000"), QStringLiteral("99999999999999999999")) << 10
+            << 30;
+        QTest::newRow("digits of another script")
+            << both(QString::fromUtf16(u"\u0665\u0660\u0660\u0660"), QStringLiteral("5000")) << 10
+            << 5;
+        QTest::newRow("other types") << both(QJsonValue::Null, QJsonArray{5000}) << 10 << 30;
+        QTest::newRow("empty and boolean") << both(QString(), true) << 10 << 30;
+        QTest::newRow("one key") << QJsonObject{{QStringLiteral("skipForwardLength"),
+                                                 QStringLiteral("10000")}}
+                                 << 10 << 10;
+    }
+    void skipLengthsComeFromTheWebClientSettings()
+    {
+        QFETCH(QJsonObject, prefs);
+        QFETCH(int, back);
+        QFETCH(int, forward);
+        const Kinefin::SkipLengths lengths = Kinefin::skipLengthsFrom(prefs);
+        QCOMPARE(lengths.backSeconds, back);
+        QCOMPARE(lengths.forwardSeconds, forward);
+    }
+
+    // The player's read of the web display preferences is the Home sections' request under a family of its own: sent together, neither supersedes the other
+    void webClientSettingsAreReadBesideTheHomeSections()
+    {
+        FakeJellyfin server;
+        QVERIFY(server.listen());
+        server.displayPreferencesRawBody = QByteArrayLiteral(
+            "{\"Id\":\"usersettings\",\"CustomPrefs\":{\"skipBackLength\":\"5000\"}}");
+        Kinefin::JellyfinClient client;
+        QVERIFY(!client.fetchWebClientSettings());
+        QVERIFY(login(client, server));
+        QSignalSpy settings(&client, &Kinefin::JellyfinClient::webClientSettingsReady);
+        QSignalSpy settingsFailed(&client, &Kinefin::JellyfinClient::webClientSettingsFailed);
+        QSignalSpy sections(&client, &Kinefin::JellyfinClient::displayHomeSectionsReady);
+        const qsizetype before = server.accountCalls.size();
+        QVERIFY(client.fetchDisplayHomeSections());
+        QVERIFY(client.fetchWebClientSettings());
+        QTRY_COMPARE(settings.size(), 1);
+        QTRY_COMPARE(sections.size(), 1);
+        QCOMPARE(server.accountCalls.size(), before + 2);
+        QCOMPARE(settings.constFirst().constFirst().value<QJsonObject>().value(
+                     QStringLiteral("skipBackLength")),
+                 QJsonValue(QStringLiteral("5000")));
+        const FakeJellyfin::AccountCall call = server.accountCalls.constLast();
+        QCOMPARE(call.method, QByteArrayLiteral("GET"));
+        QVERIFY(call.route.startsWith("/jellyfin/DisplayPreferences/usersettings?"));
+        QVERIFY(call.auth.contains(kTokenField));
+        const QUrlQuery wire = FakeJellyfin::capturedListingQuery(call.route);
+        QCOMPARE(wire.queryItemValue(QStringLiteral("userId")), client.userId());
+        QCOMPARE(wire.queryItemValue(QStringLiteral("client")), QStringLiteral("emby"));
+        // A failed read and an answer without CustomPrefs are failures of this family only
+        server.displayPreferencesStatus = 500;
+        QVERIFY(client.fetchWebClientSettings());
+        QTRY_COMPARE(settingsFailed.size(), 1);
+        server.displayPreferencesStatus = 0;
+        server.displayPreferencesRawBody = QByteArrayLiteral("{\"Id\":\"usersettings\"}");
+        QVERIFY(client.fetchWebClientSettings());
+        QTRY_COMPARE(settingsFailed.size(), 2);
+        QCOMPARE(settings.size(), 1);
+        QCOMPARE(sections.size(), 1);
     }
 
     void accountCallsCarryAuthAndShape()

@@ -4,8 +4,22 @@ pragma Singleton
 import QtQuick
 import org.kde.ki18n
 
-// The words of a playback's facts, the same in the player's own panel and in the information of another session
+// The words of a playback's facts, the same in the player's own panel and in the information of another session; also the icons and texts of the skip buttons that the full player and the picture-in-picture window share
 QtObject {
+    // The lengths jellyfin-web's playback settings offer, each with skip icons that draw the number (data/icons/hicolor/scalable/actions); another length gets the icons without one
+    readonly property var numberedSkipLengths: [5, 10, 15, 20, 25, 30]
+    function skipBackIcon(seconds) {
+        return numberedSkipLengths.includes(seconds) ? "kinefin-skip-back-" + seconds : "kinefin-skip-back";
+    }
+    function skipForwardIcon(seconds) {
+        return numberedSkipLengths.includes(seconds) ? "kinefin-skip-forward-" + seconds : "kinefin-skip-forward";
+    }
+    function skipBackText(seconds) {
+        return KI18n.i18ncp("@action:button", "Skip Back %1 Second", "Skip Back %1 Seconds", seconds);
+    }
+    function skipForwardText(seconds) {
+        return KI18n.i18ncp("@action:button", "Skip Forward %1 Second", "Skip Forward %1 Seconds", seconds);
+    }
     function number(value, digits) {
         return Number(value).toLocaleString(Qt.locale(), "f", digits);
     }

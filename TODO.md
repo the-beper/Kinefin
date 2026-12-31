@@ -8,7 +8,3 @@
 - Music, with lyrics
 - Audiobooks
 - Live TV
-
-## Ideas not planned
-
-- Skip back and forward lengths taken from the Jellyfin web client's playback settings

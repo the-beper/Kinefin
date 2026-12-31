@@ -801,7 +801,7 @@ class TestUiPlayer : public UiTestCase {
         // The stub starts at full volume: minus and Down take five off, plus and Up put them back
         QCOMPARE(stub.calls,
                  QStringList({QStringLiteral("togglePause"), QStringLiteral("toggleMute"),
-                              QStringLiteral("seekRelative -10"), QStringLiteral("seekRelative 10"),
+                              QStringLiteral("seekRelative -10"), QStringLiteral("seekRelative 30"),
                               QStringLiteral("setVolume 95"), QStringLiteral("setVolume 100"),
                               QStringLiteral("setVolume 95"), QStringLiteral("setVolume 100")}));
         // A key shows the bars again (Space does not: it pauses, and the pause shows them), and so does a move of the pointer once they are gone
@@ -1047,8 +1047,8 @@ class TestUiPlayer : public UiTestCase {
             QVERIFY(item->property("text").toString() != QLatin1String("Stop"));
     }
 
-    // A wide window has the ten-second skips of the arrow keys on each side of Pause, with the picture-in-picture window's icons; a narrow one leaves them to the keys and hands their keyboard focus to Pause, and where nothing can seek they are off
-    void playerTenSecondSkipsSitBesidePause()
+    // A wide window has the skips of the arrow keys on each side of Pause, jellyfin-web's 10 s back and 30 s forward by default, with the picture-in-picture window's icons; a narrow one leaves them to the keys and hands their keyboard focus to Pause, and where nothing can seek they are off
+    void playerSkipsSitBesidePause()
     {
         PlayerStub stub;
         Ui ui(m_home->path());
@@ -1070,12 +1070,12 @@ class TestUiPlayer : public UiTestCase {
         QCOMPARE(QQmlProperty(back, QStringLiteral("icon.name")).read().toString(),
                  QStringLiteral("kinefin-skip-back-10"));
         QCOMPARE(QQmlProperty(forward, QStringLiteral("icon.name")).read().toString(),
-                 QStringLiteral("kinefin-skip-forward-10"));
+                 QStringLiteral("kinefin-skip-forward-30"));
         stub.calls.clear();
         ui.clickCenter(back);
         ui.clickCenter(forward);
         QTRY_COMPARE(stub.calls, QStringList({QStringLiteral("seekRelative -10"),
-                                              QStringLiteral("seekRelative 10")}));
+                                              QStringLiteral("seekRelative 30")}));
         stub.canSeek = false;
         Q_EMIT stub.changed();
         QTRY_VERIFY(!back->isEnabled() && !forward->isEnabled());
@@ -2845,14 +2845,14 @@ class TestUiPlayer : public UiTestCase {
                 seeks << call;
         }
         QCOMPARE(seeks.constLast(), wanted);
-        // With the focus on the timeline the arrow keys do what the page's do, once each: ten seconds, a minute with Shift, and Up and Down the volume
+        // With the focus on the timeline the arrow keys do what the page's do, once each: the skip lengths, a minute with Shift, and Up and Down the volume
         timeline->forceActiveFocus(Qt::TabFocusReason);
         QTRY_VERIFY(timeline->hasActiveFocus());
         stub.calls.clear();
         QTest::keyClick(ui.window, Qt::Key_Right);
         QTest::keyClick(ui.window, Qt::Key_Left, Qt::ShiftModifier);
         QTest::keyClick(ui.window, Qt::Key_Down);
-        QTRY_COMPARE(stub.calls.count(QStringLiteral("seekRelative 10")), 1);
+        QTRY_COMPARE(stub.calls.count(QStringLiteral("seekRelative 30")), 1);
         QTRY_COMPARE(stub.calls.count(QStringLiteral("seekRelative -60")), 1);
         QTRY_COMPARE(stub.calls.count(QStringLiteral("setVolume 95")), 1);
         QCOMPARE(stub.calls.count(QStringLiteral("seekRelative -10")), 0);
@@ -2860,7 +2860,7 @@ class TestUiPlayer : public UiTestCase {
         QTest::keyClick(ui.window, Qt::Key_Up);
         QTRY_COMPARE(stub.calls.count(QStringLiteral("seekRelative 60")), 1);
         QTRY_COMPARE(stub.calls.count(QStringLiteral("setVolume 100")), 1);
-        QCOMPARE(stub.calls.count(QStringLiteral("seekRelative 10")), 1);
+        QCOMPARE(stub.calls.count(QStringLiteral("seekRelative 30")), 1);
     }
 
     // A click on the timeline shows the clicked point from the press on and keeps it until the player reaches it: the handle never goes back to the old position while the seek is on its way
@@ -3105,7 +3105,7 @@ class TestUiPlayer : public UiTestCase {
                 QTRY_VERIFY(!nextChapter->isVisible());
             if (width == 1000)
                 QTRY_VERIFY(nextChapter->isVisible());
-            // Outside a narrow window, which never has them, the ten-second skips take the room before the chapter buttons do
+            // Outside a narrow window, which never has them, the skips take the room before the chapter buttons do
             QVERIFY2(!nextChapter->isVisible() || skip->isVisible()
                          || ui.currentDetails()->property("narrow").toBool(),
                      qPrintable(QStringLiteral("chapters without skips at %1").arg(width)));
@@ -3528,7 +3528,7 @@ class TestUiPlayer : public UiTestCase {
                                     "volumeup", "volumedown", "togglemute"})
             Q_EMIT remote.actionRequested(QString::fromLatin1(command));
         QCOMPARE(stub.calls.count(QStringLiteral("togglePause")), 1);
-        QVERIFY(stub.calls.contains(QStringLiteral("seekRelative 10")));
+        QVERIFY(stub.calls.contains(QStringLiteral("seekRelative 30")));
         QVERIFY(stub.calls.contains(QStringLiteral("next")));
         // Another session's seek goes through the connection's remote commands
         ui.controller.remoteCommands()->handlePlaystate(QStringLiteral("Seek"), 600);
@@ -4685,7 +4685,7 @@ class TestUiPlayer : public UiTestCase {
         press(Qt::Key_L, Qt::ShiftModifier);
         QCOMPARE(stub.calls, QStringList{QStringLiteral("setClipLooping false")});
         press(Qt::Key_L);
-        QCOMPARE(stub.calls, QStringList{QStringLiteral("seekRelative 10")});
+        QCOMPARE(stub.calls, QStringList{QStringLiteral("seekRelative 30")});
         QVERIFY(!stub.clipLooping);
         press(Qt::Key_Period);
         QCOMPARE(stub.calls, QStringList{QStringLiteral("frameStep")});
@@ -4867,8 +4867,64 @@ class TestUiPlayer : public UiTestCase {
         QVERIFY(notice->isVisible());
     }
 
-    // Left and J skip back ten seconds, Right and L forward, Shift with an arrow a minute; held, each goes on seeking
-    void playerSeekKeysSkipTenSecondsOrAMinute()
+    // The skips follow the web client's playback settings, read at sign-in and again as a playback opens: the buttons say and draw the length (one with no numbered icon gets the icon without a number), and the buttons, the keys and the shortcut list go by it
+    void playerSkipsFollowTheWebClientSettings()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        ui.server.displayPreferencesRawBody = QByteArrayLiteral(
+            "{\"Id\":\"usersettings\",\"CustomPrefs\":{\"skipBackLength\":\"5000\","
+            "\"skipForwardLength\":\"45000\"}}");
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1000));
+        QVERIFY(ui.signIn());
+        QTRY_COMPARE(ui.controller.skipBackSeconds(), 5);
+        QCOMPARE(ui.controller.skipForwardSeconds(), 45);
+        // Changed in the web client meanwhile: the playback that opens reads it
+        ui.server.displayPreferencesRawBody = QByteArrayLiteral(
+            "{\"Id\":\"usersettings\",\"CustomPrefs\":{\"skipBackLength\":\"15000\","
+            "\"skipForwardLength\":\"45000\"}}");
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        QTRY_COMPARE(ui.controller.skipBackSeconds(), 15);
+        QQuickItem *back = ui.item(QStringLiteral("playerSkipBackButton"));
+        QQuickItem *forward = ui.item(QStringLiteral("playerSkipForwardButton"));
+        QVERIFY(back && forward);
+        QTRY_VERIFY(back->isVisible() && forward->isVisible());
+        QCOMPARE(back->property("text").toString(), QStringLiteral("Skip Back 15 Seconds"));
+        QCOMPARE(QQmlProperty(back, QStringLiteral("icon.name")).read().toString(),
+                 QStringLiteral("kinefin-skip-back-15"));
+        QCOMPARE(forward->property("text").toString(), QStringLiteral("Skip Forward 45 Seconds"));
+        QCOMPARE(QQmlProperty(forward, QStringLiteral("icon.name")).read().toString(),
+                 QStringLiteral("kinefin-skip-forward"));
+        stub.calls.clear();
+        ui.clickCenter(back);
+        ui.clickCenter(forward);
+        QTRY_COMPARE(stub.calls, QStringList({QStringLiteral("seekRelative -15"),
+                                              QStringLiteral("seekRelative 45")}));
+        for (const auto &[key, call] :
+             {std::pair{Qt::Key_Left, "seekRelative -15"}, std::pair{Qt::Key_J, "seekRelative -15"},
+              std::pair{Qt::Key_Right, "seekRelative 45"},
+              std::pair{Qt::Key_L, "seekRelative 45"}}) {
+            stub.calls.clear();
+            QTest::keyClick(ui.window, key);
+            QCOMPARE(stub.calls, QStringList{QString::fromLatin1(call)});
+        }
+        QObject *dialog = ui.popup(QStringLiteral("shortcutsDialog"));
+        QVERIFY(dialog);
+        QHash<QString, QString> labels;
+        for (const QVariant &row :
+             dialog->property("playerRows").value<QJSValue>().toVariant().toList())
+            labels.insert(row.toList().value(0).toString(), row.toList().value(1).toString());
+        QCOMPARE(labels.value(QStringLiteral("J")), QStringLiteral("Skip Back 15 Seconds"));
+        QCOMPARE(labels.value(QStringLiteral("L")), QStringLiteral("Skip Forward 45 Seconds"));
+    }
+
+    // Left and J skip back 10 seconds, Right and L forward 30 (jellyfin-web's default lengths), Shift with an arrow a minute; held, each goes on seeking
+    void playerSeekKeysSkipTheWebClientLengthsOrAMinute()
     {
         PlayerStub stub;
         Ui ui(m_home->path());
@@ -4885,9 +4941,9 @@ class TestUiPlayer : public UiTestCase {
             const char *call = nullptr;
         };
         for (const Seek &seek : {Seek{Qt::Key_Left, Qt::NoModifier, "seekRelative -10"},
-                                 Seek{Qt::Key_Right, Qt::NoModifier, "seekRelative 10"},
+                                 Seek{Qt::Key_Right, Qt::NoModifier, "seekRelative 30"},
                                  Seek{Qt::Key_J, Qt::NoModifier, "seekRelative -10"},
-                                 Seek{Qt::Key_L, Qt::NoModifier, "seekRelative 10"},
+                                 Seek{Qt::Key_L, Qt::NoModifier, "seekRelative 30"},
                                  Seek{Qt::Key_Left, Qt::ShiftModifier, "seekRelative -60"},
                                  Seek{Qt::Key_Right, Qt::ShiftModifier, "seekRelative 60"}}) {
             const QStringList once{QString::fromLatin1(seek.call)};

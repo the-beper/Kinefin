@@ -1615,7 +1615,7 @@ class TestUiNavigation : public UiTestCase {
         input.setWindow(ui.window);
         // The page keeps the arrows for the seeks and the volume, and the focus
         for (const auto &[keycode, call] :
-             {std::pair{"right", "seekRelative 10"}, std::pair{"left", "seekRelative -10"},
+             {std::pair{"right", "seekRelative 30"}, std::pair{"left", "seekRelative -10"},
               std::pair{"up", "setVolume 55"}, std::pair{"down", "setVolume 50"}}) {
             stub.calls.clear();
             QVERIFY(input.dispatchKeycode(QString::fromLatin1(keycode)));

@@ -1057,7 +1057,7 @@ class TestUiMiniPlayer : public UiTestCase {
         // Pause and play act only on the state they change; the stub starts at full volume
         const QStringList calls({QStringLiteral("togglePause"), QStringLiteral("resume"),
                                  QStringLiteral("next"), QStringLiteral("previous"),
-                                 QStringLiteral("seekRelative 10"),
+                                 QStringLiteral("seekRelative 30"),
                                  QStringLiteral("seekRelative -10"), QStringLiteral("setVolume 95"),
                                  QStringLiteral("setVolume 100"), QStringLiteral("toggleMute")});
         stub.calls.clear();
@@ -1685,7 +1685,7 @@ class TestUiMiniPlayer : public UiTestCase {
         QCOMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("pip"));
     }
 
-    // A window wide enough has the ten-second skips beside Pause and the volume slider beside the speaker; the timeline has no chapter marks, which the full player's has
+    // A window wide enough has the skips beside Pause and the volume slider beside the speaker; the timeline has no chapter marks, which the full player's has
     void pictureInPictureHasSkipsAndAVolumeSlider()
     {
         PlayerStub stub;
@@ -1720,8 +1720,8 @@ class TestUiMiniPlayer : public UiTestCase {
         QCOMPARE(QQmlProperty(back, QStringLiteral("icon.name")).read().toString(),
                  QStringLiteral("kinefin-skip-back-10"));
         QCOMPARE(QQmlProperty(forward, QStringLiteral("icon.name")).read().toString(),
-                 QStringLiteral("kinefin-skip-forward-10"));
-        QCOMPARE(forward->property("text").toString(), QStringLiteral("Skip Forward 10 Seconds"));
+                 QStringLiteral("kinefin-skip-forward-30"));
+        QCOMPARE(forward->property("text").toString(), QStringLiteral("Skip Forward 30 Seconds"));
         QCOMPARE(volume->property("value").toDouble(), 50.0);
         QCOMPARE(volume->property("to").toDouble(), 100.0);
         // Allow Volume Above 100% widens it
@@ -1742,7 +1742,7 @@ class TestUiMiniPlayer : public UiTestCase {
         QVERIFY(
             clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSkipForwardButton")));
         QTRY_COMPARE(stub.calls, QStringList({QStringLiteral("seekRelative -10"),
-                                              QStringLiteral("seekRelative 10")}));
+                                              QStringLiteral("seekRelative 30")}));
         // A click near the slider's end sets the volume there
         stub.calls.clear();
         const QPoint high =
@@ -1939,7 +1939,52 @@ class TestUiMiniPlayer : public UiTestCase {
         QVERIFY(!notice->isVisible());
     }
 
-    // The window has the full player's seek and volume keys: Up and Down step the volume, Left and J skip back ten seconds, Right and L forward, Shift with an arrow a minute, K plays or pauses as Space does, the Pause key only pauses, and Home and the digits go to a tenth of the item; with the focus on the timeline its arrows do the same
+    // The window's skips go by the web client's playback settings too: its buttons say and draw the length, and its buttons and keys skip by it
+    void pictureInPictureSkipsFollowTheWebClientSettings()
+    {
+        PlayerStub stub;
+        stub.canSeek = true;
+        stub.durationTicks = 600 * 10000000LL;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        ui.server.displayPreferencesRawBody = QByteArrayLiteral(
+            "{\"Id\":\"usersettings\",\"CustomPrefs\":{\"skipBackLength\":\"5000\","
+            "\"skipForwardLength\":\"20000\"}}");
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QTRY_COMPARE(ui.controller.skipBackSeconds(), 5);
+        QQuickWindow *pip = pipOfSize(ui, stub, 22, 14);
+        QVERIFY(pip);
+        QQuickItem *back =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureSkipBackButton"));
+        QQuickItem *forward =
+            pictureInPictureItem(pip, QStringLiteral("pictureInPictureSkipForwardButton"));
+        QVERIFY(back && forward);
+        QTRY_VERIFY(back->isVisible() && forward->isVisible());
+        QCOMPARE(back->property("text").toString(), QStringLiteral("Skip Back 5 Seconds"));
+        QCOMPARE(QQmlProperty(back, QStringLiteral("icon.name")).read().toString(),
+                 QStringLiteral("kinefin-skip-back-5"));
+        QCOMPARE(forward->property("text").toString(), QStringLiteral("Skip Forward 20 Seconds"));
+        QCOMPARE(QQmlProperty(forward, QStringLiteral("icon.name")).read().toString(),
+                 QStringLiteral("kinefin-skip-forward-20"));
+        stub.calls.clear();
+        QVERIFY(
+            clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSkipBackButton")));
+        QVERIFY(
+            clickPictureInPictureControl(pip, QStringLiteral("pictureInPictureSkipForwardButton")));
+        QTRY_COMPARE(stub.calls, QStringList({QStringLiteral("seekRelative -5"),
+                                              QStringLiteral("seekRelative 20")}));
+        for (const auto &[key, call] :
+             {std::pair{Qt::Key_Left, "seekRelative -5"}, std::pair{Qt::Key_J, "seekRelative -5"},
+              std::pair{Qt::Key_Right, "seekRelative 20"},
+              std::pair{Qt::Key_L, "seekRelative 20"}}) {
+            stub.calls.clear();
+            QTest::keyClick(pip, key);
+            QCOMPARE(stub.calls, QStringList{QString::fromLatin1(call)});
+        }
+    }
+
+    // The window has the full player's seek and volume keys: Up and Down step the volume, Left and J skip back 10 seconds, Right and L forward 30, Shift with an arrow a minute, K plays or pauses as Space does, the Pause key only pauses, and Home and the digits go to a tenth of the item; with the focus on the timeline its arrows do the same
     void pictureInPictureKeysFollowTheFullPlayer()
     {
         PlayerStub stub;
@@ -1960,9 +2005,9 @@ class TestUiMiniPlayer : public UiTestCase {
         QCOMPARE(press(Qt::Key_Up), QStringList{QStringLiteral("setVolume 55")});
         QCOMPARE(press(Qt::Key_Down), QStringList{QStringLiteral("setVolume 50")});
         QCOMPARE(press(Qt::Key_Left), QStringList{QStringLiteral("seekRelative -10")});
-        QCOMPARE(press(Qt::Key_Right), QStringList{QStringLiteral("seekRelative 10")});
+        QCOMPARE(press(Qt::Key_Right), QStringList{QStringLiteral("seekRelative 30")});
         QCOMPARE(press(Qt::Key_J), QStringList{QStringLiteral("seekRelative -10")});
-        QCOMPARE(press(Qt::Key_L), QStringList{QStringLiteral("seekRelative 10")});
+        QCOMPARE(press(Qt::Key_L), QStringList{QStringLiteral("seekRelative 30")});
         QCOMPARE(press(Qt::Key_Left, Qt::ShiftModifier),
                  QStringList{QStringLiteral("seekRelative -60")});
         QCOMPARE(press(Qt::Key_Right, Qt::ShiftModifier),
@@ -1990,7 +2035,7 @@ class TestUiMiniPlayer : public UiTestCase {
         QTRY_VERIFY(timeline->isVisible());
         timeline->forceActiveFocus(Qt::TabFocusReason);
         QTRY_VERIFY(timeline->hasActiveFocus());
-        QCOMPARE(press(Qt::Key_Right), QStringList{QStringLiteral("seekRelative 10")});
+        QCOMPARE(press(Qt::Key_Right), QStringList{QStringLiteral("seekRelative 30")});
         QCOMPARE(press(Qt::Key_Left, Qt::ShiftModifier),
                  QStringList{QStringLiteral("seekRelative -60")});
         QCOMPARE(press(Qt::Key_Right, Qt::ShiftModifier),

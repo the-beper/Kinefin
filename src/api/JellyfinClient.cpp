@@ -5247,19 +5247,33 @@ bool JellyfinClient::fetchCultures()
 
 bool JellyfinClient::fetchDisplayHomeSections()
 {
+    return fetchWebDisplayPreferences(QStringLiteral("DisplayHomeSections"),
+                                      &JellyfinClient::displayHomeSectionsReady,
+                                      &JellyfinClient::displayHomeSectionsFailed);
+}
+
+bool JellyfinClient::fetchWebClientSettings()
+{
+    return fetchWebDisplayPreferences(QStringLiteral("WebClientSettings"),
+                                      &JellyfinClient::webClientSettingsReady,
+                                      &JellyfinClient::webClientSettingsFailed);
+}
+
+bool JellyfinClient::fetchWebDisplayPreferences(const QString &family, PreferencesReady ready,
+                                                RequestFailed failed)
+{
     if (m_state != State::Authenticated)
         return false;
-    const QString family = QStringLiteral("DisplayHomeSections");
     const quint64 serial = supersedeListing(family);
     QUrl url = endpoint(QStringLiteral("/DisplayPreferences/usersettings"));
     QUrlQuery wire;
     wire.addQueryItem(QStringLiteral("userId"), m_userId);
-    // The namespace jellyfin-web writes its home sections to
+    // The namespace jellyfin-web writes its user settings to
     wire.addQueryItem(QStringLiteral("client"), QStringLiteral("emby"));
     url.setQuery(wire);
     QNetworkReply *reply = m_network.get(requestFor(url, true));
     m_listingReplies.insert(family, reply);
-    attach(reply, m_generation, [this, family, serial](QNetworkReply *finished) {
+    attach(reply, m_generation, [this, family, serial, ready, failed](QNetworkReply *finished) {
         if (listingSuperseded(family, serial))
             return;
         int status = 0;
@@ -5267,7 +5281,7 @@ bool JellyfinClient::fetchDisplayHomeSections()
         if (!acceptAccountReply(finished, false,
                                 QStringLiteral("Display preferences request failed"), &status,
                                 &reason)) {
-            Q_EMIT displayHomeSectionsFailed(status, reason);
+            Q_EMIT(this->*failed)(status, reason);
             return;
         }
         QJsonObject preferences;
@@ -5275,12 +5289,10 @@ bool JellyfinClient::fetchDisplayHomeSections()
             || !preferences.value(QStringLiteral("CustomPrefs")).isObject()
             || preferences.value(QStringLiteral("CustomPrefs")).toObject().size()
                    > MaxDisplayPreferenceEntries) {
-            Q_EMIT displayHomeSectionsFailed(
-                status, QStringLiteral("Invalid display preferences response"));
+            Q_EMIT(this->*failed)(status, QStringLiteral("Invalid display preferences response"));
             return;
         }
-        Q_EMIT displayHomeSectionsReady(
-            preferences.value(QStringLiteral("CustomPrefs")).toObject());
+        Q_EMIT(this->*ready)(preferences.value(QStringLiteral("CustomPrefs")).toObject());
     });
     return true;
 }

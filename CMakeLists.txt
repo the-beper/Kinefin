@@ -89,6 +89,8 @@ add_library(kinefin_core STATIC
     src/api/MediaSourceSelection.h
     src/api/PlaybackReport.cpp
     src/api/PlaybackReport.h
+    src/api/SkipLengths.cpp
+    src/api/SkipLengths.h
     src/api/SyncPlayProtocol.cpp
     src/api/SyncPlayProtocol.h
     src/downloads/DownloadManager.cpp

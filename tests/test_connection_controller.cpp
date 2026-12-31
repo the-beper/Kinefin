@@ -3723,6 +3723,42 @@ class TestConnectionController : public QObject {
         QVERIFY(loginIsClear(*controller));
     }
 
+    // The player's skips follow the web client's playback settings: read with the Home sections at sign-in, again on demand (a key missing in a later read is back to jellyfin-web's default), and jellyfin-web's defaults again after the sign-out
+    void skipLengthsFollowTheWebClientSettings()
+    {
+        FakeJellyfin server;
+        QVERIFY(server.listen());
+        server.displayPreferencesRawBody = QByteArrayLiteral(
+            "{\"Id\":\"usersettings\",\"CustomPrefs\":{\"homesection0\":\"resume\","
+            "\"skipBackLength\":\"5000\",\"skipForwardLength\":\"15000\"}}");
+        auto controller = makeController();
+        QCOMPARE(controller->skipBackSeconds(), 10);
+        QCOMPARE(controller->skipForwardSeconds(), 30);
+        const qsizetype before = server.accountCalls.size();
+        QVERIFY(signInFixtureUser(*controller, server));
+        QTRY_COMPARE(controller->skipBackSeconds(), 5);
+        QCOMPARE(controller->skipForwardSeconds(), 15);
+        // The sign-in reads the display preferences once, for the Home sections and the skips alike
+        const auto preferenceReads = [&server, before] {
+            qsizetype reads = 0;
+            for (qsizetype i = before; i < server.accountCalls.size(); ++i)
+                reads += server.accountCalls.at(i).route.contains("/DisplayPreferences/") ? 1 : 0;
+            return reads;
+        };
+        QCOMPARE(preferenceReads(), 1);
+        QSignalSpy changed(controller.get(), &ConnectionController::skipLengthsChanged);
+        server.displayPreferencesRawBody = QByteArrayLiteral(
+            "{\"Id\":\"usersettings\",\"CustomPrefs\":{\"skipForwardLength\":\"25000\"}}");
+        controller->refreshSkipLengths();
+        QTRY_COMPARE(controller->skipForwardSeconds(), 25);
+        QCOMPARE(controller->skipBackSeconds(), 10);
+        QCOMPARE(changed.size(), 1);
+        QCOMPARE(preferenceReads(), 2);
+        controller->signOut();
+        QTRY_COMPARE(controller->skipForwardSeconds(), 30);
+        QCOMPARE(controller->skipBackSeconds(), 10);
+    }
+
     // Two saved users that look alike in the picker (a character that draws nothing, or only the case) get the end of their ids, the page of a signed-out one shows the same label, and a name that is alone shows as it is
     void savedUsersThatLookAlikeAreToldApartByTheirIds()
     {
