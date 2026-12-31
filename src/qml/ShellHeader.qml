@@ -286,6 +286,8 @@ Item {
                 required property string modelData
                 objectName: "syncPlayMenuMember"
                 plainText: modelData
+                // The middle goes, so that the tail telling two look-alike names apart stays
+                nameElide: Text.ElideMiddle
                 enabled: false
             }
             onObjectAdded: (index, object) => groupMenuRoot.insertItem(index + 1, object)
@@ -547,7 +549,8 @@ Item {
 
         connection: root.connection
         syncPlay: root.syncPlay
-        userName: root.currentUser ? root.currentUser.name : ""
+        // The account's name without the tail of the users page: it goes into the name of a new group, which others see
+        userName: root.connection.currentUserName
         maximumWidth: Math.min(Kirigami.Units.gridUnit * 34, root.shell.width - Kirigami.Units.largeSpacing * 2)
     }
 

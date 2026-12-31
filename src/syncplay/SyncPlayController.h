@@ -76,6 +76,8 @@ class SyncPlayController final : public QObject, public GroupPlayback {
 
     // A new group named `name`, or the group `groupId` (either GUID spelling): false, with nothing sent, unless idle with an authenticated socket (the group's answers arrive only on it) and a name or id the request takes. Joined follows the server's GroupJoined; a refusal, a failed request or no answer within the join timeout ends in failed() and Idle
     Q_INVOKABLE bool createGroup(const QString &name);
+    // Whether createGroup() would send this name: not too long and showing something, with none of the characters a group's name may not hold
+    Q_INVOKABLE bool canNameGroup(const QString &name) const;
     Q_INVOKABLE bool joinGroup(const QString &groupId);
     // Leaves at once, locally; the request goes out when the session can still send it. Local playback goes on, no longer routed
     Q_INVOKABLE void leaveGroup();

@@ -20,7 +20,7 @@ class PlaylistSharingModel final : public QObject {
     Q_PROPERTY(bool readOnly READ readOnly NOTIFY changed)
     // Every user of the server may view the playlist
     Q_PROPERTY(bool openAccess READ openAccess NOTIFY changed)
-    // The owner's shares, each {userId, name, canEdit}; `name` is empty until loadUsers() answered, and for a user the server no longer lists
+    // The owner's shares, each {userId, name, canEdit}; `name` is empty until loadUsers() answered, and for a user the server no longer lists. Names that look alike end with the end of the user id, as distinctDisplayNames() gives them, in both lists
     Q_PROPERTY(QVariantList shares READ shares NOTIFY changed)
     // The users the owner may still share with, each {userId, name}, by name: the server's enabled users without the owner and those already shared with
     Q_PROPERTY(QVariantList candidates READ candidates NOTIFY changed)
@@ -85,7 +85,7 @@ class PlaylistSharingModel final : public QObject {
     bool m_openAccess = false;
     // {userId, canEdit}, as the server listed them to the owner
     QVariantList m_shares;
-    // {id, name}, as fetchUsers keeps them
+    // {id, name}, as fetchUsers keeps them with the tails of distinctDisplayNames()
     QVariantList m_users;
     Status m_usersStatus = Idle;
     std::optional<JellyfinClient::PlaylistOp> m_writing;

@@ -50,6 +50,7 @@ class SyncPlayGroupsModel final : public QAbstractListModel {
 
     JellyfinClient *m_client;
     QList<SyncPlay::GroupInfo> m_groups;
+    QList<QStringList> m_members;
     Status m_status = Status::Idle;
 };
 

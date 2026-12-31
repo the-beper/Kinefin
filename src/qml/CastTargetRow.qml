@@ -49,7 +49,8 @@ Controls.ItemDelegate {
                 visible: row.subtitle.length > 0
                 text: row.subtitle
                 textFormat: Text.PlainText
-                elide: Text.ElideRight
+                // A session's user name comes last: the middle goes, so that the tail telling two look-alike names apart stays
+                elide: Text.ElideMiddle
                 maximumLineCount: 1
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7

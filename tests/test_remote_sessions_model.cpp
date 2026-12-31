@@ -1134,7 +1134,7 @@ class TestRemoteSessionsModel : public QObject {
         QCOMPARE(f.row(1, RemoteSessionsModel::UserNameRole).toString(), QStringLiteral("Anna"));
     }
 
-    // The users who watch along are told apart within the list of one session, and only there: a lone "Anna" in the list of another session stays as it is
+    // The users who watch along are told apart among every user the dialog shows, the owners and those watching along on any session: the "Anna" of another session carries the tail of the same user
     void usersWatchingAlongThatLookAlikeGetTheEndOfTheirId()
     {
         Fixture f;
@@ -1160,7 +1160,7 @@ class TestRemoteSessionsModel : public QObject {
                                shownUser(kEditorId, QStringLiteral("ANNA (bbb2)")),
                                shownUser(other, QStringLiteral("Bob"))}));
         QCOMPARE(f.row(0, RemoteSessionsModel::AdditionalUsersRole).toList(),
-                 (QVariantList{shownUser(kViewerId, QStringLiteral("Anna")),
+                 (QVariantList{shownUser(kViewerId, QStringLiteral("Anna (aaa1)")),
                                shownUser(kEditorId, QStringLiteral("Bo b"))}));
     }
 

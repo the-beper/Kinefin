@@ -6294,7 +6294,7 @@ class TestJellyfinClient : public QObject {
         QVERIFY(client.userName().isEmpty());
     }
 
-    // A name as shown: control characters and line separators are spaces, every character that reorders or hides text (the other format characters, tag characters past the Basic Multilingual Plane, the four Hangul fillers) is one U+FFFD that stays at either end, the five that scripts need stay except at the end of the name, where they and the white space are dropped, white space is simplified, and a name with no visible character is empty
+    // A name as shown: control characters, line separators and the characters that draw a blank without being white space (U+2800, U+1D159) are spaces, every character that reorders or hides text (the other format characters, tag characters past the Basic Multilingual Plane, the four Hangul fillers) is one U+FFFD that stays at either end, the five that scripts need stay except at the end of the name, where they and the white space are dropped, white space is simplified, and a name with no visible character is empty
     void displayNameShowsEachRefusedCharacterAsTheReplacement()
     {
         const QString bad = codePoint(0xfffd);
@@ -6321,12 +6321,31 @@ class TestJellyfinClient : public QObject {
         QCOMPARE(Kinefin::displayName(QStringLiteral(" a") + QChar(0) + QStringLiteral("\n b\t ")
                                       + codePoint(0x2028) + QStringLiteral("  c ")),
                  QStringLiteral("a b c"));
+        for (const char32_t cp : {0x2800u, 0x1d159u}) {
+            QVERIFY2(!Kinefin::isRefusedNameCharacter(cp), qPrintable(QString::number(cp, 16)));
+            QCOMPARE(Kinefin::displayName(between(cp)), QStringLiteral("a b"));
+            QCOMPARE(Kinefin::displayName(QStringLiteral("Anna") + codePoint(cp)),
+                     QStringLiteral("Anna"));
+            QVERIFY(Kinefin::displayName(codePoint(cp) + codePoint(cp)).isEmpty());
+        }
         // Nothing visible is left
         QVERIFY(Kinefin::displayName({}).isEmpty());
         QVERIFY(Kinefin::displayName(QStringLiteral("  \t ")).isEmpty());
         QVERIFY(Kinefin::displayName(codePoint(0x200c) + codePoint(0x200d) + codePoint(0x00ad)
                                      + QStringLiteral(" ") + codePoint(0x200e) + codePoint(0x200f))
                     .isEmpty());
+        // Characters that draw nothing make an empty name wherever they are, and stay after a visible one
+        for (const char32_t cp : {0x034fu, 0x17b4u, 0x180bu, 0x180fu, 0x2065u, 0xfe00u, 0xfe0fu,
+                                  0xfff0u, 0xe0100u, 0xe0fffu}) {
+            QVERIFY2(!Kinefin::isRefusedNameCharacter(cp), qPrintable(QString::number(cp, 16)));
+            QVERIFY2(Kinefin::displayName(codePoint(cp)).isEmpty(),
+                     qPrintable(QString::number(cp, 16)));
+            QVERIFY(Kinefin::displayName(codePoint(cp) + QStringLiteral(" ") + codePoint(0x200d)
+                                         + codePoint(cp))
+                        .isEmpty());
+            QCOMPARE(Kinefin::displayName(QStringLiteral("a") + codePoint(cp)),
+                     QStringLiteral("a") + codePoint(cp));
+        }
         // The invisible characters that scripts need are dropped at the end of a name, with the white space around them, and stay inside it and at its start
         const QString anna = QStringLiteral("Anna");
         for (const char32_t cp : {0x00adu, 0x200cu, 0x200du, 0x200eu, 0x200fu}) {
@@ -6416,6 +6435,11 @@ class TestJellyfinClient : public QObject {
             << QString(QStringLiteral("Zo") + codePoint(0x00eb))
             << QString(QStringLiteral("Zoe") + codePoint(0x0308));
         QTest::newRow("white space") << QStringLiteral("Anna  Lee") << QStringLiteral("Anna\tLee");
+        QTest::newRow("Braille blank at the end")
+            << QStringLiteral("Anna") << QString(QStringLiteral("Anna") + codePoint(0x2800));
+        QTest::newRow("null notehead as a space")
+            << QStringLiteral("Anna Lee")
+            << QString(QStringLiteral("Anna") + codePoint(0x1d159) + QStringLiteral("Lee"));
         QTest::newRow("Cyrillic capital A")
             << QStringLiteral("Anna") << QString(codePoint(0x0410) + QStringLiteral("nna"));
         QTest::newRow("Cyrillic small a")
@@ -6511,44 +6535,54 @@ class TestJellyfinClient : public QObject {
     // A name that shows nothing has no look to share: it gets no tail and costs the others none
     void nameDistinguishersSkipNamesThatShowNothing()
     {
-        const QStringList empties = manyIds(5);
+        const QStringList empties = manyIds(6);
         const QString joinerAndMark = codePoint(0x200c) + QStringLiteral(" ") + codePoint(0x200f);
-        const QStringList names{
-            QString(),     QStringLiteral("  "),   codePoint(0x00ad),     codePoint(0x200d),
-            joinerAndMark, QStringLiteral("Anna"), QStringLiteral("ANNA")};
+        const QStringList names{QString(),
+                                QStringLiteral("  "),
+                                codePoint(0x00ad),
+                                codePoint(0x200d),
+                                joinerAndMark,
+                                codePoint(0xfe0f) + codePoint(0x034f),
+                                QStringLiteral("Anna"),
+                                QStringLiteral("ANNA")};
         const QStringList keys = empties + QStringList{kAliceId, kBobId};
+        const QStringList none(6, QString());
         QCOMPARE(Kinefin::nameDistinguishers(names, keys),
-                 (QStringList{QString(), QString(), QString(), QString(), QString(),
-                              QStringLiteral("aaa1"), QStringLiteral("bbb2")}));
+                 none + QStringList({QStringLiteral("aaa1"), QStringLiteral("bbb2")}));
         QCOMPARE(Kinefin::distinctDisplayNames(names, keys),
-                 (QStringList{QString(), QString(), QString(), QString(), QString(),
-                              QStringLiteral("Anna (aaa1)"), QStringLiteral("ANNA (bbb2)")}));
+                 none
+                     + QStringList({QStringLiteral("Anna (aaa1)"), QStringLiteral("ANNA (bbb2)")}));
         // Without keys too: the hash of a raw name that shows nothing is no reason for a tail
         QCOMPARE(Kinefin::nameDistinguishers(QStringList{QString(), codePoint(0x00ad)}),
                  (QStringList{QString(), QString()}));
     }
 
-    // The last four characters of the key, more while they still leave two users with one tail: the whole group of look-alikes gets the same length
+    // The last four characters of the key, twice as many each time they still leave two users with one tail: the whole group of look-alikes gets the same length
     void nameDistinguishersLengthenTheTailWhileItCollides()
     {
         const QStringList two{QStringLiteral("Anna"), QStringLiteral("ANNA")};
         QCOMPARE(Kinefin::nameDistinguishers(
-                     two, {QStringLiteral("1111abcd"), QStringLiteral("2222abcd")}),
-                 (QStringList{QStringLiteral("1abcd"), QStringLiteral("2abcd")}));
+                     two, {QStringLiteral("00001111abcd"), QStringLiteral("00002222abcd")}),
+                 (QStringList{QStringLiteral("1111abcd"), QStringLiteral("2222abcd")}));
+        QCOMPARE(
+            Kinefin::nameDistinguishers(two, {QStringLiteral("00001abcdefabcdef123"),
+                                              QStringLiteral("00002abcdefabcdef123")}),
+            (QStringList{QStringLiteral("1abcdefabcdef123"), QStringLiteral("2abcdefabcdef123")}));
         const QStringList three{QStringLiteral("Anna"), QStringLiteral("ANNA"),
                                 QStringLiteral("anna")};
         QCOMPARE(Kinefin::nameDistinguishers(three, {QStringLiteral("aaaa1111"),
                                                      QStringLiteral("bbbb1111"),
                                                      QStringLiteral("cccc2222")}),
-                 (QStringList{QStringLiteral("a1111"), QStringLiteral("b1111"),
-                              QStringLiteral("c2222")}));
+                 (QStringList{QStringLiteral("aaaa1111"), QStringLiteral("bbbb1111"),
+                              QStringLiteral("cccc2222")}));
         // Keys that differ only at their first character give their whole length
         QCOMPARE(Kinefin::nameDistinguishers(
                      two, {QStringLiteral("a0123456789"), QStringLiteral("b0123456789")}),
                  (QStringList{QStringLiteral("a0123456789"), QStringLiteral("b0123456789")}));
-        QCOMPARE(Kinefin::distinctDisplayNames(
-                     two, {QStringLiteral("1111abcd"), QStringLiteral("2222abcd")}),
-                 (QStringList{QStringLiteral("Anna (1abcd)"), QStringLiteral("ANNA (2abcd)")}));
+        QCOMPARE(
+            Kinefin::distinctDisplayNames(
+                two, {QStringLiteral("00001111abcd"), QStringLiteral("00002222abcd")}),
+            (QStringList{QStringLiteral("Anna (1111abcd)"), QStringLiteral("ANNA (2222abcd)")}));
     }
 
     // Without keys each name is its own user, told by the end of the SHA-256 of its raw spelling
@@ -6584,12 +6618,13 @@ class TestJellyfinClient : public QObject {
         const QString real = QStringLiteral("33333333333333333333333333330001");
         const QStringList names{QStringLiteral("Anna"), QStringLiteral("Anna"),
                                 QStringLiteral("Anna (3f2a)")};
-        QCOMPARE(
-            Kinefin::nameDistinguishers(names, {first, second, real}),
-            (QStringList{QStringLiteral("13f2a"), QStringLiteral("9b9b"), QStringLiteral("0001")}));
+        QCOMPARE(Kinefin::nameDistinguishers(names, {first, second, real}),
+                 (QStringList{QStringLiteral("11113f2a"), QStringLiteral("9b9b"),
+                              QStringLiteral("0001")}));
         const QStringList labels = Kinefin::distinctDisplayNames(names, {first, second, real});
-        QCOMPARE(labels, (QStringList{QStringLiteral("Anna (13f2a)"), QStringLiteral("Anna (9b9b)"),
-                                      QStringLiteral("Anna (3f2a) (0001)")}));
+        QCOMPARE(labels,
+                 (QStringList{QStringLiteral("Anna (11113f2a)"), QStringLiteral("Anna (9b9b)"),
+                              QStringLiteral("Anna (3f2a) (0001)")}));
         QCOMPARE(QSet<QString>(labels.cbegin(), labels.cend()).size(), labels.size());
         // The real name first in the list
         const QStringList reordered{QStringLiteral("Anna (3f2a)"), QStringLiteral("Anna"),
@@ -6597,8 +6632,8 @@ class TestJellyfinClient : public QObject {
         const QStringList reorderedLabels =
             Kinefin::distinctDisplayNames(reordered, {real, first, second});
         QCOMPARE(reorderedLabels,
-                 (QStringList{QStringLiteral("Anna (3f2a) (0001)"), QStringLiteral("Anna (13f2a)"),
-                              QStringLiteral("Anna (9b9b)")}));
+                 (QStringList{QStringLiteral("Anna (3f2a) (0001)"),
+                              QStringLiteral("Anna (11113f2a)"), QStringLiteral("Anna (9b9b)")}));
         QCOMPARE(QSet<QString>(reorderedLabels.cbegin(), reorderedLabels.cend()).size(),
                  reorderedLabels.size());
         // A label that only looks like the real name is told apart too: in lower case, or with a Cyrillic "А"
@@ -6607,7 +6642,7 @@ class TestJellyfinClient : public QObject {
         for (const QString &lookAlike : lookAlikes) {
             const QStringList spelled{QStringLiteral("Anna"), QStringLiteral("Anna"), lookAlike};
             QCOMPARE(Kinefin::distinctDisplayNames(spelled, {first, second, real}),
-                     (QStringList{QStringLiteral("Anna (13f2a)"), QStringLiteral("Anna (9b9b)"),
+                     (QStringList{QStringLiteral("Anna (11113f2a)"), QStringLiteral("Anna (9b9b)"),
                                   lookAlike + QStringLiteral(" (0001)")}));
         }
         // The real name alone, with one "Anna": no look-alike, so no tail and no collision
@@ -6615,6 +6650,50 @@ class TestJellyfinClient : public QObject {
             Kinefin::distinctDisplayNames(
                 QStringList{QStringLiteral("Anna"), QStringLiteral("Anna (3f2a)")}, {first, real}),
             (QStringList{QStringLiteral("Anna"), QStringLiteral("Anna (3f2a)")}));
+    }
+
+    // Users named like the labels of others (decoys for each length of one tail, a chain where each name is the label of the one before) take as many rounds as they need: in any order of the list, no two users are left with labels that look alike
+    void namesThatLookLikeLabelsAreToldApartWhateverTheirNumber()
+    {
+        const auto toldApart = [](const QStringList &names, const QStringList &keys) {
+            const QStringList tails = Kinefin::nameDistinguishers(names, keys);
+            const QStringList labels = Kinefin::distinctDisplayNames(names, keys);
+            QCOMPARE(QSet<QString>(labels.cbegin(), labels.cend()).size(), labels.size());
+            // Taken as names, the labels no longer look alike
+            QCOMPARE(Kinefin::nameDistinguishers(labels, keys),
+                     QStringList(names.size(), QString()));
+            const QStringList reversedNames(names.crbegin(), names.crend());
+            const QStringList reversedKeys(keys.crbegin(), keys.crend());
+            QCOMPARE(Kinefin::nameDistinguishers(reversedNames, reversedKeys),
+                     QStringList(tails.crbegin(), tails.crend()));
+        };
+        const auto withDecoys = [](const QList<int> &lengths) {
+            QStringList names{QStringLiteral("X"), QStringLiteral("X")};
+            QStringList keys{kAliceId, kBobId};
+            const QStringList decoyIds = manyIds(int(lengths.size()));
+            for (qsizetype i = 0; i < lengths.size(); ++i) {
+                names.append(QStringLiteral("X (%1)").arg(kAliceId.right(lengths.at(i))));
+                keys.append(decoyIds.at(i));
+            }
+            return std::pair{names, keys};
+        };
+        // The reported case: two users "X" and a decoy named like the first one's label for every tail of 4 to 12 characters
+        const auto [names, keys] = withDecoys({4, 5, 6, 7, 8, 9, 10, 11, 12});
+        toldApart(names, keys);
+        QCOMPARE(Kinefin::nameDistinguishers(names, keys).first(), kAliceId.right(16));
+        // A decoy for each length the tail takes, up to the whole id: the decoys get their own tails
+        const auto [upToWhole, wholeKeys] = withDecoys({4, 8, 16, 32});
+        toldApart(upToWhole, wholeKeys);
+        QCOMPARE(Kinefin::nameDistinguishers(upToWhole, wholeKeys).first(), kAliceId);
+        // A chain twelve rounds deep, each user named like the label of the one before
+        const QStringList chainIds = manyIds(13);
+        QStringList chain{QStringLiteral("X"), QStringLiteral("X")};
+        QStringList chainKeys{kBobId, chainIds.at(0)};
+        for (qsizetype i = 1; i < chainIds.size(); ++i) {
+            chain.append(QStringLiteral("%1 (%2)").arg(chain.last(), chainIds.at(i - 1).right(4)));
+            chainKeys.append(chainIds.at(i));
+        }
+        toldApart(chain, chainKeys);
     }
 
     // Each name goes through displayName(), the one rule of every user name
@@ -6635,7 +6714,7 @@ class TestJellyfinClient : public QObject {
         FakeJellyfin server;
         QVERIFY(server.listen());
         const QString bad = codePoint(0xfffd);
-        // An isolate left open at the end, an override inside, a joiner of Persian, a tag character past the Basic Multilingual Plane, a Hangul filler, only refused characters, and only what scripts need (no visible character)
+        // An isolate left open at the end, an override inside, a joiner of Persian, a tag character past the Basic Multilingual Plane, a Hangul filler, only refused characters, and only characters that draw nothing (no visible character)
         const QString isolate = QStringLiteral("Anna") + codePoint(0x2066);
         const QString override =
             QStringLiteral("bob") + codePoint(0x202e) + QStringLiteral("nimda");
@@ -6643,8 +6722,8 @@ class TestJellyfinClient : public QObject {
         const QString tagged = QStringLiteral("Cleo") + codePoint(0xe0001);
         const QString filler = QStringLiteral("Dan") + codePoint(0x3164);
         const QString refusedOnly = codePoint(0x2066) + codePoint(0xe0041);
-        const QString hidden =
-            codePoint(0x200c) + codePoint(0x00ad) + QStringLiteral(" ") + codePoint(0x200d);
+        const QString hidden = codePoint(0x200c) + codePoint(0x00ad) + QStringLiteral(" ")
+                               + codePoint(0xfe00) + codePoint(0x2800) + codePoint(0x200d);
         const QList<std::pair<QString, QString>> names{
             {isolate, QStringLiteral("Anna") + bad},
             {override, QStringLiteral("bob") + bad + QStringLiteral("nimda")},
@@ -6695,6 +6774,7 @@ class TestJellyfinClient : public QObject {
         QTRY_COMPARE(loggedIn.size(), 4);
         QVERIFY(client.userName().isEmpty());
         QVERIFY(client.userDisplayName().isEmpty());
+        QVERIFY(client.userNameKnown());
 
         // The Users listing shows the display form and leaves out the name with nothing visible
         client.forgetSession();
@@ -6796,8 +6876,10 @@ class TestJellyfinClient : public QObject {
         QCOMPARE(refreshed.size(), 2);
         QVERIFY(!client.isAuthenticated());
         QVERIFY(client.userId().isEmpty());
+        QVERIFY(!client.userNameKnown());
     }
 
+    // A restored session does not know its name until verifySession() answers, and then knows it even when it shows nothing
     void restoredSessionLearnsItsNameFromVerify()
     {
         FakeJellyfin server;
@@ -6809,11 +6891,22 @@ class TestJellyfinClient : public QObject {
         QTRY_COMPARE(ready.size(), 1);
         QVERIFY(client.restoreSession(kAliceId, QStringLiteral("tokenalice")));
         QVERIFY(client.userName().isEmpty());
+        QVERIFY(!client.userNameKnown());
         QSignalSpy refreshed(&client, &Kinefin::JellyfinClient::userProfileRefreshed);
         QVERIFY(client.verifySession());
         QTRY_COMPARE(refreshed.size(), 1);
         QCOMPARE(client.userName(), QStringLiteral("Alice"));
+        QVERIFY(client.userNameKnown());
         QCOMPARE(client.userImageTag(), QStringLiteral("t1"));
+        client.forgetSession();
+        QVERIFY(!client.userNameKnown());
+        server.users[0].name = codePoint(0xfe0f);
+        QVERIFY(client.restoreSession(kAliceId, QStringLiteral("tokenalice")));
+        QVERIFY(!client.userNameKnown());
+        QVERIFY(client.verifySession());
+        QTRY_COMPARE(refreshed.size(), 2);
+        QVERIFY(client.userName().isEmpty());
+        QVERIFY(client.userNameKnown());
     }
 
     void loginReadsTheAdministratorFlag()

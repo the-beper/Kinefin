@@ -53,7 +53,7 @@ Controls.ItemDelegate {
     Accessible.name: accessibleLabel
     Accessible.description: [caption, locked ? lockedText : ""].filter(part => part.length > 0).join(" · ")
     Controls.ToolTip.text: lockedText
-    Controls.ToolTip.visible: (hovered || tileHold.held) && locked && !menuButton.hovered && !editPictureButton.hovered && !nameLabel.truncated
+    Controls.ToolTip.visible: (hovered || tileHold.held || ring) && locked && !menuButton.hovered && !editPictureButton.hovered && !nameLabel.truncated
 
     ButtonHold {
         id: tileHold
@@ -64,7 +64,7 @@ Controls.ItemDelegate {
     PlainToolTip {
         held: tileHold.held
         text: tile.locked ? tile.name + " · " + tile.lockedText : tile.name
-        visible: (tile.hovered || tileHold.held) && nameLabel.truncated && !menuButton.hovered && !editPictureButton.hovered
+        visible: (tile.hovered || tileHold.held || tile.ring) && nameLabel.truncated && !menuButton.hovered && !editPictureButton.hovered
     }
     Controls.ToolTip.delay: tileHold.held ? 0 : Kirigami.Units.toolTipDelay
 
@@ -187,7 +187,8 @@ Controls.ItemDelegate {
                 objectName: "userName"
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
+                // The middle goes, so that the tail telling two look-alike names apart stays
+                elide: Text.ElideMiddle
                 maximumLineCount: 1
                 textFormat: Text.PlainText
                 text: tile.name

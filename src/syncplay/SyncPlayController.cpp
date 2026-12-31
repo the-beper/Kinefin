@@ -173,6 +173,11 @@ bool SyncPlayController::createGroup(const QString &name)
     return m_status == Status::Joining;
 }
 
+bool SyncPlayController::canNameGroup(const QString &name) const
+{
+    return SyncPlay::isValidRequest(SyncPlay::Route::New, SyncPlay::newGroupBody(name));
+}
+
 bool SyncPlayController::joinGroup(const QString &groupId)
 {
     const QJsonObject body = SyncPlay::joinBody(groupId);

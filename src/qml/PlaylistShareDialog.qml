@@ -130,7 +130,8 @@ Kirigami.Dialog {
                     Controls.Label {
                         id: shareName
                         Layout.fillWidth: true
-                        elide: Text.ElideRight
+                        // The middle goes, so that the tail telling two look-alike names apart stays
+                        elide: Text.ElideMiddle
                         maximumLineCount: 1
                         textFormat: Text.PlainText
                         text: shareRow.shownName
@@ -198,6 +199,8 @@ Kirigami.Dialog {
                     textRole: "name"
                     valueRole: "userId"
                     choicePrefix: "playlistShareUser_"
+                    // The middle goes, so that the tail telling two look-alike names apart stays
+                    nameElide: Text.ElideMiddle
                     enabled: !dialog.busy
                     Accessible.name: KI18n.i18nc("@label:listbox", "User")
                 }

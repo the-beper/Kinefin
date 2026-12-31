@@ -250,6 +250,33 @@ class TestPlaylistSharingModel : public QObject {
         QVERIFY(f.model.candidates().isEmpty());
     }
 
+    // Users of the server that look alike get the end of their ids, in the shares and in the candidates
+    void usersThatLookAlikeAreToldApartByTheirIds()
+    {
+        Fixture f;
+        QVERIFY(f.ok);
+        const QString cyrillic = QString(QChar(0x0410)) + QStringLiteral("nna");
+        f.server.usersListRawBody =
+            QJsonDocument(QJsonArray{QJsonObject{{QStringLiteral("Id"), kSelf},
+                                                 {QStringLiteral("Name"), QStringLiteral("demo")}},
+                                     QJsonObject{{QStringLiteral("Id"), kViewer},
+                                                 {QStringLiteral("Name"), QStringLiteral("Anna")}},
+                                     QJsonObject{{QStringLiteral("Id"), kEditor},
+                                                 {QStringLiteral("Name"), cyrillic}}})
+                .toJson(QJsonDocument::Compact);
+        const QString playlist = f.server.seedPlaylist(QStringLiteral("Mine"), {});
+        f.server.playlistById(playlist)->shares = {{kViewer, false}};
+        f.model.load(playlist);
+        QTRY_COMPARE(f.model.status(), PlaylistSharingModel::Ready);
+        f.model.loadUsers();
+        QTRY_COMPARE(f.model.usersStatus(), PlaylistSharingModel::Ready);
+        QCOMPARE(f.model.shares().constFirst().toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("Anna (aaa1)"));
+        QCOMPARE(idsOf(f.model.candidates()), QStringList{kEditor});
+        QCOMPARE(f.model.candidates().constFirst().toMap().value(QStringLiteral("name")).toString(),
+                 cyrillic + QStringLiteral(" (bbb2)"));
+    }
+
     // The users still to share with come by name, whatever order the server lists them in
     void theCandidatesAreSortedByName()
     {

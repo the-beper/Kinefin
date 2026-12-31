@@ -140,6 +140,23 @@ class TestUiQueueRemote : public UiTestCase {
         QVERIFY(!ui.item(QStringLiteral("syncPlayNoGroups"))->isVisible());
     }
 
+    // A new group takes the account's name without the tail that tells it from a look-alike saved user: the name goes to the server, which shows it to the others
+    void aNewGroupIsNamedWithoutTheTailOfThePicker()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QVERIFY(ui.openPickerWithTwoUsers(QStringLiteral("ALICE")));
+        QQuickItem *alice = ui.userTile(kAliceId);
+        QVERIFY(alice);
+        QVERIFY(alice->property("name").toString().startsWith(QStringLiteral("Alice (")));
+        ui.clickCenter(alice);
+        QVERIFY(ui.reach(ConnectionController::Authenticated, QStringLiteral("homePage")));
+        QTRY_COMPARE(ui.controller.currentUserName(), QStringLiteral("Alice"));
+        QVERIFY(openSyncPlayDialog(ui));
+        QCOMPARE(ui.item(QStringLiteral("syncPlayNameField"))->property("text").toString(),
+                 QStringLiteral("Alice’s group"));
+    }
+
     // Opened with the pointer, the SyncPlay dialog shows nothing chosen: a Join button takes the keyboard without its frame, and the name field, whose frame shows whatever the reason, leaves it to the dialog; the first key shows where the keyboard is, and an opening from the keyboard shows it at once
     void theSyncPlayDialogShowsTheFocusOnlyToTheKeyboard_data()
     {

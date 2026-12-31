@@ -335,6 +335,7 @@ Item {
         // A line of small text under the label of a row of the drawer: the state that the rail leaves to its tooltip
         property string stateText
         property string labelObjectName
+        property int labelElide: Text.ElideRight
         property string stateObjectName
         // The row opens a menu: the drawer ends it with an arrow
         property bool opensMenu: false
@@ -476,7 +477,7 @@ Item {
                     font: tab.labelFont
                     textFormat: Text.PlainText
                     wrapMode: Text.NoWrap
-                    elide: Text.ElideRight
+                    elide: tab.labelElide
                     horizontalAlignment: tab.labelled ? Text.AlignLeft : Text.AlignHCenter
                     Layout.fillWidth: true
                 }
@@ -631,6 +632,8 @@ Item {
         visible: root.navigation.signedIn
         // The user name is server text: the labels and the tooltip are plain text
         text: labelled ? (root.currentUser?.name ?? switchLabel) : ""
+        // The middle goes, so that the tail telling two look-alike names apart stays
+        labelElide: Text.ElideMiddle
         entryLabel: root.currentUser ? KI18n.i18nc("@info:tooltip %1 is a user name", "Switch User, signed in as %1", root.currentUser.name) : switchLabel
         // The row of the drawer says under the name where it leads
         stateText: labelled && root.currentUser ? switchLabel : ""

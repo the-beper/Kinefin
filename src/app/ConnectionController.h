@@ -63,7 +63,7 @@ class ConnectionController : public QObject {
     // status carries testing/reachable/message/resolvedUrl. No credentials are transmitted.
     Q_PROPERTY(
         QVariantMap serverReachability READ serverReachability NOTIFY serverReachabilityChanged)
-    // The saved users of the active server, most recently used first: `id`, `name`, `imageUrl` (a QUrl, empty without an avatar), `remembered` (a token is stored, so choosing the user needs no password) and `askPassword`. `name` is remote text as displayName() shows it, with the end of the id where two users would show the same: render it as plain text. Empty while no server is active and while credentials cannot be sent to it
+    // The saved users of the active server, most recently used first: `id`, `name`, `imageUrl` (a QUrl, empty without an avatar), `remembered` (a token is stored, so choosing the user needs no password) and `askPassword`. `name` is remote text as displayName() shows it ("Unknown user" when it shows nothing), with the end of the id where two users would show the same: render it as plain text. Empty while no server is active and while credentials cannot be sent to it
     Q_PROPERTY(QVariantList users READ users NOTIFY usersChanged)
     // What the server lists on its sign-in screen (after loadPublicUsers()), without the users already in `users`: `id`, `name` and `imageUrl` as above, and `loginName`, the name as the account spells it, which only usePublicUser() takes
     Q_PROPERTY(QVariantList publicUsers READ publicUsers NOTIFY publicUsersChanged)
@@ -79,7 +79,7 @@ class ConnectionController : public QObject {
         bool quickConnectAvailable READ quickConnectAvailable NOTIFY quickConnectAvailableChanged)
     // The id of the signed-in user, empty while nobody is (also during a restore that has not landed yet): the page matches it against the `id` of `users`
     Q_PROPERTY(QString currentUserId READ currentUserId NOTIFY currentUserIdChanged)
-    // The signed-in user's name as the server last reported it, empty while unknown (a restored session until its re-check answers) and signed out: remote text, render it as plain text
+    // The signed-in user's name as the server last reported it, "Unknown user" for one that shows nothing, empty while unknown (a restored session until its re-check answers) and signed out: remote text, render it as plain text
     Q_PROPERTY(QString currentUserName READ currentUserName NOTIFY currentUserAccountChanged)
     // Whether the signed-in user may change the password and the picture: an administrator, or `Policy.EnableUserPreferenceAccess`; false while unknown. The Profile entry of Settings shows only with it
     Q_PROPERTY(bool currentUserCanEditProfile READ currentUserCanEditProfile NOTIFY
@@ -540,7 +540,7 @@ class ConnectionController : public QObject {
     void setReachability(const QString &key, bool testing, bool reachable, const QString &message,
                          const QUrl &resolved = {});
     void tryNextConnection();
-    // The label of each saved user as the picker shows it: displayName() and the end of the id where two would show the same
+    // The label of each saved user as the picker shows it: displayName(), or "Unknown user" when that is empty, and the end of the id where two would show the same
     static QStringList savedUserLabels(const QList<ServerCredential> &saved);
     void refreshUsers();
     void refreshPublicUsers();

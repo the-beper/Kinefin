@@ -10,6 +10,8 @@ Controls.MenuItem {
     id: plainItem
 
     property string plainText
+    // How the entry cuts a name too long for it
+    property int nameElide: Text.ElideRight
     // Untyped on purpose: the style's list view carries `hasIcons`, which its type does not declare
     readonly property var menuView: ListView.view
 
@@ -32,7 +34,7 @@ Controls.MenuItem {
             maximumLineCount: 1
             font: plainItem.font
             color: !plainItem.enabled ? Kirigami.Theme.disabledTextColor : plainItem.pressed ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-            elide: Text.ElideRight
+            elide: plainItem.nameElide
         }
     }
 }

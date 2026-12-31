@@ -22,9 +22,8 @@
 namespace Kinefin {
 namespace {
 constexpr char32_t kReplacement = 0xfffd;
+// The first length of a tail; one that still collides doubles, up to the whole key
 constexpr qsizetype kDistinguisherChars = 4;
-// A tail that still leaves two labels equal is lengthened, a few rounds at most
-constexpr int kMaxCollisionRounds = 8;
 
 bool isAllowedInvisible(char32_t c)
 {
@@ -41,7 +40,13 @@ bool isControl(char32_t c)
     return c < 0x20 || (c >= 0x7f && c <= 0x9f) || c == 0x2028 || c == 0x2029;
 }
 
-// The Default_Ignorable_Code_Point set of Unicode: what draws nothing, so a name that holds some looks like the same name without them; displayName() lets through the soft hyphen, the joiners and direction marks, the combining grapheme joiner, the Khmer inherent vowels, the Mongolian and variation selectors and some unassigned points, and replaces the other ones
+// What draws a blank like a space without being white space or default-ignorable for Unicode: the blank Braille pattern and the null notehead of music
+bool isBlank(char32_t c)
+{
+    return c == 0x2800 || c == 0x1d159;
+}
+
+// The Default_Ignorable_Code_Point set of Unicode: what draws nothing, so a name that holds some looks like the same name without them; displayName() lets through the soft hyphen, the joiners and direction marks, the combining grapheme joiner, the Khmer inherent vowels, the Mongolian and variation selectors and some unassigned points, and replaces the other ones; a name of only the ones it lets through and white space is empty
 bool isInvisible(char32_t c)
 {
     const auto in = [c](char32_t first, char32_t last) { return c >= first && c <= last; };
@@ -152,13 +157,17 @@ QString displayName(const QString &name)
     for (char32_t &c : points) {
         if (isRefusedNameCharacter(c))
             c = kReplacement;
-        else if (isControl(c))
+        else if (isControl(c) || isBlank(c))
             c = U' ';
     }
     std::u32string shown = QString::fromStdU32String(points).simplified().toStdU32String();
-    // What the name ends with shows nothing: the white space and the invisible characters go, so that no visible character left means an empty result
+    // What the name ends with shows nothing: the white space and the invisible characters scripts need go
     while (!shown.empty() && (QChar::isSpace(shown.back()) || isAllowedInvisible(shown.back())))
         shown.pop_back();
+    // No visible character left, only white space and characters that draw nothing wherever they are (a variation selector alone), means an empty result
+    if (std::all_of(shown.cbegin(), shown.cend(),
+                    [](char32_t c) { return QChar::isSpace(c) || isInvisible(c); }))
+        return {};
     return QString::fromStdU32String(shown);
 }
 
@@ -174,7 +183,7 @@ QStringList nameDistinguishers(const QStringList &names, const QStringList &keys
         const bool plain = !key.isEmpty() && std::all_of(key.cbegin(), key.cend(), [](QChar c) {
             return (c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f');
         });
-        // The mark keeps a hashed id from ever equalling a plain one; the tail comes from the end, so it never shows
+        // The mark keeps a hashed id from ever equalling a plain one; only a tail of the whole id shows it
         ids.append(plain
                        ? key
                        : QLatin1Char('#')
@@ -205,7 +214,7 @@ QStringList nameDistinguishers(const QStringList &names, const QStringList &keys
                 ends.insert(ids.at(i).right(length));
             if (ends.size() == users)
                 break;
-            ++length;
+            length *= 2;
         }
         for (const qsizetype i : group)
             lengths[i] = length;
@@ -213,24 +222,22 @@ QStringList nameDistinguishers(const QStringList &names, const QStringList &keys
     const auto tailOf = [&](qsizetype i) {
         return lengths.at(i) > 0 ? ids.at(i).right(lengths.at(i)) : QString();
     };
-    // A tail can make a label look like another one (a user really named "Anna (3f2a)", or "Аnna (3f2a)" with a Cyrillic "А"): those entries get a longer tail, or their first
-    for (int round = 0; round < kMaxCollisionRounds; ++round) {
+    // A tail can make a label look like another one (a user really named "Anna (3f2a)", or "Аnna (3f2a)" with a Cyrillic "А"): those entries get a longer tail, or their first, until none changes; it ends, as a tail has a handful of lengths, and with no two users alike, as whole keys differ in a character after "(" and no two hexadecimal digits look alike
+    for (bool lengthened = true; lengthened;) {
+        lengthened = false;
         QStringList labels;
         for (qsizetype i = 0; i < count; ++i)
             labels.append(shown.at(i).isEmpty() ? QString() : label(shown.at(i), tailOf(i)));
-        bool lengthened = false;
         for (const QList<qsizetype> &group : lookAlikeGroups(labels)) {
             if (usersOf(group).size() < 2)
                 continue;
             for (const qsizetype i : group) {
                 if (lengths.at(i) > 0 && lengths.at(i) >= ids.at(i).size())
                     continue;
-                lengths[i] = lengths.at(i) == 0 ? kDistinguisherChars : lengths.at(i) + 1;
+                lengths[i] = lengths.at(i) == 0 ? kDistinguisherChars : lengths.at(i) * 2;
                 lengthened = true;
             }
         }
-        if (!lengthened)
-            break;
     }
     QStringList tails;
     for (qsizetype i = 0; i < count; ++i)
