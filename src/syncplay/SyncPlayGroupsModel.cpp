@@ -43,7 +43,7 @@ QVariant SyncPlayGroupsModel::data(const QModelIndex &index, int role) const
     case NameRole:
         return group.name;
     case MembersRole:
-        return distinctDisplayNames(group.participants);
+        return m_members.at(index.row());
     case StateRole:
         return int(group.state);
     default:
@@ -77,8 +77,19 @@ void SyncPlayGroupsModel::setStatus(Status status)
 void SyncPlayGroupsModel::replace(const QList<SyncPlay::GroupInfo> &groups)
 {
     const bool countChanges = groups.size() != m_groups.size();
+    // Members that look alike get the end of the hash of their names across every group listed, as the dialog shows the groups side by side
+    QStringList everyone;
+    for (const SyncPlay::GroupInfo &group : groups)
+        everyone.append(group.participants);
+    const QStringList labels = distinctDisplayNames(everyone);
     beginResetModel();
     m_groups = groups;
+    m_members.clear();
+    qsizetype next = 0;
+    for (const SyncPlay::GroupInfo &group : groups) {
+        m_members.append(labels.mid(next, group.participants.size()));
+        next += group.participants.size();
+    }
     endResetModel();
     if (countChanges)
         Q_EMIT countChanged();

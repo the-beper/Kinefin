@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "PlaylistSharingModel.h"
 
+#include "api/DisplayName.h"
 #include "models/ItemSummary.h"
 
 #include <QVariantMap>
@@ -48,7 +49,21 @@ PlaylistSharingModel::PlaylistSharingModel(JellyfinClient *client, QObject *pare
             [this](const QVariantList &users, int channel) {
                 if (channel != Channel || m_usersStatus != Loading)
                     return;
-                m_users = users;
+                // Users that look alike get the end of their ids, as in every list of user names
+                QStringList names;
+                QStringList ids;
+                for (const QVariant &user : users) {
+                    const QVariantMap entry = user.toMap();
+                    names.append(entry.value(QStringLiteral("name")).toString());
+                    ids.append(entry.value(QStringLiteral("id")).toString());
+                }
+                const QStringList labels = distinctDisplayNames(names, ids);
+                m_users.clear();
+                for (qsizetype i = 0; i < users.size(); ++i) {
+                    QVariantMap entry = users.at(i).toMap();
+                    entry.insert(QStringLiteral("name"), labels.at(i));
+                    m_users.append(entry);
+                }
                 m_usersStatus = Ready;
                 Q_EMIT changed();
             });

@@ -176,6 +176,8 @@ Kirigami.Dialog {
                 required property var modelData
                 objectName: "remoteWatchUser"
                 plainText: modelData.name
+                // The middle goes, so that the tail telling two look-alike names apart stays
+                nameElide: Text.ElideMiddle
                 checkable: true
                 checked: modelData.checked
                 onTriggered: {

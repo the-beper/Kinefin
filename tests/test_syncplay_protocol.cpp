@@ -285,6 +285,10 @@ class TestSyncPlayProtocol : public QObject {
         QTest::newRow("only invisible characters") << QJsonValue(
             QString(QString(QChar(0x200c)) + QChar(0x200d) + QChar(0x00ad) + QStringLiteral(" ")))
                                                    << false;
+        QTest::newRow("only Braille blanks")
+            << QJsonValue(QString(QChar(0x2800)) + QChar(0x2800)) << false;
+        QTest::newRow("only a variation selector") << QJsonValue(QString(QChar(0xfe0f))) << false;
+        QTest::newRow("only a Hangul filler") << QJsonValue(QString(QChar(0x3164))) << true;
         QTest::newRow("too long") << QJsonValue(
             QString(SyncPlay::MaxNameChars + 1, QLatin1Char('b')))
                                   << false;
@@ -705,7 +709,7 @@ class TestSyncPlayProtocol : public QObject {
         QCOMPARE(ready.size(), 1);
     }
 
-    // The members a group row shows come through displayName(), and names that look alike (another case, a soft hyphen inside) each get the tail of the SHA-256 of their spelling, as a member has no user id to key on; a group where a name stands alone has no tail, and the group's own name is not touched
+    // The members a group row shows come through displayName(), and names that look alike across every group listed (another case, a soft hyphen inside) each get the tail of the SHA-256 of their spelling, as a member has no user id to key on; a name like no other has no tail, and the group's own name is not touched
     void theGroupsModelTellsLookAlikeMembersApart()
     {
         FakeJellyfin server;
@@ -719,9 +723,9 @@ class TestSyncPlayProtocol : public QObject {
             withValue(base, QStringLiteral("Participants"),
                       QJsonArray{QStringLiteral("Anna"), QStringLiteral("ANNA"), soft,
                                  QStringLiteral("Bob"), control});
-        const QJsonObject alone =
-            withValue(withValue(base, QStringLiteral("GroupId"), kEntry),
-                      QStringLiteral("Participants"), QJsonArray{QStringLiteral("Anna")});
+        const QJsonObject alone = withValue(
+            withValue(base, QStringLiteral("GroupId"), kEntry), QStringLiteral("Participants"),
+            QJsonArray{QStringLiteral("Cleo"), QStringLiteral("anna")});
         server.syncPlayListBody =
             QJsonDocument(QJsonArray{crowded, alone}).toJson(QJsonDocument::Compact);
         Kinefin::SyncPlayGroupsModel model(&client);
@@ -737,9 +741,11 @@ class TestSyncPlayProtocol : public QObject {
                                       + hashTail(soft) + QLatin1Char(')')),
                               QStringLiteral("Bob"), QStringLiteral("Bo b")}));
         QCOMPARE(QSet<QString>(shown.cbegin(), shown.cend()).size(), shown.size());
+        // A look-alike in another group gets a tail too
         QCOMPARE(
             model.data(model.index(1, 0), Kinefin::SyncPlayGroupsModel::MembersRole).toStringList(),
-            QStringList{QStringLiteral("Anna")});
+            (QStringList{QStringLiteral("Cleo"),
+                         QStringLiteral("anna (%1)").arg(hashTail(QStringLiteral("anna")))}));
         for (int row = 0; row < 2; ++row)
             QCOMPARE(
                 model.data(model.index(row, 0), Kinefin::SyncPlayGroupsModel::NameRole).toString(),

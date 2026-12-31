@@ -316,11 +316,10 @@ QVariantList RemoteSessionsModel::readAdditionalUsers(const QJsonValue &value)
             names.append(name);
         }
     }
-    const QStringList labels = distinctDisplayNames(names, ids);
     QVariantList users;
     for (qsizetype i = 0; i < ids.size(); ++i)
         users.append(
-            QVariantMap{{QStringLiteral("id"), ids.at(i)}, {QStringLiteral("name"), labels.at(i)}});
+            QVariantMap{{QStringLiteral("id"), ids.at(i)}, {QStringLiteral("name"), names.at(i)}});
     return users;
 }
 
@@ -407,16 +406,36 @@ void RemoteSessionsModel::onSessionsReady(const QJsonArray &sessions, int channe
                 || session.userId.compare(m_client->userId(), Qt::CaseInsensitive) != 0);
         rows.push_back(std::move(session));
     }
-    // Users that show the same name each get the end of their id
+    // Users that show the same name each get the end of their id, among the owners and the users watching along alike, which the dialog shows side by side
     QStringList userNames;
     QStringList userIds;
+    const auto collect = [&](const QVariantList &users) {
+        for (const QVariant &user : users) {
+            const QVariantMap entry = user.toMap();
+            userNames.append(entry.value(QStringLiteral("name")).toString());
+            userIds.append(entry.value(QStringLiteral("id")).toString());
+        }
+    };
     for (const Session &row : rows) {
         userNames.append(row.user);
         userIds.append(row.userId);
+        collect(row.additionalUsers);
     }
+    collect(ownUsers);
     const QStringList labels = distinctDisplayNames(userNames, userIds);
-    for (size_t i = 0; i < rows.size(); ++i)
-        rows[i].user = labels.at(qsizetype(i));
+    qsizetype next = 0;
+    const auto relabel = [&](QVariantList *users) {
+        for (QVariant &user : *users) {
+            QVariantMap entry = user.toMap();
+            entry.insert(QStringLiteral("name"), labels.at(next++));
+            user = entry;
+        }
+    };
+    for (Session &row : rows) {
+        row.user = labels.at(next++);
+        relabel(&row.additionalUsers);
+    }
+    relabel(&ownUsers);
     applySessions(std::move(rows));
     m_truncated = truncated;
     setOwnSession(ownId, ownUserId, ownUsers);

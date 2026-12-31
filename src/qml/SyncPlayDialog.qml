@@ -85,12 +85,14 @@ Kirigami.Dialog {
 
     // At most the 128 UTF-16 units a group name may have, never half a character
     function defaultGroupName() {
-        let name = userName.length > 0 ? KI18n.i18nc("@info the name of a new SyncPlay group, %1 user name", "%1’s group", userName) : KI18n.i18nc("@info the name of a new SyncPlay group", "Watching together");
+        const together = KI18n.i18nc("@info the name of a new SyncPlay group", "Watching together");
+        let name = userName.length > 0 ? KI18n.i18nc("@info the name of a new SyncPlay group, %1 user name", "%1’s group", userName) : together;
         if (name.length > 128) {
             const cut = name.charCodeAt(127) >= 0xd800 && name.charCodeAt(127) <= 0xdbff ? 127 : 128;
             name = name.slice(0, cut);
         }
-        return name;
+        // A user name with a character a group's name may not hold (a direction mark, a soft hyphen) would leave Create off
+        return (syncPlay?.canNameGroup(name) ?? true) ? name : together;
     }
 
     // Whether the keyboard focus is somewhere in the dialog: a row rebuilt under it (a reload, a join) leaves it nowhere
@@ -535,7 +537,7 @@ Kirigami.Dialog {
                     objectName: "syncPlayCreateButton"
                     text: KI18n.i18nc("@action:button", "Create Group")
                     icon.name: "group-new"
-                    enabled: nameField.text.trim().length > 0
+                    enabled: dialog.syncPlay?.canNameGroup(nameField.text.trim()) ?? false
                     onClicked: {
                         if (enabled)
                             dialog.syncPlay.createGroup(nameField.text.trim());

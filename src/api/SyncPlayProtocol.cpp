@@ -54,13 +54,13 @@ std::optional<QString> guid(const QJsonValue &value, bool allowZero)
     return digits;
 }
 
-// A group's name, remote text for a plain-text label: at most MaxNameChars, not blank, valid UTF-16, no control, format (bidi marks and controls, zero-width, tags), private-use, unassigned, line or paragraph separator code point, and no run of more than MaxCombiningRun combining marks; empty when it does not qualify. The zero-width joiner and non-joiner are the exception, between two characters that show (Persian and Indic names, emoji sequences)
+// A group's name, remote text for a plain-text label: at most MaxNameChars, showing something (displayName() not empty, so not only white space, blanks or characters that draw nothing), valid UTF-16, no Hangul filler, no control, format (bidi marks and controls, zero-width, tags), private-use, unassigned, line or paragraph separator code point, and no run of more than MaxCombiningRun combining marks; empty when it does not qualify. The zero-width joiner and non-joiner are the exception, between two characters that show (Persian and Indic names, emoji sequences)
 QString groupText(const QJsonValue &value)
 {
     if (!value.isString())
         return {};
     const QString text = value.toString();
-    if (text.size() > MaxNameChars || text.trimmed().isEmpty())
+    if (text.size() > MaxNameChars || Kinefin::displayName(text).isEmpty())
         return {};
     int marks = 0;
     bool joinerAllowed = false;
@@ -82,6 +82,9 @@ QString groupText(const QJsonValue &value)
         }
         joinerAllowed = true;
         endsWithJoiner = false;
+        // The Hangul fillers are letters that draw nothing
+        if (Kinefin::isRefusedNameCharacter(code))
+            return {};
         // A lone surrogate keeps its own value and reads as Other_Surrogate
         switch (QChar::category(code)) {
         case QChar::Other_Control:

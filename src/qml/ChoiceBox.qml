@@ -13,6 +13,8 @@ Controls.ComboBox {
     property string choicePrefix: ""
     // What the closed box shows, the current row unless set; the style's painter clips it at the arrow, so it is cut with an ellipsis before and shown whole in a tooltip
     property string shownText: currentText
+    // How the closed box and the rows cut a text too long for them
+    property int nameElide: Text.ElideRight
 
     displayText: shownMetrics.elidedText
     // Qt gives a combo box no value of its own and the callers name the box after its label, so the whole text of the closed box (`displayText` is cut short) is its description
@@ -24,7 +26,7 @@ Controls.ComboBox {
         id: shownMetrics
         font: choiceBox.font
         text: choiceBox.shownText
-        elide: Text.ElideRight
+        elide: choiceBox.nameElide
         // The style paints the arrow inside the padding: room for it and a gap on each side
         elideWidth: Math.max(0, choiceBox.availableWidth - Kirigami.Units.iconSizes.small - Kirigami.Units.largeSpacing * 2)
     }
@@ -54,7 +56,7 @@ Controls.ComboBox {
             id: choiceLabel
             text: choice.plain
             textFormat: Text.PlainText
-            elide: Text.ElideRight
+            elide: choiceBox.nameElide
             font: choice.font
             verticalAlignment: Text.AlignVCenter
             color: choice.highlighted || choice.pressed ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
