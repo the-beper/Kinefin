@@ -787,6 +787,12 @@ Kirigami.ApplicationWindow {
     property string playbackMode: "none"
     // The changes of user data that a playback causes are read again once it is over
     onPlaybackModeChanged: connection.holdUserDataRefresh(playbackMode !== "none")
+    // The player that opens reads the skip lengths again, so a change made in the web client meanwhile applies
+    readonly property bool playbackOpen: playbackMode !== "none"
+    onPlaybackOpenChanged: {
+        if (playbackOpen)
+            connection.refreshSkipLengths();
+    }
     // The player page pushed last; QML clears it when the page is deleted
     property Item playerPage: null
     // Whether the picture-in-picture window exists: set before the mode moves into it, cleared only after the video has left it, since the destruction of the window is what frees its render context
@@ -1073,8 +1079,8 @@ Kirigami.ApplicationWindow {
         case "stop": stopPlayback(); break;
         case "next": player.next(); break;
         case "previous": player.previous(); break;
-        case "fastforward": player.seekRelative(10); break;
-        case "rewind": player.seekRelative(-10); break;
+        case "fastforward": player.seekRelative(connection.skipForwardSeconds); break;
+        case "rewind": player.seekRelative(-connection.skipBackSeconds); break;
         case "volumeup": stepVolume(1); break;
         case "volumedown": stepVolume(-1); break;
         case "togglemute": player.toggleMute(); break;

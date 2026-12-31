@@ -86,7 +86,7 @@ Kirigami.Page {
     readonly property var chapters: page.player.chapters
     // The chapter buttons show only where the volume slider beside the speaker keeps its least width after them, so that it covers none of the controls after it, whatever the font and the language; PgUp, PgDown and the Chapters menu stay. The room is the row less its other shown controls, which the chapter buttons do not change
     readonly property bool chapterButtons: chapters.length > 0 && page.roomForTwoButtons([skipBackButton, skipForwardButton, speedButton].filter(item => item.visible))
-    // The ten-second skips of a wide window go by the same rule, first: they come before the chapter steps, which only an item with chapters has
+    // The skips of a wide window go by the same rule, first: they come before the chapter steps, which only an item with chapters has
     readonly property bool skipButtons: !narrow && page.roomForTwoButtons([speedButton].filter(item => item.visible))
     // Playback Speed goes last, at the least widths: More Actions keeps the speeds
     readonly property bool speedButtonShown: page.roomLeft([]) >= speedButton.implicitWidth + controlRow.spacing
@@ -391,7 +391,7 @@ Kirigami.Page {
                 page.playbackInfoShown = !page.playbackInfoShown;
             break;
         case Qt.Key_O: page.player.markClipEnd(); break;
-        // As on jellyfin-web's player: Left, Right, J and L skip 10 s, Shift with Left or Right a minute (a seek only the keyboard has, with no command name), Up and Down step the volume
+        // As on jellyfin-web's player: Left, Right, J and L skip by the lengths of its playback settings, Shift with Left or Right a minute (a seek only the keyboard has, with no command name), Up and Down step the volume
         case Qt.Key_Left:
             if (shift)
                 page.player.seekRelative(-60);
@@ -1226,8 +1226,8 @@ Kirigami.Page {
                         from: 0
                         to: Math.max(1, page.player.durationTicks / 10000000)
                         // No step size: a drag would land on its multiples (and the style would draw a tick mark at each); with the focus here Left and Right seek as the page's do, and Up and Down, which a horizontal slider leaves alone, go on to the page
-                        Keys.onLeftPressed: event => { page.player.seekRelative(event.modifiers & Qt.ShiftModifier ? -60 : -10); page.wakeChrome(); }
-                        Keys.onRightPressed: event => { page.player.seekRelative(event.modifiers & Qt.ShiftModifier ? 60 : 10); page.wakeChrome(); }
+                        Keys.onLeftPressed: event => { page.player.seekRelative(event.modifiers & Qt.ShiftModifier ? -60 : -page.connection.skipBackSeconds); page.wakeChrome(); }
+                        Keys.onRightPressed: event => { page.player.seekRelative(event.modifiers & Qt.ShiftModifier ? 60 : page.connection.skipForwardSeconds); page.wakeChrome(); }
                         property real dragSeconds: 0
                         // Where the user asked to go, from the first move of a drag until the player reports a position near it (or the timeout), -1 for none: the handle shows it instead of the old position, which stays until the seek lands
                         property real targetSeconds: -1
@@ -1494,14 +1494,14 @@ Kirigami.Page {
                         text: KI18n.i18nc("@action:button", "Previous Chapter")
                         onClicked: { page.player.stepChapter(-1); page.wakeChrome(); }
                     }
-                    // The ten-second skips of the Left and Right keys beside Pause, as in the picture-in-picture window, where the row has their room
+                    // The skips of the Left and Right keys beside Pause, as in the picture-in-picture window, where the row has their room
                     OsdButton {
                         id: skipBackButton
                         objectName: "playerSkipBackButton"
                         visible: page.skipButtons
                         enabled: page.player.canSeek
-                        icon.name: "kinefin-skip-back-10"
-                        text: KI18n.i18nc("@action:button", "Skip Back 10 Seconds")
+                        icon.name: PlaybackText.skipBackIcon(page.connection.skipBackSeconds)
+                        text: PlaybackText.skipBackText(page.connection.skipBackSeconds)
                         onClicked: page.playerAction("rewind")
                     }
                     OsdButton {
@@ -1517,8 +1517,8 @@ Kirigami.Page {
                         objectName: "playerSkipForwardButton"
                         visible: page.skipButtons
                         enabled: page.player.canSeek
-                        icon.name: "kinefin-skip-forward-10"
-                        text: KI18n.i18nc("@action:button", "Skip Forward 10 Seconds")
+                        icon.name: PlaybackText.skipForwardIcon(page.connection.skipForwardSeconds)
+                        text: PlaybackText.skipForwardText(page.connection.skipForwardSeconds)
                         onClicked: page.playerAction("fastforward")
                     }
                     OsdButton {

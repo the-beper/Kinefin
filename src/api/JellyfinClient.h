@@ -451,6 +451,8 @@ class JellyfinClient final : public QObject {
     bool fetchCultures();
     // The `CustomPrefs` of the current user's web display preferences (`GET /DisplayPreferences/usersettings?userId=&client=emby`), values as the server sent them, at most MaxDisplayPreferenceEntries. Read only: nothing in this client ever writes display preferences
     bool fetchDisplayHomeSections();
+    // The same display preferences for the player's skip lengths, under a request family of their own so that neither read supersedes the other
+    bool fetchWebClientSettings();
     // Reattaches a persisted session without a password: only in the Ready state (the public identity probe succeeded), on a transport that may carry credentials, with a header-safe token. Emits loginSucceeded like a fresh login; the caller should follow with verifySession(), whose 401 expires it. Returns false, changing nothing, otherwise
     bool restoreSession(const QString &userId, const QString &token);
     // Whether credentials may be sent to the probed server (HTTPS, loopback, or the explicit insecure-HTTP opt-in): what restoreSession() and authenticate() require of the transport
@@ -520,6 +522,8 @@ class JellyfinClient final : public QObject {
     void culturesFailed(int httpStatus, const QString &reason);
     void displayHomeSectionsReady(const QJsonObject &customPrefs);
     void displayHomeSectionsFailed(int httpStatus, const QString &reason);
+    void webClientSettingsReady(const QJsonObject &customPrefs);
+    void webClientSettingsFailed(int httpStatus, const QString &reason);
     void publicUsersReady(const QList<Kinefin::PublicUser> &users);
     void publicUsersFailed(int httpStatus, const QString &reason);
     // Emitted when an existing access token left memory (401, logout, reconnect, destructor): the WebSocket component closes and stops. It also fires at teardown, so persistence must not forget on it (see ServerCredentialSync)
@@ -745,6 +749,11 @@ class JellyfinClient final : public QObject {
     static QString listingKey(const QString &family, int channel);
     quint64 supersedeListing(const QString &key);
     bool listingSuperseded(const QString &key, quint64 serial) const;
+    // GET /DisplayPreferences/usersettings for jellyfin-web's `CustomPrefs`, emitting the given pair of signals
+    using PreferencesReady = void (JellyfinClient::*)(const QJsonObject &);
+    using RequestFailed = void (JellyfinClient::*)(int, const QString &);
+    bool fetchWebDisplayPreferences(const QString &family, PreferencesReady ready,
+                                    RequestFailed failed);
     // The shared response plumbing of the listing families: the status/401 handling with the fixed `listingFailed` emissions, then the envelope, bare-array or object paragraph of the endpoint. They return false (with the failure already emitted) whenever the reply is unusable; the fetcher then emits its Ready signal
     bool listingEnvelope(QNetworkReply *finished, const QString &family, int channel,
                          QJsonArray *items, int *total);

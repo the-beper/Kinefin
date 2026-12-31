@@ -15,6 +15,9 @@ Kirigami.Dialog {
     property var tabActions: []
     // The SDL3 gamepads of the shell; null in shell tests and when SDL is off
     property var gamepad: null
+    // The player's skips, from the web client's playback settings
+    property int skipBackSeconds: 10
+    property int skipForwardSeconds: 30
     readonly property var tabRows: tabActions.filter(action => action.visible).map((action, index) => ["Ctrl+" + (index + 1), action.text])
     readonly property var faceLabels: gamepad && gamepad.connectedCount > 0 ? gamepad.faceLabels : ["A", "B", "X", "Y"]
 
@@ -58,10 +61,10 @@ Kirigami.Dialog {
         ["F11", KI18n.i18nc("@item:intable shortcut action", "Toggle Full Screen")],
         ["Escape", KI18n.i18nc("@item:intable shortcut action", "Cancel Up Next, Leave Full Screen, or Go Back")],
         ["Return", KI18n.i18nc("@item:intable shortcut action", "Play the Up Next Item Now")],
-        ["Left", KI18n.i18nc("@item:intable shortcut action", "Skip Back 10 Seconds")],
-        ["J", KI18n.i18nc("@item:intable shortcut action", "Skip Back 10 Seconds")],
-        ["Right", KI18n.i18nc("@item:intable shortcut action", "Skip Forward 10 Seconds")],
-        ["L", KI18n.i18nc("@item:intable shortcut action", "Skip Forward 10 Seconds")],
+        ["Left", KI18n.i18ncp("@item:intable shortcut action", "Skip Back %1 Second", "Skip Back %1 Seconds", dialog.skipBackSeconds)],
+        ["J", KI18n.i18ncp("@item:intable shortcut action", "Skip Back %1 Second", "Skip Back %1 Seconds", dialog.skipBackSeconds)],
+        ["Right", KI18n.i18ncp("@item:intable shortcut action", "Skip Forward %1 Second", "Skip Forward %1 Seconds", dialog.skipForwardSeconds)],
+        ["L", KI18n.i18ncp("@item:intable shortcut action", "Skip Forward %1 Second", "Skip Forward %1 Seconds", dialog.skipForwardSeconds)],
         ["Shift+Left", KI18n.i18nc("@item:intable shortcut action", "Skip Back 1 Minute")],
         ["Shift+Right", KI18n.i18nc("@item:intable shortcut action", "Skip Forward 1 Minute")],
         ["Home", KI18n.i18nc("@item:intable shortcut action", "Go to the Start")],
@@ -105,7 +108,7 @@ Kirigami.Dialog {
         [KI18n.i18nc("@item:intable game controller button", "Right Stick"), KI18n.i18nc("@item:intable shortcut action", "Volume Up or Down")]
     ]
     readonly property var gamepadPlayerRows: [
-        [KI18n.i18nc("@item:intable game controller button", "D-pad or Left Stick"), KI18n.i18nc("@item:intable game controller control", "Skip 10 Seconds or Change the Volume")],
+        [KI18n.i18nc("@item:intable game controller button", "D-pad or Left Stick"), KI18n.i18nc("@item:intable game controller control", "Skip or Change the Volume")],
         [faceLabels[0], KI18n.i18nc("@item:intable game controller control", "Play or Pause, or Start Up Next")],
         [faceLabels[1], KI18n.i18nc("@item:intable shortcut action", "Cancel Up Next, Leave Full Screen, or Go Back")],
         [faceLabels[2], KI18n.i18nc("@item:intable shortcut action", "Open the Player Menu")],

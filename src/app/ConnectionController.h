@@ -23,6 +23,7 @@
 #include "RemoteCommands.h"
 #include "api/JellyfinClient.h"
 #include "api/JellyfinSocketClient.h"
+#include "api/SkipLengths.h"
 #include "imagecache/ImageOrigin.h"
 #include "models/BulkItemActions.h"
 #include "models/CollectionsModel.h"
@@ -99,6 +100,9 @@ class ConnectionController : public QObject {
     Q_PROPERTY(QString offlineUserName READ offlineUserName NOTIFY stateChanged)
     // Whether Work Offline can start: a user who is remembered and does not ask for the password has a completed download whose file is still there
     Q_PROPERTY(bool offlineAvailable READ offlineAvailable NOTIFY offlineAvailableChanged)
+    // The player's skips, from the signed-in user's jellyfin-web playback settings: read with the Home sections at sign-in and again each time the player opens; the defaults of `SkipLengths` stand until the first answer and offline, and a failed read keeps the lengths there are
+    Q_PROPERTY(int skipBackSeconds READ skipBackSeconds NOTIFY skipLengthsChanged)
+    Q_PROPERTY(int skipForwardSeconds READ skipForwardSeconds NOTIFY skipLengthsChanged)
     Q_PROPERTY(QVariantList libraries READ libraries NOTIFY librariesChanged)
     // True only after a successful /UserViews response in this session; an
     // empty list before that is loading or a failed request, not an empty library.
@@ -184,6 +188,8 @@ class ConnectionController : public QObject {
     // The value last announced: the records are looked at again at most once a second
     bool offlineAvailable() const { return m_offlineAvailable; }
     QString offlineUserName() const { return m_offlineUserName; }
+    int skipBackSeconds() const { return m_skipLengths.backSeconds; }
+    int skipForwardSeconds() const { return m_skipLengths.forwardSeconds; }
     bool hasSavedUsers() const { return !m_users.isEmpty(); }
     bool quickConnectAvailable() const { return m_quickConnectAvailable; }
     QVariantList libraries() const { return m_libraries; }
@@ -314,6 +320,8 @@ class ConnectionController : public QObject {
     Q_INVOKABLE void reloadHome();
     // While something plays the server sends a UserDataChanged with every progress report: the ids wait and are read again once the playback is over. `hold` false lets them go at once
     Q_INVOKABLE void holdUserDataRefresh(bool hold);
+    // Reads the skip lengths again, so that a change made in the web client applies to the next playback; the current ones stay until the answer
+    Q_INVOKABLE void refreshSkipLengths();
     // Test-only: the length of a socket gap that counts as one in which events were missed, in ms
     void setTestSocketGap(qint64 ms) { m_socketGapMs = ms; }
     // Turns the Home Favorites row on or off (the Show on Home setting): off makes no request for it, and a change shows at once without reloading the other rows
@@ -457,6 +465,7 @@ class ConnectionController : public QObject {
     void quickConnectAvailableChanged();
     void serversChanged();
     void offlineAvailableChanged();
+    void skipLengthsChanged();
     void savedFiltersChanged();
     // The server socket came back after a gap long enough for a user data change to have been missed: the page in front reads what it shows again
     void serverEventsMissed();
@@ -588,6 +597,8 @@ class ConnectionController : public QObject {
     QString m_genreRailsType;
     PlayQueue m_queue{&m_client};
     UserConfigurationModel m_userConfiguration{&m_client};
+    SkipLengths m_skipLengths;
+    void setSkipLengths(const SkipLengths &lengths);
     FavoritesModel m_favorites{&m_client};
     PlaylistsController m_playlists{&m_client};
     PlaylistEntriesModel m_playlistEntries{&m_client};

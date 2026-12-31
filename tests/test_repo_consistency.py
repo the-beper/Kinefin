@@ -170,6 +170,15 @@ class RepoConsistency(unittest.TestCase):
             with self.subTest(icon=icon.relative_to(ROOT)):
                 self.assertIn(b"<svg", icon.read_bytes()[:256])
 
+    def test_every_numbered_skip_length_has_its_icons(self) -> None:
+        # PlaybackText.qml names kinefin-skip-<direction>-<seconds> for the lengths it lists, and the icon without a number for any other length
+        lengths = re.search(r"numberedSkipLengths: \[([\d, ]+)\]", content("src/qml/PlaybackText.qml"))
+        self.assertIsNotNone(lengths)
+        suffixes = ["", *(f"-{length.strip()}" for length in lengths.group(1).split(","))]
+        expected = {f"kinefin-skip-{direction}{suffix}.svg" for direction in ("back", "forward") for suffix in suffixes}
+        actions = ROOT / "data/icons/hicolor/scalable/actions"
+        self.assertEqual({icon.name for icon in actions.glob("kinefin-skip-*.svg")}, expected)
+
     def test_all_qml_messages_are_in_committed_catalogs(self) -> None:
         potfiles = set(content("po/POTFILES.in").splitlines())
         self.assertIn("src/qml/Main.qml", potfiles)

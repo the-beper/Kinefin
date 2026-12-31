@@ -3329,7 +3329,7 @@ class TestUiQueueRemote : public UiTestCase {
         QCOMPARE(stub.calls,
                  QStringList({QStringLiteral("togglePause"), QStringLiteral("resume"),
                               QStringLiteral("next"), QStringLiteral("previous"),
-                              QStringLiteral("seekRelative 10"), QStringLiteral("seekRelative -10"),
+                              QStringLiteral("seekRelative 30"), QStringLiteral("seekRelative -10"),
                               QStringLiteral("setVolume 95"), QStringLiteral("setVolume 100"),
                               QStringLiteral("toggleMute")}));
         QCOMPARE(ui.currentDetails(), page);

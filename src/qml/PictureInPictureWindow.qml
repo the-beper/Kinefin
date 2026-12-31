@@ -15,6 +15,8 @@ Controls.ApplicationWindow {
     // The shell window: the mode, the player and the actions the controls call
     required property var shell
     readonly property var player: shell.player
+    readonly property int skipBackSeconds: shell.connection.skipBackSeconds
+    readonly property int skipForwardSeconds: shell.connection.skipForwardSeconds
     // The video item of the shell sits here while the window shows
     readonly property Item videoSlot: slot
     // The shape of the window: the video's, kept from the last one known since mpv has no size between two files, 16:9 until one is known; never wider than 3:1 nor taller than 3:4, which the controls need room for
@@ -47,7 +49,7 @@ Controls.ApplicationWindow {
     readonly property int timelineRowHeight: Math.round(Kirigami.Units.gridUnit * 1.1)
     // The total time next to the elapsed one only where the timeline keeps room beside them: in a narrower window of one row the time is the elapsed one alone
     readonly property bool totalTimeShown: twoRows || width >= Kirigami.Units.gridUnit * 20
-    // In one row, from these widths the ten-second skips beside Pause, with the buttons large enough for the 10 of their icons to read; the arrow keys and the speaker stay
+    // In one row, from these widths the skips beside Pause, with the buttons large enough for the number of their icons to read; the arrow keys and the speaker stay
     readonly property bool skipsShown: twoRows || (!smallIcons && width >= Kirigami.Units.gridUnit * 22)
     // In the second row only: beside the timeline of one row a second slider reads as part of it
     readonly property bool volumeShown: twoRows && width >= Kirigami.Units.gridUnit * 20
@@ -237,7 +239,7 @@ Controls.ApplicationWindow {
         id: keys
         anchors.fill: parent
         focus: true
-        // The full player's transport keys: Space and K play or pause, the Pause key only pauses, Left, Right, J and L skip 10 s and Shift with Left or Right a minute, Home and the digits jump, Page Up and Page Down step the chapters, M mutes, Up, Down, plus and minus step the volume
+        // The full player's transport keys: Space and K play or pause, the Pause key only pauses, Left, Right, J and L skip by the lengths of the web client's playback settings and Shift with Left or Right a minute, Home and the digits jump, Page Up and Page Down step the chapters, M mutes, Up, Down, plus and minus step the volume
         Keys.onSpacePressed: event => {
             if (!event.isAutoRepeat)
                 pip.shell.playerAction("playpause");
@@ -268,14 +270,14 @@ Controls.ApplicationWindow {
             case Qt.Key_Up: pip.stepVolume(1); break;
             case Qt.Key_Minus:
             case Qt.Key_Down: pip.stepVolume(-1); break;
-            case Qt.Key_Left: pip.seekRelative(shift ? -60 : -10); break;
-            case Qt.Key_Right: pip.seekRelative(shift ? 60 : 10); break;
-            case Qt.Key_J: pip.seekRelative(-10); break;
+            case Qt.Key_Left: pip.seekRelative(shift ? -60 : -pip.skipBackSeconds); break;
+            case Qt.Key_Right: pip.seekRelative(shift ? 60 : pip.skipForwardSeconds); break;
+            case Qt.Key_J: pip.seekRelative(-pip.skipBackSeconds); break;
             // Shift+L loops the marked part in the full player, which keeps the clip keys
             case Qt.Key_L:
                 if (shift)
                     return;
-                pip.seekRelative(10);
+                pip.seekRelative(pip.skipForwardSeconds);
                 break;
             case Qt.Key_Home:
                 if (!event.isAutoRepeat)
@@ -435,11 +437,11 @@ Controls.ApplicationWindow {
                             id: skipBackButton
                             objectName: "pictureInPictureSkipBackButton"
                             visible: pip.skipsShown
-                            text: KI18n.i18nc("@action:button", "Skip Back 10 Seconds")
+                            text: PlaybackText.skipBackText(pip.skipBackSeconds)
                             // Breeze has no icon for a step in time: its media-seek pair reads as the previous and next item
-                            icon.name: "kinefin-skip-back-10"
+                            icon.name: PlaybackText.skipBackIcon(pip.skipBackSeconds)
                             enabled: !!pip.player?.canSeek
-                            onClicked: pip.seekRelative(-10)
+                            onClicked: pip.seekRelative(-pip.skipBackSeconds)
                         }
                         PipButton {
                             id: playButton
@@ -456,10 +458,10 @@ Controls.ApplicationWindow {
                             id: skipForwardButton
                             objectName: "pictureInPictureSkipForwardButton"
                             visible: pip.skipsShown
-                            text: KI18n.i18nc("@action:button", "Skip Forward 10 Seconds")
-                            icon.name: "kinefin-skip-forward-10"
+                            text: PlaybackText.skipForwardText(pip.skipForwardSeconds)
+                            icon.name: PlaybackText.skipForwardIcon(pip.skipForwardSeconds)
                             enabled: !!pip.player?.canSeek
-                            onClicked: pip.seekRelative(10)
+                            onClicked: pip.seekRelative(pip.skipForwardSeconds)
                         }
                         PipButton {
                             id: nextChapterButton
@@ -617,8 +619,8 @@ Controls.ApplicationWindow {
                             targetSeconds = Math.abs(seconds - playerSeconds) > 1 ? seconds : -1;
                             targetTimeout.restart();
                         }
-                        Keys.onLeftPressed: event => pip.seekRelative(event.modifiers & Qt.ShiftModifier ? -60 : -10)
-                        Keys.onRightPressed: event => pip.seekRelative(event.modifiers & Qt.ShiftModifier ? 60 : 10)
+                        Keys.onLeftPressed: event => pip.seekRelative(event.modifiers & Qt.ShiftModifier ? -60 : -pip.skipBackSeconds)
+                        Keys.onRightPressed: event => pip.seekRelative(event.modifiers & Qt.ShiftModifier ? 60 : pip.skipForwardSeconds)
                         onMoved: {
                             pip.touched();
                             if (!pip.player)
