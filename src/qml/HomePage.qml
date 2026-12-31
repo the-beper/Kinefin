@@ -64,16 +64,60 @@ Kirigami.ScrollablePage {
 
     Component.onCompleted: countFailedRows()
 
+    // The cards of a row that shows some; the row is the delegate of the repeater, which has no type to name
+    function cardsOf(row) {
+        return row?.visible && row.status === HomeRowsModel.Ready && row.cards.itemCount !== 0 ? row.cards : null;
+    }
+
+    // What focusPrimary chose, which a row that arrives later may replace while the user has not moved
+    property Item primaryFocus: null
+
+    // The first card of the first row showing cards, else the first library tile, takes the keys
+    function focusPrimary() {
+        for (let i = 0; i < rowsRepeater.count; ++i) {
+            const cards = cardsOf(rowsRepeater.itemAt(i));
+            if (cards) {
+                cards.focusList(Qt.TabFocusReason);
+                page.primaryFocus = null;
+                return;
+            }
+        }
+        const tile = librariesRepeater.itemAt(0) as LibraryTile;
+        if (tile?.visible && tile.enabled) {
+            tile.forceActiveFocus(Qt.TabFocusReason);
+            page.primaryFocus = tile;
+            return;
+        }
+        // Nothing to choose yet: the page holds the keys until a row arrives
+        let held = false;
+        for (let item = page.shell?.activeFocusItem ?? null; item && !held; item = item.parent)
+            held = item === page;
+        if (!held)
+            page.forceActiveFocus();
+    }
+
+    // The rows load after the page opens: the first card takes the keys when it arrives, unless the user moved meanwhile (the page itself, or the tile focusPrimary chose, still holds them); a window that is not active has no focus item, so it is no sign that the user has not moved
+    function focusWhenLoaded() {
+        if (!page.shell?.active)
+            return;
+        const focused = page.shell.activeFocusItem;
+        if (page.isCurrentPage && (!focused || focused === page || focused === page.contentItem || focused === page.flickable || focused === page.primaryFocus))
+            page.focusPrimary();
+    }
+
     Connections {
         target: page.connection.homeRows
         function onDataChanged() {
             page.countFailedRows();
+            Qt.callLater(page.focusWhenLoaded);
         }
         function onModelReset() {
             page.countFailedRows();
+            Qt.callLater(page.focusWhenLoaded);
         }
         function onRowsInserted() {
             page.countFailedRows();
+            Qt.callLater(page.focusWhenLoaded);
         }
         function onRowsRemoved() {
             page.countFailedRows();
@@ -210,6 +254,8 @@ Kirigami.ScrollablePage {
                 required property var items
                 required property bool landscape
                 required property bool shown
+                // The row's list of cards, for the page's keys
+                readonly property CardRow cards: cardRow
 
                 // The poster ratios match MediaCard: the height is the poster plus the two text lines
                 readonly property real cardWidth: Kirigami.Units.gridUnit * (landscape ? 14 : 8)
@@ -281,6 +327,7 @@ Kirigami.ScrollablePage {
                 }
 
                 CardRow {
+                    id: cardRow
                     visible: row.status === HomeRowsModel.Ready
                     listObjectName: "homeRowList_" + row.index
                     model: row.items

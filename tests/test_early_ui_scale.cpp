@@ -91,10 +91,12 @@ class TestEarlyUiScale : public QObject {
                    {{QStringLiteral("default"), QStringLiteral("default")}});
     }
 
-    int percent(const QStringList &more = {}) const
+    // The layout is explicit, so these tests do not depend on PLASMA_PLATFORM
+    int percent(const QStringList &more = {},
+                Kinefin::InterfaceLayout layout = Kinefin::InterfaceLayout::Desktop) const
     {
-        return startupUiScalePercent(QStringList{QStringLiteral("--config-dir"), m_root.path()}
-                                     + more);
+        return startupUiScalePercent(
+            QStringList{QStringLiteral("--config-dir"), m_root.path()} + more, layout);
     }
 
     bool tv(const QStringList &more = {}) const
@@ -195,11 +197,39 @@ class TestEarlyUiScale : public QObject {
         QCOMPARE(percent({QStringLiteral("--"), QStringLiteral("--profile=other")}), 125);
     }
 
+    void theTvLayoutDefaultsTo150()
+    {
+        const auto tvLayout = Kinefin::InterfaceLayout::Tv;
+        // No index, no file, no key
+        QCOMPARE(percent({}, tvLayout), 150);
+        writeDefaultIndex();
+        QCOMPARE(percent({}, tvLayout), 150);
+        writeFile(conf(), "[main]\nfullscreen=true\n");
+        QCOMPARE(percent({}, tvLayout), 150);
+        // A value outside the choices is the default of the layout
+        for (const char *stored : {"130", "0", "abc", ""}) {
+            writeFile(conf(), QByteArray("[main]\nuiScale=") + stored + "\n");
+            QVERIFY2(percent({}, tvLayout) == 150, stored);
+        }
+        // A stored value is kept, the one that is the desktop default included
+        for (const int choice : {100, 125, 200}) {
+            writeFile(conf(), "[main]\nuiScale=" + QByteArray::number(choice) + "\n");
+            QCOMPARE(percent({}, tvLayout), choice);
+            QCOMPARE(percent({}, Kinefin::InterfaceLayout::Desktop), choice);
+        }
+        // A file of a newer format is the default of the layout
+        const QByteArray newer = QByteArray::number(Kinefin::ClientSettings::kFormatVersion + 1);
+        writeFile(conf(), "[General]\nversion=" + newer + "\n[main]\nuiScale=100\n");
+        QCOMPARE(percent({}, tvLayout), 150);
+    }
+
     void theConfigDirCanBeGivenWithAnEqualsSign()
     {
         writeDefaultIndex();
         writeFile(conf(), "[main]\nuiScale=110\n");
-        QCOMPARE(startupUiScalePercent({QStringLiteral("--config-dir=") + m_root.path()}), 110);
+        QCOMPARE(startupUiScalePercent({QStringLiteral("--config-dir=") + m_root.path()},
+                                       Kinefin::InterfaceLayout::Desktop),
+                 110);
     }
 
     void withoutAConfigDirTheXdgFoldersAreUsed()
@@ -213,7 +243,7 @@ class TestEarlyUiScale : public QObject {
                    {{QStringLiteral("default"), QStringLiteral("default")}});
         writeFile(m_root.filePath(QStringLiteral("data/kinefin/profiles/default/kinefin.conf")),
                   "[main]\nuiScale=150\n");
-        QCOMPARE(startupUiScalePercent({}), 150);
+        QCOMPARE(startupUiScalePercent({}, Kinefin::InterfaceLayout::Desktop), 150);
     }
 
     void itOnlyReadsAndLeavesTheProfileRootAlone()

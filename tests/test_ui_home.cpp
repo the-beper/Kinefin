@@ -1784,6 +1784,7 @@ class TestUiHome : public UiTestCase {
     void theCardUnderThePointerGrowsInsideItsRow()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "Home starts with a card focused in the TV layout");
         ui.serveMovie();
         ui.server.listingRawBody.insert(
             QStringLiteral("NextUp"),
@@ -1815,6 +1816,7 @@ class TestUiHome : public UiTestCase {
     void cardGrowthFollowsTheSetting()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "Home starts with a card focused in the TV layout");
         ui.serveMovie();
         ui.server.listingRawBody.insert(
             QStringLiteral("NextUp"),

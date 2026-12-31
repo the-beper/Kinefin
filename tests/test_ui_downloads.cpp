@@ -863,6 +863,7 @@ class TestUiDownloads : public UiTestCase {
     void theArrowsGoFromOneSectionOfTheDownloadsToTheOther()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "the focus ring shows from the start in the TV layout");
         ui.serveMovie();
         ui.serveShow();
         serveDownloadable(ui, kMovieId);

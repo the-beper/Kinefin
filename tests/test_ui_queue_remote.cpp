@@ -1768,6 +1768,7 @@ class TestUiQueueRemote : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());

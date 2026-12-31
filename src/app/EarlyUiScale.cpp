@@ -89,10 +89,10 @@ QString layoutFlag(const QStringList &arguments)
 }
 } // namespace
 
-int startupUiScalePercent(const QStringList &arguments)
+int startupUiScalePercent(const QStringList &arguments, InterfaceLayout layout)
 {
     const SettingDefinition *definition = findSetting(kMain, kUiScale);
-    const int fallback = definition->defaultValue.toInt();
+    const int fallback = definition->defaultFor(layout).toInt();
     const auto stored = storedMainValue(arguments, kUiScale);
     if (!stored)
         return fallback;

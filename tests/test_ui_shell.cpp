@@ -3305,7 +3305,8 @@ class TestUiShell : public UiTestCase {
         QGuiApplication::setLayoutDirection(rightToLeft ? Qt::RightToLeft : Qt::LeftToRight);
         const auto restoreDirection =
             qScopeGuard([direction] { QGuiApplication::setLayoutDirection(direction); });
-        Ui ui(m_home->path());
+        // A TV window keeps its size and its rail takes the safe strip of the window's width, so the slides across the thresholds are the desktop's
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Desktop);
         QVERIFY(ui.load());
         QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
         QTRY_VERIFY(ui.syncPlay.available());
@@ -3490,7 +3491,8 @@ class TestUiShell : public UiTestCase {
     void aDragBackAndForthAcrossAThresholdNeverJumps()
     {
         QFETCH(bool, byHeight);
-        Ui ui(m_home->path());
+        // A TV window keeps its size and its rail takes the safe strip of the window's width, so the slides across the thresholds are the desktop's
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Desktop);
         QVERIFY(ui.load());
         QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
         QTRY_VERIFY(ui.syncPlay.available());
@@ -3643,7 +3645,8 @@ class TestUiShell : public UiTestCase {
         QFETCH(bool, playerInFront);
         QFETCH(bool, byHeight);
         PlayerStub stub;
-        Ui ui(m_home->path());
+        // A TV window keeps its size and its rail takes the safe strip of the window's width, so the slides across the thresholds are the desktop's
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Desktop);
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
@@ -4041,6 +4044,113 @@ class TestUiShell : public UiTestCase {
         QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("screensaver"),
                                      QStringLiteral("none")));
         QVERIFY(!ui.screensaver.showing());
+    }
+
+    // The strip a TV may crop, the safe area, is 5 % of the window across and down, with a grid unit at least and 5 (across) or 3 (down) at most: the pages, the page bar and the rail keep out of it, and the backdrop of a details page still reaches the edge of the window
+    void tvLayoutKeepsContentInsideTheSafeArea()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QVERIFY(metrics->property("tv").toBool());
+        const qreal unit = gridUnitOf(ui);
+        const int insetX = qRound(qMin(qMax(1280 * 0.05, unit), unit * 5));
+        const int insetY = qRound(qMin(qMax(720 * 0.05, unit), unit * 3));
+        QTRY_COMPARE(metrics->property("safeInsetX").toInt(), insetX);
+        QCOMPARE(metrics->property("safeInsetY").toInt(), insetY);
+
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        QQuickItem *grid = ui.item(QStringLiteral("libraryGrid"));
+        QVERIFY(grid);
+        QQuickItem *card = nullptr;
+        QTRY_VERIFY((card = grid->property("currentItem").value<QQuickItem *>()) != nullptr);
+        QTRY_VERIFY2(insideSafeArea(ui, card), qPrintable(Ui::describe(card)));
+        QQuickItem *bar = ui.item(QStringLiteral("libraryToolbar"));
+        QVERIFY(bar);
+        QTRY_VERIFY2(insideSafeArea(ui, bar), qPrintable(Ui::describe(bar)));
+        // The rail at 720: the labels take the height the strip would, so it yields part of the strip above and below and keeps the one across
+        QQuickItem *column = ui.item(QStringLiteral("shellSidebarColumn"));
+        QVERIFY(column);
+        QVERIFY(sceneRect(column).top() >= 1);
+        QVERIFY(sceneRect(column).bottom() <= ui.window->height() - 1);
+        // The page row starts after the rail and the strip the rail keeps free
+        QVERIFY(ui.sidebarWidth() > insetX);
+        QVERIFY(sceneRect(column).left() >= insetX - 0.5);
+        // The backdrop of a details page runs under the strip, to the right edge of the window
+        ui.clickCenter(card);
+        QTRY_VERIFY(ui.item(QStringLiteral("itemDetailsPage")) != nullptr);
+        const QQuickItem *backdrop = nullptr;
+        QTRY_VERIFY((backdrop = ui.item(QStringLiteral("detailsBackdrop"))) != nullptr);
+        QTRY_VERIFY2(sceneRect(backdrop).right() >= ui.window->width() - 0.5,
+                     qPrintable(Ui::describe(backdrop)));
+        // The rail at 1440 has room for the whole strip: its column and the first and the last of its entries are inside it
+        QVERIFY(ui.opensWindowOfWidth(2560, 1440));
+        QTRY_VERIFY2(insideSafeArea(ui, column), qPrintable(Ui::describe(column)));
+        for (const char *name : {"sidebarSearch", "sidebarUserButton"}) {
+            QQuickItem *entry = ui.item(QLatin1String(name));
+            QVERIFY2(entry, name);
+            QTRY_VERIFY2(insideSafeArea(ui, entry), name);
+        }
+    }
+
+    // The desktop has no strip to keep free, and its density is the one of the setting's default
+    void theDesktopLayoutHasNoSafeArea()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Desktop);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QVERIFY(!metrics->property("tv").toBool());
+        QTRY_COMPARE(metrics->property("windowWidth").toInt(), 1280);
+        QCOMPARE(metrics->property("safeInsetX").toInt(), 0);
+        QCOMPARE(metrics->property("safeInsetY").toInt(), 0);
+        QCOMPARE(metrics->property("density").toString(), QStringLiteral("default"));
+        QCOMPARE(metrics->property("cardRaise").toReal(), 1.06);
+        QVERIFY(ui.window->property("pictureInPictureAvailable").toBool());
+    }
+
+    // At 1920x1080 and 3840x2160 with the TV's 150 % Interface Scale the window is 1280x720 and 2560x1440: the rail column, shortened by the strip above and below, still holds the labelled form
+    void tvRailKeepsItsLabelsAt150Percent()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
+        QTRY_VERIFY(ui.syncPlay.available());
+        QQuickItem *sidebar = ui.sidebar();
+        QVERIFY(sidebar);
+        for (const QSize size : {QSize(1280, 720), QSize(2560, 1440)}) {
+            QVERIFY(ui.opensWindowOfWidth(size.width(), size.height()));
+            QQuickItem *column = ui.item(QStringLiteral("shellSidebarColumn"));
+            QVERIFY(column);
+            QTRY_VERIFY2(!sidebar->property("compact").toBool(),
+                         qPrintable(QStringLiteral("%1x%2").arg(size.width()).arg(size.height())));
+            QTRY_VERIFY2(sidebar->property("labelledHeight").toReal() <= column->height(),
+                         qPrintable(QStringLiteral("%1x%2: labelled %3, column %4")
+                                        .arg(size.width())
+                                        .arg(size.height())
+                                        .arg(sidebar->property("labelledHeight").toReal())
+                                        .arg(column->height())));
+            QVERIFY(ui.sectionEntry(QStringLiteral("home")) != nullptr);
+        }
+    }
+
+    // Interface Density starts at Comfortable in the TV layout, and a choice of the user still wins
+    void tvLayoutStartsComfortable()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QVERIFY(metrics->property("tv").toBool());
+        QTRY_COMPARE(metrics->property("density").toString(), QStringLiteral("comfortable"));
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiDensity"),
+                                     QStringLiteral("compact")));
+        QTRY_COMPARE(metrics->property("density").toString(), QStringLiteral("compact"));
     }
 };
 

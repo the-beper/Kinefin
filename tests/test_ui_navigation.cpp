@@ -255,6 +255,7 @@ class TestUiNavigation : public UiTestCase {
     void theDensitySettingChangesThePageRoomAtOnce()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "the page margin is at least the safe area in the TV layout");
         ui.server.generatedItemTotal = 30;
         QVERIFY(ui.load());
         QVERIFY(buildState(ui, QStringLiteral("library")));
@@ -396,14 +397,23 @@ class TestUiNavigation : public UiTestCase {
         QTRY_VERIFY(!menu->property("visible").toBool());
     }
 
+    void realArrowsMoveByGeometryOnlyInTheTvLayout_data()
+    {
+        QTest::addColumn<bool>("tvLayout");
+        QTest::newRow("desktop layout") << false;
+        QTest::newRow("TV layout") << true;
+    }
+
     // In the TV layout a real arrow does what the pad's key does (the focus moves by screen position); in the desktop layout it keeps Qt's own rules, which leave a grid's first column where it is
     void realArrowsMoveByGeometryOnlyInTheTvLayout()
     {
-        Ui ui(m_home->path());
+        QFETCH(bool, tvLayout);
+        Ui ui(m_home->path(),
+              tvLayout ? Kinefin::InterfaceLayout::Tv : Kinefin::InterfaceLayout::Desktop);
         ui.server.generatedItemTotal = 30;
         QVERIFY(ui.load());
         QVERIFY(buildState(ui, QStringLiteral("library")));
-        RealKeys keys(ui);
+        RealKeys keys(ui, tvLayout);
         QVERIFY(keys.attached);
         QQuickItem *grid = ui.item(QStringLiteral("libraryGrid"));
         QVERIFY(grid);
@@ -426,13 +436,7 @@ class TestUiNavigation : public UiTestCase {
         QVERIFY(startAtTheFirstCard());
         QTest::keyClick(ui.window, Qt::Key_Left);
         QCoreApplication::processEvents();
-        QCOMPARE(padFocus(ui.window), grid);
-
-        keys.filter.setTvLayout(true);
-        QVERIFY(startAtTheFirstCard());
-        QTest::keyClick(ui.window, Qt::Key_Left);
-        QCoreApplication::processEvents();
-        QCOMPARE(padFocus(ui.window), byPad);
+        QCOMPARE(padFocus(ui.window), tvLayout ? byPad : grid);
 
         // A combination keeps its own meaning: Shift+Left is not the pad's Left
         QVERIFY(startAtTheFirstCard());
@@ -503,6 +507,25 @@ class TestUiNavigation : public UiTestCase {
         QVERIFY(ui.signIn());
         // Rows load asynchronously: the first arrow comes once the blocks are there
         QTRY_VERIFY(ui.item(QStringLiteral("homeRowList_0")));
+        // Home opens on its first card: the keys go back to the page's scroll view, which the arrow has to leave
+        QQuickItem *page = ui.currentDetails();
+        QVERIFY(page);
+        QCOMPARE(page->objectName(), QStringLiteral("homePage"));
+        QQuickItem *scrollView = nullptr;
+        for (QQuickItem *item : allItems(page)) {
+            if (item->inherits("QQuickScrollView")) {
+                scrollView = item;
+                break;
+            }
+        }
+        QVERIFY(scrollView);
+        // Items inside the page keep the focus of their scope: let go of it from the card outwards until the scroll view holds the keys
+        for (int step = 0; step < 8; ++step) {
+            QQuickItem *held = ui.window->activeFocusItem();
+            if (held == scrollView || !page->isAncestorOf(held))
+                break;
+            held->setFocus(false);
+        }
         QQuickItem *focus = ui.window->activeFocusItem();
         QVERIFY(focus);
         QVERIFY2(focus->inherits("QQuickScrollView"), focus->metaObject()->className());
@@ -869,6 +892,7 @@ class TestUiNavigation : public UiTestCase {
     void theCurrentHomeCardShowsTheFocusRingAfterKeyboardEntry()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "the focus ring shows from the start in the TV layout");
         ui.serveMovie();
         ui.server.listingRawBody.insert(
             QStringLiteral("NextUp"),
@@ -946,6 +970,7 @@ class TestUiNavigation : public UiTestCase {
     void libraryTilesShowTheFocusRing()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "the focus ring shows from the start in the TV layout");
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
         QQuickItem *tile = nullptr;
@@ -997,7 +1022,8 @@ class TestUiNavigation : public UiTestCase {
     // A window too short for the labels has the compact rail: square entries with the icons alone, the names in their accessible names and tooltips, all of them inside the window at its least height; a taller window brings the labels back, and the Compact limit never moves
     void aShortWindowHasTheCompactRailWithSquareEntries()
     {
-        Ui ui(m_home->path());
+        // The desktop's rule: the margins above and below the column are the same at every height (the TV layout's safe area yields to the labels)
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Desktop);
         QVERIFY(ui.load());
         QVERIFY(ui.opensWindowOfWidth(1000));
         QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
@@ -1110,6 +1136,7 @@ class TestUiNavigation : public UiTestCase {
     void theFocusRingFollowsTheLastInput()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "the focus ring shows from the start in the TV layout");
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
         // Nothing has been typed: no ring, and a modifier alone changes nothing
@@ -2042,6 +2069,147 @@ class TestUiNavigation : public UiTestCase {
         QTRY_VERIFY(menu->property("opened").toBool());
         QVERIFY(qAbs(popupRect(menu).left() - point.x()) <= 2);
         QVERIFY(Ui::closeMenu(menu));
+    }
+
+    // A TV has no pointer to tell that the user is on the keyboard: the focus ring shows from the start, on the first card of Home that takes the keys, and a click hides it as in the desktop layout
+    void tvLayoutShowsTheFocusRingFromTheStart()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        ui.server.listingRawBody.insert(
+            QStringLiteral("NextUp"),
+            envelope(QJsonArray{fixtureObject(QStringLiteral("movie_item"))}));
+        QVERIFY(ui.load());
+        QVERIFY(ui.window->property("keyboardDriven").toBool());
+        QVERIFY(ui.signIn());
+        QQuickItem *list = nullptr;
+        QTRY_VERIFY((list = ui.item(QStringLiteral("homeRowList_0"))) != nullptr);
+        QQuickItem *card = nullptr;
+        QTRY_VERIFY((card = list->property("currentItem").value<QQuickItem *>()) != nullptr);
+        // No key was pressed: the first card holds the keys, with its ring and its growth
+        QTRY_VERIFY(list->hasActiveFocus());
+        QTRY_VERIFY(cardRingShown(card));
+        QTRY_VERIFY(cardRaised(card));
+        QVERIFY(ui.window->property("keyboardDriven").toBool());
+        // The pointer takes the ring away
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier,
+                          QPoint(1, ui.window->height() / 2));
+        QTRY_VERIFY(!ui.window->property("keyboardDriven").toBool());
+        QTRY_VERIFY(!cardRingShown(card));
+    }
+
+    void everyPageFocusesAnActionableItemWhenItOpens_data()
+    {
+        QTest::addColumn<QString>("state");
+        for (const char *state : {"home", "library", "tvTab", "favorites", "playlists", "downloads",
+                                  "rails", "details", "person", "settings"})
+            QTest::newRow(state) << QString::fromLatin1(state);
+    }
+
+    // A page that opens leaves the keys on something the user can act on, never on the page itself, where the first arrow press would only pick a card
+    void everyPageFocusesAnActionableItemWhenItOpens()
+    {
+        QFETCH(QString, state);
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        if (state == QLatin1String("playlists") || state == QLatin1String("downloads")) {
+            QVERIFY(ui.signIn());
+            QTRY_COMPARE(ui.tabButtons().size(), 6);
+            const bool playlists = state == QLatin1String("playlists");
+            QVERIFY(
+                ui.clickTab(playlists ? QStringLiteral("Playlists") : QStringLiteral("Downloads")));
+            QTRY_COMPARE(ui.currentDetails()->objectName(), playlists
+                                                                ? QStringLiteral("playlistsPage")
+                                                                : QStringLiteral("downloadsPage"));
+        } else if (state == QLatin1String("rails")) {
+            ui.server.generatedGenreTotal = 3;
+            QVERIFY(ui.signIn());
+            QTRY_VERIFY(ui.item(QStringLiteral("libraryCard_") + kMovies) != nullptr);
+            QVERIFY(ui.openLibraryTile(kMovies));
+            QTRY_VERIFY(ui.controller.movies()->genreOptions()->available());
+            QVERIFY(QMetaObject::invokeMethod(
+                ui.engine.rootObjects().constFirst(), "openGenres",
+                Q_ARG(QVariant, QVariant::fromValue(ui.item(QStringLiteral("libraryPage"))))));
+            QTRY_VERIFY(ui.item(QStringLiteral("genreRail_0")) != nullptr);
+        } else if (state == QLatin1String("person")) {
+            QVERIFY(buildState(ui, QStringLiteral("details")));
+            QVERIFY(QMetaObject::invokeMethod(
+                ui.window, "openPerson",
+                Q_ARG(QVariant, QStringLiteral("a1b2c3d4e5f60718293a4b5c6d7e8f01")),
+                Q_ARG(QVariant, QStringLiteral("Mira Vale")),
+                Q_ARG(QVariant, QVariant::fromValue(ui.currentDetails()))));
+            QTRY_VERIFY(ui.item(QStringLiteral("personPage")) != nullptr);
+        } else if (state == QLatin1String("settings")) {
+            QVERIFY(ui.signIn());
+            QVERIFY(openSettings(ui));
+        } else {
+            QVERIFY2(buildState(ui, state), qPrintable(state));
+        }
+        QTRY_VERIFY(!ui.window->property("tabSwitching").toBool());
+        const QHash<QString, QString> pages{
+            {QStringLiteral("home"), QStringLiteral("homePage")},
+            {QStringLiteral("library"), QStringLiteral("libraryPage")},
+            {QStringLiteral("tvTab"), QStringLiteral("libraryPage")},
+            {QStringLiteral("favorites"), QStringLiteral("favoritesPage")},
+            {QStringLiteral("playlists"), QStringLiteral("playlistsPage")},
+            {QStringLiteral("downloads"), QStringLiteral("downloadsPage")},
+            {QStringLiteral("rails"), QStringLiteral("genreRailsPage")},
+            {QStringLiteral("details"), QStringLiteral("itemDetailsPage")},
+            {QStringLiteral("person"), QStringLiteral("personPage")},
+            {QStringLiteral("settings"), QStringLiteral("settingsPage")}};
+        QQuickItem *page = nullptr;
+        QTRY_VERIFY((page = ui.currentDetails()) != nullptr
+                    && page->objectName() == pages.value(state));
+        const auto focusIsInThePage = [&] {
+            const QQuickItem *focused = ui.window->activeFocusItem();
+            return focused && focused != page && page->isAncestorOf(focused);
+        };
+        QTRY_VERIFY2(
+            focusIsInThePage(),
+            qPrintable(state + QStringLiteral(": ")
+                       + (ui.window->activeFocusItem() ? Ui::describe(ui.window->activeFocusItem())
+                                                       : QStringLiteral("no focus item"))));
+    }
+
+    // The focused card grows to Bigscreen UI's 1.07 in the TV layout, and the row keeps the room above and below it that the growth takes
+    void tvCardsGrowTo107()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.server.generatedItemTotal = 30;
+        ui.server.listingRawBody.insert(
+            QStringLiteral("NextUp"),
+            envelope(QJsonArray{fixtureObject(QStringLiteral("movie_item"))}));
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        const qreal raise = metrics->property("cardRaise").toReal();
+        QCOMPARE(raise, 1.07);
+        // The room of a row is half of the growth of its cards, rounded up
+        QQuickItem *list = nullptr;
+        QTRY_VERIFY((list = ui.item(QStringLiteral("homeRowList_0"))) != nullptr);
+        QQuickItem *row = list;
+        while (row->parentItem() && !row->property("raiseRoom").isValid())
+            row = row->parentItem();
+        QVERIFY(row->property("raiseRoom").isValid());
+        const qreal cardHeight = row->property("cardHeight").toReal();
+        QVERIFY(cardHeight > 0);
+        QCOMPARE(row->property("raiseRoom").toReal(), std::ceil(cardHeight * (raise - 1) / 2));
+        // A card of a grid, away from its edges, reaches the whole growth
+        QVERIFY(ui.openLibraryTile(kMovies));
+        QTRY_COMPARE(ui.controller.movies()->status(), Kinefin::LibraryItemsModel::Ready);
+        QTRY_VERIFY(libraryViewBuilt(ui));
+        QQuickItem *grid = nullptr;
+        QTRY_VERIFY((grid = ui.item(QStringLiteral("libraryGrid"))) != nullptr);
+        QTRY_VERIFY(grid->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Right);
+        QQuickItem *second = nullptr;
+        QTRY_VERIFY((second = grid->property("currentItem").value<QQuickItem *>()) != nullptr
+                    && second->property("index").toInt() == 1);
+        QTRY_VERIFY(cardRingShown(second));
+        QTRY_VERIFY(cardRaised(second));
+        QTRY_VERIFY(qAbs(second->property("raiseScale").toReal() - raise) < 1e-6);
+        QVERIFY(cardInsideItsClip(second));
     }
 };
 

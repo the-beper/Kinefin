@@ -209,6 +209,7 @@ add_library(kinefin_core STATIC
     src/settings/ServerCredentials.h
     src/settings/ServerCredentialSync.cpp
     src/settings/ServerCredentialSync.h
+    src/settings/InterfaceLayout.h
     src/settings/SettingDefinitions.cpp
     src/settings/SettingDefinitions.h
     src/settings/SettingsSectionModel.cpp
@@ -713,12 +714,22 @@ if(BUILD_TESTING)
     kinefin_add_test(ui_mini_player SOURCE_DIR OFFSCREEN I18N LIBS ${ui_test_libs})
     kinefin_add_test(ui_queue_remote SOURCE_DIR OFFSCREEN I18N LIBS ${ui_test_libs})
     kinefin_add_test(ui_screenshots SOURCE_DIR OFFSCREEN I18N LIBS ${ui_test_libs})
+    # The TV layout run of a UI area: the same executable with KINEFIN_UI_LAYOUT=tv (the environment property replaces the one of kinefin_add_test, so the offscreen platform is repeated). The areas labelled tv are the local subset, tv-ci ones run in CI only (build/check.sh)
+    function(kinefin_add_tv_ui_test area label)
+        add_test(NAME ui_${area}_tv COMMAND test_ui_${area})
+        set_tests_properties(ui_${area}_tv PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;KINEFIN_UI_LAYOUT=tv" LABELS ${label})
+    endfunction()
+    kinefin_add_tv_ui_test(shell tv)
+    kinefin_add_tv_ui_test(navigation tv)
+    foreach(area sign_in home library favorites details settings downloads player mini_player queue_remote)
+        kinefin_add_tv_ui_test(${area} tv-ci)
+    endforeach()
     # The one UI area that runs in Italian: it reads the catalogs compiled into the build tree (<locale>/<language>/LC_MESSAGES/kinefin.mo)
     kinefin_add_test(ui_translation SOURCE_DIR OFFSCREEN I18N LIBS ${ui_test_libs})
     target_compile_definitions(test_ui_translation PRIVATE KINEFIN_LOCALE_DIR="${CMAKE_CURRENT_BINARY_DIR}/locale")
     add_dependencies(test_ui_translation kinefin-translations)
     # glibc ignores the language list under the C locale: the build images carry it_IT.UTF-8 for this test
-    set_tests_properties(ui_translation PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LC_ALL=it_IT.UTF-8")
+    set_tests_properties(ui_translation PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;KINEFIN_UI_LAYOUT=desktop;LC_ALL=it_IT.UTF-8")
 
     kinefin_add_test(filter_options_model SOURCE_DIR LIBS kinefin_core Qt6::Test Qt6::Network)
     kinefin_add_test(playlists SOURCE_DIR LIBS kinefin_core Qt6::Test Qt6::Network)

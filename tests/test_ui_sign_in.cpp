@@ -723,6 +723,7 @@ class TestUiSignIn : public UiTestCase {
     void theAvatarOpensThePickerAloneAndTheSignedInUserGoesBack()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "the focus ring shows from the start in the TV layout");
         QVERIFY(ui.load());
         QVERIFY(buildState(ui, QStringLiteral("home")));
         QVERIFY(!ui.store.tokens.isEmpty());
@@ -814,6 +815,8 @@ class TestUiSignIn : public UiTestCase {
         QFETCH(QString, mode);
         PlayerStub stub;
         Ui ui(m_home->path());
+        if (mode == QLatin1String("pip"))
+            SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());

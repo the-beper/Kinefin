@@ -14,6 +14,8 @@ struct ReferenceRow {
     QString section;
     QString key;
     QString defaultText;
+    QString
+        tvDefaultText; // the second code-font token of the Default cell, "(TV layout: `x`)"; empty without one
     bool hidden = false;   // in the table of the settings without a control
     bool complete = false; // the key and the default are both in code font
 };
@@ -62,6 +64,7 @@ QList<ReferenceRow> referenceRows(const QString &text)
                          .section = section,
                          .key = key.value(0),
                          .defaultText = unquoted(defaultValue.value(0)),
+                         .tvDefaultText = unquoted(defaultValue.value(1)),
                          .hidden = withoutControl,
                          .complete = !key.isEmpty() && !defaultValue.isEmpty()};
         if (withoutControl) {
@@ -75,13 +78,22 @@ QList<ReferenceRow> referenceRows(const QString &text)
     return rows;
 }
 
+QString valueText(const SettingDefinition &definition, const QVariant &value)
+{
+    if (definition.type == SettingDefinition::Type::Double)
+        return QString::number(value.toDouble(), 'f', 1);
+    return value.toString();
+}
+
 QString defaultText(const SettingDefinition &definition)
 {
-    if (definition.type == SettingDefinition::Type::String)
-        return definition.defaultValue.toString();
-    if (definition.type == SettingDefinition::Type::Double)
-        return QString::number(definition.defaultValue.toDouble(), 'f', 1);
-    return definition.defaultValue.toString();
+    return valueText(definition, definition.defaultValue);
+}
+
+QString tvDefaultText(const SettingDefinition &definition)
+{
+    return definition.tvDefaultValue.isValid() ? valueText(definition, definition.tvDefaultValue)
+                                               : QString();
 }
 } // namespace
 
@@ -109,6 +121,14 @@ class TestSettingsParity : public QObject {
             QVERIFY2(defaultText(*definition) == row.defaultText,
                      qPrintable(name + QStringLiteral(" defaults to ") + defaultText(*definition)
                                 + QStringLiteral(", the reference says ") + row.defaultText));
+            QVERIFY2(definition->tvDefaultValue.isValid() == !row.tvDefaultText.isEmpty(),
+                     qPrintable(name
+                                + QStringLiteral(" has a TV layout default in one and none in the "
+                                                 "other")));
+            QVERIFY2(tvDefaultText(*definition) == row.tvDefaultText,
+                     qPrintable(name + QStringLiteral(" has the TV layout default ")
+                                + tvDefaultText(*definition)
+                                + QStringLiteral(", the reference says ") + row.tvDefaultText));
             QVERIFY2(!listed.contains(name), qPrintable(name + QStringLiteral(" is listed twice")));
             listed.insert(name);
         }

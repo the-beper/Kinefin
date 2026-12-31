@@ -260,6 +260,7 @@ class TestUiLibrary : public UiTestCase {
     void cardGridSeparatesTheCardsAndKeepsAPageMargin()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "the page margin is at least the safe area in the TV layout");
         ui.server.generatedItemTotal = 120;
         QVERIFY(ui.load());
         QVERIFY(ui.opensWindowOfWidth(1400));

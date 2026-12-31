@@ -41,8 +41,9 @@ Item {
     visible: shown || opacity > 0
     width: Math.round(Math.min(Math.max(shell.width * 0.35, Kirigami.Units.gridUnit * 12), Kirigami.Units.gridUnit * 20))
     height: Math.round(width * 9 / 16)
-    x: mirrored ? margin : parent.width - width - margin
-    y: parent.height - height - margin - clearance
+    // In the TV layout the dock keeps inside the safe area (PageMetrics)
+    x: mirrored ? margin + PageMetrics.safeInsetX : parent.width - width - margin - PageMetrics.safeInsetX
+    y: parent.height - height - margin - clearance - PageMetrics.safeInsetY
     // Over the page stack, under the startup cover; the popups are in the window's overlay above both
     z: 10
     Accessible.role: Accessible.Grouping

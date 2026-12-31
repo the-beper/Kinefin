@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "settings/InterfaceLayout.h"
 #include "settings/MpvConf.h"
 
 #include <QObject>
@@ -17,11 +18,12 @@
 class KConfig;
 
 namespace Kinefin {
-struct DeviceProfileOptions;
+
 struct SettingDefinition;
+struct DeviceProfileOptions;
 class SettingsSectionModel;
 
-// The client settings of one profile, stored in a KConfig file whose groups are upstream's sections. Only values that differ from the default are written, and nothing is written until the first change. Every read and write goes through `SettingDefinition`: an unknown key, a hidden key, a value of the wrong type or outside a closed list is refused on write and replaced by the default on read
+// The client settings of one profile, stored in a KConfig file whose groups are upstream's sections. Only values that differ from the default are written, and nothing is written until the first change. A few settings have a different default in the TV layout (`SettingDefinition::tvDefaultValue`): a value equal to the default of the layout this run uses is not stored, so a value set to the other layout's default is kept and a setting never touched follows the layout of each run. Every read and write goes through `SettingDefinition`: an unknown key, a hidden key, a value of the wrong type or outside a closed list is refused on write and replaced by the default on read
 class ClientSettings final : public QObject {
     Q_OBJECT
     // The stored `main.ignoreSSLErrors` or the `--ignore-certificate-errors` flag of this run: invalid TLS certificates of the server are accepted
@@ -35,8 +37,9 @@ class ClientSettings final : public QObject {
     static constexpr int kMinimumWindowSize = 200;
     static constexpr int kMaximumWindowSize = 32000;
 
-    // `path` is the config file. A file written by a newer format version is renamed to `<path>.broken` (replacing an older one) and the settings start from the defaults; if the rename fails nothing is ever written to that file
-    explicit ClientSettings(const QString &path, QObject *parent = nullptr);
+    // `path` is the config file; `layout` is the layout of this run, not the stored `layout` setting, and picks the defaults. A file written by a newer format version is renamed to `<path>.broken` (replacing an older one) and the settings start from the defaults; if the rename fails nothing is ever written to that file
+    explicit ClientSettings(const QString &path, InterfaceLayout layout = InterfaceLayout::Desktop,
+                            QObject *parent = nullptr);
     ~ClientSettings() override;
 
     // `<profile data dir>/kinefin.conf`; empty for an invalid profile id
@@ -91,6 +94,7 @@ class ClientSettings final : public QObject {
     QVariant storedValue(const QString &section, const QString &key) const;
 
     QString m_path;
+    const InterfaceLayout m_layout;
     MpvConfValidator m_mpvConfValidator;
     std::unique_ptr<KConfig>
         m_config; // null while the file is a newer format that cannot be moved aside

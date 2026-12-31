@@ -53,7 +53,9 @@
 - [Use the keyboard or a gamepad](#use-the-keyboard-or-a-gamepad)
   - [Keyboard](#keyboard)
   - [Gamepad (experimental)](#gamepad-experimental)
+- [Use Kinefin on a TV](#use-kinefin-on-a-tv)
   - [Choose the layout](#choose-the-layout)
+  - [What the TV layout changes](#what-the-tv-layout-changes)
 - [Control Kinefin from a script](#control-kinefin-from-a-script)
 - [Troubleshooting](#troubleshooting)
   - [The server is not reachable](#the-server-is-not-reachable)
@@ -282,7 +284,7 @@ While you work offline Downloads is the only section, so the window has no drawe
 
 Escape and Alt+Left go back. The mouse back button does too. Ctrl+R reloads the page in front.
 
-No card, row or user tile shows a focus ring when a page opens or scrolls. The ring appears after you press a key or use a gamepad, and a click or a touch hides it again. A card under the pointer, and a card with the focus ring, grows a little over its neighbours, without moving them and without leaving its row or grid: a card at an edge grows away from it. With animations turned off in the desktop settings, it changes size at once. **Grow the Card Under the Pointer** in **Settings**, **Library** turns the growth off (see the [settings reference](settings.md#library-library)); the highlight and the ring stay.
+On the desktop no card, row or user tile shows a focus ring when a page opens or scrolls: the ring appears after you press a key or use a gamepad, and a click or a touch hides it again. The [TV layout](#what-the-tv-layout-changes) shows it from the start. Every page opens with its first card or control focused, so the first key acts on it. A card under the pointer, and a card with the focus ring, grows a little over its neighbours, without moving them and without leaving its row or grid: a card at an edge grows away from it. With animations turned off in the desktop settings, it changes size at once. **Grow the Card Under the Pointer** in **Settings**, **Library** turns the growth off (see the [settings reference](settings.md#library-library)); the highlight and the ring stay.
 
 A middle click on a page that scrolls starts autoscroll: a marker shows where you clicked, and moving the pointer away from it scrolls the page, faster the farther the pointer is. Moving the pointer back to the marker pauses the scroll. A click of any mouse button, Escape, the wheel or a change of page ends it, and the click or the Escape does nothing else: it opens no card and goes back no page. If you hold the middle button for more than a moment, or drag with it held, the scroll lasts only while it is down. A middle click on a text field pastes as usual and starts nothing.
 
@@ -717,6 +719,8 @@ The **Back** button, Escape, Alt+Left and the mouse back button leave the player
 
 The window opens in the shape of the video (16:9 until it is known; never wider than 3:1 nor taller than 3:4), and the choices of **Aspect Ratio** that force a shape (4:3, 16:9, Widescreen for 4:3 Video) count, where Zoom, Stretch and Original Size do not. On KWin it stays above the others and keeps that shape while you resize it, and takes the new shape when the next video has another. On other compositors it is an ordinary window that you can resize to any shape, and the compositor may let other windows cover it.
 
+The [TV layout](#what-the-tv-layout-changes) has no picture-in-picture: the player shows no **Picture-in-Picture** button, and the mini player is the way to keep watching while you browse.
+
 ### Play the next item automatically
 
 Near the end of an item that is followed by another, a card shows the next item's picture and title and "Starts in N seconds". That happens for items in the queue and, while **Play the next episode automatically** in **Settings**, **User** is on, for the episodes of a series.
@@ -886,7 +890,7 @@ A query of 3 characters or more is sent to the server after a 300 ms pause. Retu
 
 ## Screensaver
 
-Kinefin can cover its main window with the backdrops of random movies and series from your libraries while nobody uses it. It is off by default.
+Kinefin can cover its main window with the backdrops of random movies and series from your libraries while nobody uses it. It is off by default on the desktop and on in the [TV layout](#what-the-tv-layout-changes).
 
 To turn it on, set **Screensaver** to **Backdrop screensaver** in **Settings**, **General**. **Screensaver Time** is how long Kinefin has to be idle before it starts (3 minutes by default), and **Backdrop Screensaver Interval** is how long each backdrop stays (5 seconds by default). The settings are listed in the [settings reference](settings.md#general-main).
 
@@ -951,15 +955,29 @@ The pad only works while a Kinefin window has focus: Kinefin closes it when its 
 
 If the pad is not seen, check that your user can read the pad's device node, which the desktop session normally grants when the pad is plugged in. In the Flatpak the sandbox gets `/dev/input` alone, which is why the app needs Flatpak 1.16 or later to install.
 
+## Use Kinefin on a TV
+
+Kinefin has a TV layout for a screen across the room, with a remote or a gamepad. It is the desktop interface with the arrow keys, sizes and spacing set for a TV.
+
 ### Choose the layout
 
-**Interface Layout** in **Settings**, **General** picks how the keyboard arrows behave and takes effect the next time Kinefin starts:
+**Interface Layout** in **Settings**, **General** picks between the desktop and the TV layout and takes effect the next time Kinefin starts:
 
 **Auto**, the default, starts the TV layout under Plasma Bigscreen and the desktop layout anywhere else; **Desktop** and **TV** force one of them. [Settings](settings.md) has the exact rule.
 
 `--tv` and `--desktop` on the command line choose the layout for that run and store it as **Interface Layout**, so the next start keeps it. Give one of them, not both. Choose **Auto** again in the settings to follow the session.
 
-In the TV layout the arrow keys of a keyboard or a remote move the focus by position on screen, the way a gamepad's D-pad does, instead of through the tab order. A text field keeps Left and Right for its cursor, the full player keeps its arrows for seeking and the volume, and an arrow with a modifier, such as Shift+Left, keeps its usual meaning.
+In the TV layout the arrow keys of a keyboard or a remote move the focus by position on screen, the way a gamepad's D-pad does, instead of through the tab order. A text field keeps Left and Right for its cursor, the full player keeps its arrows for seeking and the volume, and an arrow with a modifier, such as Shift+Left, keeps its usual meaning. [What the TV layout changes](#what-the-tv-layout-changes) lists the rest.
+
+### What the TV layout changes
+
+| Change | In the TV layout |
+| --- | --- |
+| Defaults | **Interface Scale** is 150%, **Interface Density** is Comfortable and **Screensaver** is Backdrop screensaver. A setting you never changed follows the layout of each start. A value you choose is kept in every layout, except that choosing the TV value while the TV layout runs makes the setting follow the layout again |
+| Safe area | A TV may crop the edge of the picture, so the content of pages, the rail, the player's bars and its queue, and the mini player stay 5% of the window's width away from the sides. Pages start 5% of the window's height below the top and end as far above the bottom, and the video fills the window. The rail gives up part of that room above and below when its labels would otherwise not fit, as on a 1080p screen at 150% Interface Scale. The room is at least one grid unit, and at most 5 grid units at the sides and 3 at the top and the bottom. Dialogs and some pages do not follow the safe area yet |
+| Focus | The focus ring shows from the start, before you press a key, and a click or a touch still hides it |
+| Cards | The focused card grows a little more than on the desktop, to 107% instead of 106% |
+| Picture-in-picture | The player has no **Picture-in-Picture** button. Leaving the player still docks the video in the [mini player](#keep-watching-while-you-browse) |
 
 ## Control Kinefin from a script
 

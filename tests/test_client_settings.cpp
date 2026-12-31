@@ -10,6 +10,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -29,6 +30,22 @@ void writeFile(const QString &path, const QByteArray &content)
     QFile file(path);
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(content);
+}
+
+// The settings that have another default in the TV layout: section, key, desktop default, TV default
+struct TvDefault {
+    QString section;
+    QString key;
+    QVariant desktop;
+    QVariant tv;
+};
+QList<TvDefault> tvDefaults()
+{
+    return {{QStringLiteral("main"), QStringLiteral("uiScale"), 100, 150},
+            {QStringLiteral("main"), QStringLiteral("uiDensity"), QStringLiteral("default"),
+             QStringLiteral("comfortable")},
+            {QStringLiteral("main"), QStringLiteral("screensaver"), QStringLiteral("none"),
+             QStringLiteral("backdropscreensaver")}};
 }
 } // namespace
 
@@ -57,6 +74,90 @@ class TestClientSettings : public QObject {
             QVERIFY(!settings.value(QStringLiteral("video"), QStringLiteral("nope")).isValid());
         }
         QVERIFY(!QFile::exists(path()));
+    }
+
+    void theTvLayoutHasItsOwnDefaults()
+    {
+        const auto tv = tvDefaults();
+        {
+            ClientSettings settings(path(), Kinefin::InterfaceLayout::Tv);
+            for (const auto &definition : Kinefin::settingDefinitions()) {
+                const auto match = std::find_if(tv.cbegin(), tv.cend(), [&](const TvDefault &d) {
+                    return d.section == definition.section && d.key == definition.key;
+                });
+                const QVariant expected = match == tv.cend() ? definition.defaultValue : match->tv;
+                QCOMPARE(settings.value(definition.section, definition.key), expected);
+                QVERIFY(settings.isDefault(definition.section, definition.key));
+            }
+        }
+        QVERIFY(!QFile::exists(path()));
+    }
+
+    void anExplicitValueStaysInTheTvLayout()
+    {
+        const QString section = QStringLiteral("main");
+        const QString key = QStringLiteral("uiScale");
+        {
+            ClientSettings settings(path(), Kinefin::InterfaceLayout::Tv);
+            QVERIFY(settings.setValue(section, key, 100));
+            QVERIFY(!settings.isDefault(section, key));
+        }
+        QVERIFY(readAll(path()).contains("uiScale=100"));
+        {
+            ClientSettings reopened(path(), Kinefin::InterfaceLayout::Tv);
+            QCOMPARE(reopened.value(section, key), 100);
+            QVERIFY(!reopened.isDefault(section, key));
+            // The default of the TV layout is not stored: the key goes and the scale follows the layout again
+            QVERIFY(reopened.setValue(section, key, 150));
+            QVERIFY(reopened.isDefault(section, key));
+        }
+        QVERIFY(!readAll(path()).contains("uiScale"));
+        ClientSettings desktop(path(), Kinefin::InterfaceLayout::Desktop);
+        QCOMPARE(desktop.value(section, key), 100);
+    }
+
+    void untouchedSettingsFollowTheLayout()
+    {
+        writeFile(path(), "[General]\nversion=1\n");
+        ClientSettings desktop(path(), Kinefin::InterfaceLayout::Desktop);
+        ClientSettings tv(path(), Kinefin::InterfaceLayout::Tv);
+        for (const auto &d : tvDefaults()) {
+            QCOMPARE(desktop.value(d.section, d.key), d.desktop);
+            QCOMPARE(tv.value(d.section, d.key), d.tv);
+        }
+    }
+
+    // A stored value that is the default of the other layout is a plain value in this one
+    void aStoredDesktopDefaultIsKeptInTheTvLayout()
+    {
+        writeFile(path(), "[General]\nversion=1\n[main]\nuiDensity=default\nscreensaver=none\n");
+        ClientSettings tv(path(), Kinefin::InterfaceLayout::Tv);
+        QCOMPARE(tv.value(QStringLiteral("main"), QStringLiteral("uiDensity")),
+                 QStringLiteral("default"));
+        QCOMPARE(tv.value(QStringLiteral("main"), QStringLiteral("screensaver")),
+                 QStringLiteral("none"));
+        QVERIFY(!tv.isDefault(QStringLiteral("main"), QStringLiteral("uiDensity")));
+    }
+
+    void onlyThreeSettingsHaveATvDefault()
+    {
+        QSet<QString> withTvDefault;
+        for (const auto &definition : Kinefin::settingDefinitions()) {
+            if (!definition.tvDefaultValue.isValid()) {
+                QCOMPARE(definition.defaultFor(Kinefin::InterfaceLayout::Tv),
+                         definition.defaultValue);
+                continue;
+            }
+            withTvDefault.insert(definition.section + QLatin1Char('.') + definition.key);
+            QVERIFY(definition.tvDefaultValue != definition.defaultValue);
+            QCOMPARE(definition.defaultFor(Kinefin::InterfaceLayout::Desktop),
+                     definition.defaultValue);
+            QVERIFY(
+                Kinefin::validatedSettingValue(definition, definition.tvDefaultValue).isValid());
+        }
+        QCOMPARE(withTvDefault,
+                 (QSet<QString>{QStringLiteral("main.uiScale"), QStringLiteral("main.uiDensity"),
+                                QStringLiteral("main.screensaver")}));
     }
 
     void roundTripOfEveryType()

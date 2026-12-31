@@ -172,7 +172,9 @@ Controls.Popup {
                 left: parent.left
                 right: parent.right
                 bottom: parent.bottom
-                margins: Kirigami.Units.gridUnit * 3
+                leftMargin: Math.max(Kirigami.Units.gridUnit * 3, PageMetrics.safeInsetX)
+                rightMargin: Math.max(Kirigami.Units.gridUnit * 3, PageMetrics.safeInsetX)
+                bottomMargin: Math.max(Kirigami.Units.gridUnit * 3, PageMetrics.safeInsetY)
             }
             level: 1
             text: popup.shownTitle

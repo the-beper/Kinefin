@@ -139,7 +139,12 @@ if [ "$phase" = all ] || [ "$phase" = build ]; then
     cmake --build "$bdir"
     if command -v ccache >/dev/null 2>&1; then ccache -s; fi
     jobs=$(parallel_jobs)
-    if ! ctest --test-dir "$bdir" --output-on-failure --timeout 900 -j "$jobs"; then
+    # The TV-layout runs of the UI areas labelled tv-ci are CI's; locally only the ones labelled tv run
+    ctest_filter=
+    [ -n "${CI:-}" ] || ctest_filter="-LE tv-ci"
+    # The filter is split on purpose
+    # shellcheck disable=SC2086
+    if ! ctest --test-dir "$bdir" --output-on-failure --timeout 900 -j "$jobs" $ctest_filter; then
         [ -n "${CI:-}" ] || exit 1
         echo "::warning::Tests failed and are rerun once: a test that passes now is a flake to fix"
         ctest --test-dir "$bdir" --rerun-failed --no-tests=error --output-on-failure --timeout 900 -j "$jobs"

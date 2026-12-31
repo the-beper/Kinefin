@@ -65,8 +65,8 @@ Kirigami.ApplicationWindow {
     // The HDR output of the full player (the Playback Info row and the setting row read it from here); the window and the player page turn transparent while its video is drawn below the window
     readonly property var hdrOutput: hdr
     readonly property bool hdrActive: hdr.active
-    // The window shows what lies behind it only while the HDR video is drawn there
-    color: hdr.active ? "transparent" : Kirigami.Theme.backgroundColor
+    // The window shows what lies behind it only while the HDR video is drawn there; in the TV layout the strips above and below the pages (the safe area) take the View background that the pages are drawn on
+    color: hdr.active ? "transparent" : PageMetrics.tv ? viewColors.Kirigami.Theme.backgroundColor : Kirigami.Theme.backgroundColor
     // The width decides the modes, read here where the width lives: a header-side binding on the
     // attached Window.window kept its load-time value and never followed a resize
     readonly property bool compactHeader: width < compactLimit
@@ -133,6 +133,9 @@ Kirigami.ApplicationWindow {
     pageStack.globalToolBar.showNavigationButtons: Kirigami.ApplicationHeaderStyle.ShowBackButton
     // The sidebar takes the leading edge of the window: the page row starts after it. A change of this margin resizes the row, which ends a slide in progress, so it follows the window mode only
     pageStack.anchors.leftMargin: shellSidebar.inlineWidth
+    // The TV layout keeps every page, the player's bars apart, out of the strips a TV may crop above and below; the window colour (the View background there) shows in them
+    pageStack.anchors.topMargin: PageMetrics.safeInsetY
+    pageStack.anchors.bottomMargin: PageMetrics.safeInsetY
 
     // The width the sidebar takes inline (0 in a Compact window and while there is nothing to choose from), which the player page reaches out over
     readonly property real sidebarWidth: shellSidebar.inlineWidth
@@ -171,6 +174,15 @@ Kirigami.ApplicationWindow {
         navigation: navigation
     }
 
+    // Holds the View colour set, whose background the window takes in the TV layout
+    Item {
+        id: viewColors
+
+        visible: false
+        Kirigami.Theme.colorSet: Kirigami.Theme.View
+        Kirigami.Theme.inherit: false
+    }
+
     // The corner of a window with no bar: the header's menu button moves in here. Above the pages, below the startup cover. Settings reaches that corner with its panes, so the button goes while it shows: the shortcuts and About are back once Settings is left, with its own back button, Esc, Alt+Left or the mouse's back button
     RowLayout {
         id: cornerSlot
@@ -181,8 +193,8 @@ Kirigami.ApplicationWindow {
         anchors {
             top: parent.top
             right: parent.right
-            topMargin: Kirigami.Units.smallSpacing
-            rightMargin: Kirigami.Units.largeSpacing
+            topMargin: Kirigami.Units.smallSpacing + PageMetrics.safeInsetY
+            rightMargin: Kirigami.Units.largeSpacing + PageMetrics.safeInsetX
         }
     }
 
@@ -201,9 +213,9 @@ Kirigami.ApplicationWindow {
         Accessible.ignored: window.playbackPageShowing
         width: PageMetrics.cornerButton
         height: PageMetrics.cornerButton
-        // The same room from the edge as the rows of the bars (PageToolbar, the Library page), which keep the space for the button, whatever the density
-        x: Application.layoutDirection === Qt.RightToLeft ? (parent?.width ?? 0) - width - Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing
-        y: Math.round((PageMetrics.barHeight - height) / 2)
+        // The same room from the edge as the rows of the bars (PageToolbar, the Library page), which keep the space for the button, whatever the density; the safe area of the TV layout is part of it (the page row starts below the strip at the top)
+        x: Application.layoutDirection === Qt.RightToLeft ? (parent?.width ?? 0) - width - Kirigami.Units.largeSpacing - PageMetrics.safeInsetX : Kirigami.Units.largeSpacing + PageMetrics.safeInsetX
+        y: Math.round((PageMetrics.barHeight - height) / 2) + PageMetrics.safeInsetY
         text: KI18n.i18nc("@action:button", "Open Navigation")
         icon.name: "application-menu"
         display: QQC2.AbstractButton.IconOnly
@@ -222,6 +234,25 @@ Kirigami.ApplicationWindow {
         target: PageMetrics
         property: "cornerNavigation"
         value: window.cornerNavigation
+    }
+
+    // The TV layout of this run (decided before the window exists) and the size of the window, which the safe area of the pages follows (PageMetrics)
+    Binding {
+        target: PageMetrics
+        property: "tv"
+        value: window.startupLayout === "tv"
+    }
+
+    Binding {
+        target: PageMetrics
+        property: "windowWidth"
+        value: window.width
+    }
+
+    Binding {
+        target: PageMetrics
+        property: "windowHeight"
+        value: window.height
     }
 
     // The density of the pages: the room around and between their parts (PageMetrics)
@@ -381,7 +412,7 @@ Kirigami.ApplicationWindow {
     }
 
     // Set by the keys (and by a gamepad or a remote) and cleared by a click or a touch: the focus ring of cards and rows shows only while it is true, so a page that opens with a current item lights nothing until the user moves
-    property bool keyboardDriven: false
+    property bool keyboardDriven: startupLayout === "tv"
     InputModality {
         objectName: "inputModality"
         target: window
@@ -985,9 +1016,12 @@ Kirigami.ApplicationWindow {
     readonly property bool failedInPip: playbackMode === "pip" && !!player && !player.active && !!player.errorText
     onFailedInPipChanged: if (failedInPip) Qt.callLater(expandPlayer)
 
+    // Whether the player offers picture in picture: not in the TV layout, where a small window over the desktop has no use and the mini player stays
+    readonly property bool pictureInPictureAvailable: !PageMetrics.tv
+
     // Moves the playback from the full player into the picture-in-picture window: the window exists and the video is in it before the page leaves, so the item never stays in a page that goes away
     function enterPictureInPicture() {
-        if (playbackMode !== "full" || !playbackPageShowing || !player?.active)
+        if (!pictureInPictureAvailable || playbackMode !== "full" || !playbackPageShowing || !player?.active)
             return;
         pipOpen = true;
         if (!pictureInPictureWindow) {

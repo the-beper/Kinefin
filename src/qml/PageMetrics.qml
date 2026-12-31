@@ -9,14 +9,23 @@ import org.kde.kirigami as Kirigami
 QtObject {
     // "compact", "default" or "comfortable"; any other value counts as "default"
     property string density: "default"
-    // The room between the edge of a page (the bar above it, the sides) and its first item
-    readonly property int margin: density === "compact" ? Kirigami.Units.largeSpacing : density === "comfortable" ? Math.round(Kirigami.Units.gridUnit * 1.5) : Kirigami.Units.gridUnit
+    // Set by the shell in the TV layout, and the size of the window, which the safe area follows
+    property bool tv: false
+    property real windowWidth: 0
+    property real windowHeight: 0
+    // The strip of the window a TV may crop (overscan): 5 % of the side, at least a grid unit and at most 5 (across) or 3 (down) grid units; the desktop has none
+    readonly property int safeInsetX: tv ? Math.round(Math.min(Math.max(windowWidth * 0.05, Kirigami.Units.gridUnit), Kirigami.Units.gridUnit * 5)) : 0
+    readonly property int safeInsetY: tv ? Math.round(Math.min(Math.max(windowHeight * 0.05, Kirigami.Units.gridUnit), Kirigami.Units.gridUnit * 3)) : 0
+    // The room the density gives between the edge of a page and its first item
+    readonly property int densityMargin: density === "compact" ? Kirigami.Units.largeSpacing : density === "comfortable" ? Math.round(Kirigami.Units.gridUnit * 1.5) : Kirigami.Units.gridUnit
+    // The room between the edge of a page (the bar above it, the sides) and its first item, never less than the safe area across
+    readonly property int margin: Math.max(densityMargin, safeInsetX)
     // The gap between two cards of a grid or a row
     readonly property int gutter: density === "compact" ? Kirigami.Units.largeSpacing : density === "comfortable" ? Kirigami.Units.gridUnit : Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing
-    // The gap between two sections of a page (the rows of Home, the groups of a details page), the same as the margin at every density
-    readonly property int sectionSpacing: margin
-    // How much the card under the pointer or under the keyboard grows (as the focused card of Jellyfin's TV layout), and the room it takes on each side of a card that tall or wide
-    readonly property real cardRaise: 1.06
+    // The gap between two sections of a page (the rows of Home, the groups of a details page), the same as the density margin at every density, so the safe area does not widen it
+    readonly property int sectionSpacing: densityMargin
+    // How much the card under the pointer or under the keyboard grows (as the focused card of Jellyfin's TV layout, and a little more in Bigscreen UI's), and the room it takes on each side of a card that tall or wide
+    readonly property real cardRaise: tv ? 1.07 : 1.06
     function cardRaiseRoom(size: real): int {
         return Math.ceil(size * (cardRaise - 1) / 2);
     }

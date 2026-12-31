@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "settings/InterfaceLayout.h"
+
 #include <QList>
 #include <QString>
 #include <QVariant>
@@ -33,6 +35,14 @@ struct SettingDefinition {
     KLazyLocalizedString group;
     // Shown but not settable, with the reason in its description
     bool disabled = false;
+    // The default in the TV layout; invalid means the same as `defaultValue`. Last member, so the table entries that omit it still compile
+    QVariant tvDefaultValue{};
+
+    [[nodiscard]] QVariant defaultFor(InterfaceLayout layout) const
+    {
+        return layout == InterfaceLayout::Tv && tvDefaultValue.isValid() ? tvDefaultValue
+                                                                         : defaultValue;
+    }
 };
 
 [[nodiscard]] const QList<SettingDefinition> &settingDefinitions();

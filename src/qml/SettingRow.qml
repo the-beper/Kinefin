@@ -107,7 +107,7 @@ Loader {
                 case "uiScale":
                     return KI18n.i18n("Takes effect the next time Kinefin starts");
                 case "layout":
-                    return KI18n.i18n("Auto uses the TV layout in Plasma Bigscreen. In the TV layout the arrow keys move the focus by position. Takes effect the next time Kinefin starts");
+                    return KI18n.i18n("Auto uses the TV layout in Plasma Bigscreen. The TV layout has its own defaults (a larger scale, more room, the screensaver) and moves the focus with the arrow keys by position. Takes effect the next time Kinefin starts");
                 case "screensaverTime":
                     return KI18n.i18n("Keep it shorter than the time after which the system turns the screen off");
                 }

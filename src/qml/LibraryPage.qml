@@ -284,8 +284,8 @@ Kirigami.Page {
 
             Layout.fillWidth: true
             // The side room of the row of PageToolbar, which lines it up with the page's content
-            Layout.leftMargin: PageMetrics.cornerNavigation ? Kirigami.Units.largeSpacing : PageMetrics.margin
-            Layout.rightMargin: PageMetrics.cornerNavigation ? Kirigami.Units.largeSpacing : PageMetrics.margin
+            Layout.leftMargin: PageMetrics.cornerNavigation ? Kirigami.Units.largeSpacing + PageMetrics.safeInsetX : PageMetrics.margin
+            Layout.rightMargin: PageMetrics.cornerNavigation ? Kirigami.Units.largeSpacing + PageMetrics.safeInsetX : PageMetrics.margin
             // The height of the row of PageToolbar: the bars of the pages look alike
             Layout.preferredHeight: Math.max(toolbarRow.implicitHeight, Kirigami.Units.gridUnit * 2.5)
             visible: page.listModel !== null || page.hasSubtabs || page.tabType === ""

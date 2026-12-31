@@ -89,12 +89,12 @@ QStringList rawArguments(int argc, char **argv)
     return arguments;
 }
 
-// Qt reads QT_SCALE_FACTOR only while QApplication is constructed, so the interface scale of the profile is applied here; a variable that is already set wins
-void applyInterfaceScale(int argc, char **argv)
+// Qt reads QT_SCALE_FACTOR only while QApplication is constructed, so the interface scale of the profile is applied here; a variable that is already set wins. The layout comes first because the default scale depends on it
+void applyInterfaceScale(int argc, char **argv, Kinefin::InterfaceLayout layout)
 {
     if (qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
         return;
-    const int percent = Kinefin::startupUiScalePercent(rawArguments(argc, argv));
+    const int percent = Kinefin::startupUiScalePercent(rawArguments(argc, argv), layout);
     if (percent > 100)
         qputenv("QT_SCALE_FACTOR", QByteArray::number(percent / 100.0));
 }
@@ -134,8 +134,9 @@ int main(int argc, char *argv[])
     // mpvqt uses QQuickFramebufferObject, which requires Qt Quick's OpenGL graphics API. Select it before any QQuickWindow is constructed
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     applyPlatformOption(argc, argv);
-    applyInterfaceScale(argc, argv);
     const bool tvLayout = Kinefin::startupTvLayout(rawArguments(argc, argv));
+    const auto layout = tvLayout ? Kinefin::InterfaceLayout::Tv : Kinefin::InterfaceLayout::Desktop;
+    applyInterfaceScale(argc, argv, layout);
     QApplication app(argc, argv);
     Kinefin::HdrOutput::prepareApplication();
     // org.kde.desktop needs QApplication; an environment variable naming another style wins
@@ -329,7 +330,7 @@ int main(int argc, char *argv[])
         QTextStream(stderr) << "kinefin: " << profileError << Qt::endl;
         return 1;
     }
-    Kinefin::ClientSettings settings(Kinefin::ClientSettings::pathForProfile(profileId));
+    Kinefin::ClientSettings settings(Kinefin::ClientSettings::pathForProfile(profileId), layout);
     settings.setMpvConfValidator(&Kinefin::validateMpvConf);
     settings.setCertificateErrorsIgnoredByCommandLine(
         parser.isSet(QStringLiteral("ignore-certificate-errors")));

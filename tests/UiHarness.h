@@ -21,6 +21,7 @@
 #include "player/PlayerController.h"
 #include "player/ThemeMediaController.h"
 #include "settings/ClientSettings.h"
+#include "settings/InterfaceLayout.h"
 #include "syncplay/SyncPlayController.h"
 
 #include <KLocalizedQmlContext>
@@ -70,6 +71,7 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <optional>
 
 #include <fcntl.h>
 #include <poll.h>
@@ -248,10 +250,26 @@ inline QByteArray envelope(const QJsonArray &items)
         .toJson(QJsonDocument::Compact);
 }
 
+// The layout the areas run in: the desktop, or the TV layout when the environment says so (the `ui_<area>_tv` registrations of CMakeLists.txt); a test of the TV layout names it as `Ui ui(root, Kinefin::InterfaceLayout::Tv)` and runs in both
+inline Kinefin::InterfaceLayout uiLayoutFromEnvironment()
+{
+    return qEnvironmentVariable("KINEFIN_UI_LAYOUT") == QLatin1String("tv")
+               ? Kinefin::InterfaceLayout::Tv
+               : Kinefin::InterfaceLayout::Desktop;
+}
+const Kinefin::InterfaceLayout kUiLayout = uiLayoutFromEnvironment();
+
+// Skips a test that states the desktop behaviour (no focus ring before the first key, picture-in-picture, a margin of a given size) when the area runs in the TV layout
+#define SKIP_IN_TV_LAYOUT(ui, reason)                                                              \
+    do {                                                                                           \
+        if ((ui).tv())                                                                             \
+            QSKIP(reason);                                                                         \
+    } while (false)
+
 // Everything a signed-in window needs: the fake server, the controller with its token store, the settings, the image fetcher and the engine with the real Main.qml (declared last, so it is destroyed first)
 struct Ui {
-    explicit Ui(const QString &root)
-        : settings(root + QStringLiteral("/kinefin.conf")),
+    explicit Ui(const QString &root, Kinefin::InterfaceLayout runLayout = kUiLayout)
+        : layout(runLayout), settings(root + QStringLiteral("/kinefin.conf"), runLayout),
           controller(QStringLiteral("default"), QStringLiteral("ui-test-device"),
                      QStringLiteral("0.0.1"), &store),
           groupPlayer(controller.playbackClient(), *controller.queue(), settings, QString()),
@@ -264,7 +282,13 @@ struct Ui {
         controller.setImageOrigin(origin);
         // As the application installs it: the screensaver's filter sees every input event of the windows
         qApp->installEventFilter(&screensaver);
+        // The TV layout turns the screensaver on by default: an explicit value keeps the idle timers and the /Items counts as the tests expect them
+        if (tv())
+            settings.setValue(QStringLiteral("main"), QStringLiteral("screensaver"),
+                              QStringLiteral("none"));
     }
+
+    bool tv() const { return layout == Kinefin::InterfaceLayout::Tv; }
 
     // The requests of the screensaver among the other /Items requests of the window
     int screensaverRequests() const
@@ -314,7 +338,8 @@ struct Ui {
              {QStringLiteral("themeMedia"), QVariant::fromValue(&themeMedia)},
              {QStringLiteral("screensaver"), QVariant::fromValue(&screensaver)},
              {QStringLiteral("startupWindowMode"), QStringLiteral("windowed")},
-             {QStringLiteral("startupLayout"), QStringLiteral("desktop")}});
+             {QStringLiteral("startupLayout"),
+              tv() ? QStringLiteral("tv") : QStringLiteral("desktop")}});
         engine.loadFromModule(QStringLiteral("org.kde.kinefin"), QStringLiteral("Main"));
         if (engine.rootObjects().isEmpty())
             return false;
@@ -1234,6 +1259,8 @@ struct Ui {
             3000);
     }
 
+    // Declared first: the settings take it
+    const Kinefin::InterfaceLayout layout;
     FakeJellyfin server;
     MemoryTokenStore store;
     Kinefin::ClientSettings settings;
@@ -3201,11 +3228,49 @@ inline bool cardRingShown(QQuickItem *card)
            && QQmlProperty(background, QStringLiteral("border.width")).read().toInt() == 2;
 }
 
+// The PageMetrics singleton of an engine: the sizes the shell gives the pages by layout and density
+inline QObject *pageMetricsOf(QQmlEngine *engine)
+{
+    if (!engine)
+        return nullptr;
+    if (auto *singleton = engine->singletonInstance<QObject *>(QStringLiteral("org.kde.kinefin"),
+                                                               QStringLiteral("PageMetrics")))
+        return singleton;
+    // A singleton declared in QML may not be in the type registry under its module name: an item of the module reads it through its own import, and the engine keeps it after the item is gone
+    QQmlComponent reader(engine);
+    reader.setData("import QtQuick\nimport org.kde.kinefin\n"
+                   "QtObject { property QtObject metrics: PageMetrics }",
+                   QUrl());
+    std::unique_ptr<QObject> carrier(reader.create());
+    return carrier ? carrier->property("metrics").value<QObject *>() : nullptr;
+}
+
+// How much a card grows under the pointer or the focus ring in the layout of the card's engine
+inline qreal cardRaiseOf(QQuickItem *card)
+{
+    const QObject *metrics = pageMetricsOf(card ? qmlEngine(card) : nullptr);
+    return metrics ? metrics->property("cardRaise").toReal() : 0.0;
+}
+
 // A card grown under the pointer or the focus ring (MediaCard's raise), its growth finished
 inline bool cardRaised(QQuickItem *card)
 {
     return card && card->property("raised").toBool() && card->property("raiseScale").toReal() > 1.0
-           && card->property("raiseScale").toReal() <= 1.06 + 1e-9 && card->z() > 1;
+           && card->property("raiseScale").toReal() <= cardRaiseOf(card) + 1e-9 && card->z() > 1;
+}
+
+// Whether the item as drawn lies inside the window less the safe area of the layout (nothing on the desktop), the strip a TV may crop
+inline bool insideSafeArea(Ui &ui, QQuickItem *item)
+{
+    const QObject *metrics = pageMetricsOf(&ui.engine);
+    if (!metrics || !item || !ui.window)
+        return false;
+    const qreal x = metrics->property("safeInsetX").toReal();
+    const qreal y = metrics->property("safeInsetY").toReal();
+    const QRectF drawn = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+    const QRectF safe = QRectF(0, 0, ui.window->width(), ui.window->height())
+                            .adjusted(x - 0.5, y - 0.5, 0.5 - x, 0.5 - y);
+    return safe.contains(drawn);
 }
 
 // A card back at its own size
@@ -3973,12 +4038,13 @@ inline bool attach(Ui &ui, const char *property, QObject *object)
 
 // The application-wide key routing of src/main.cpp for one test: a real remote-control server on the window, the shell's `remoteInput`, and the InputFilter on the application. Keys sent with QTest::keyClick are spontaneous and go through the shortcut map as the window system's do. Declare it after the Ui, so the filter is gone before the window
 struct RealKeys {
-    explicit RealKeys(Ui &ui, bool tvLayout = false)
+    // The key routing of the layout of the Ui, unless a test names the other one
+    explicit RealKeys(Ui &ui, std::optional<bool> tvLayout = {})
         : remote(QString(), QStringLiteral("test")), m_ui(&ui)
     {
         remote.setWindow(ui.window);
         filter.setRemoteInput(&remote);
-        filter.setTvLayout(tvLayout);
+        filter.setTvLayout(tvLayout.value_or(ui.tv()));
         qApp->installEventFilter(&filter);
         attached = attach(ui, "remoteInput", &remote);
     }
@@ -4512,6 +4578,10 @@ class UiTestCase : public QObject {
 template <typename Test> int runUiTests(int argc, char *argv[])
 {
     QCoreApplication::setAttribute(Qt::AA_Use96Dpi, true);
+    // The visual tour at the scale of the TV layout (1.5): only for a tour, so that a QT_SCALE_FACTOR of the host never reaches the tests
+    if (qEnvironmentVariableIsSet("KINEFIN_SHOTS")
+        && qEnvironmentVariableIsSet("KINEFIN_SHOTS_SCALE"))
+        qputenv("QT_SCALE_FACTOR", qgetenv("KINEFIN_SHOTS_SCALE"));
     QApplication app(argc, argv);
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));

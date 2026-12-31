@@ -43,7 +43,11 @@ Item {
     readonly property bool syncPlayShown: navigation.signedIn && ((headerBar?.syncPlayOffered ?? false) || groupJoined)
     // A square entry between the margins of the entries and the line on the trailing edge
     readonly property real compactWidth: compactSide + Kirigami.Units.smallSpacing * 2 + 1
-    readonly property real railWidth: compact ? compactWidth : labelledWidth
+    // The strip at the window's edge that a TV may crop (PageMetrics): the panel paints under it, the entries keep out of it
+    readonly property real edgeInset: PageMetrics.safeInsetX
+    // The part of that strip above and below that the entries keep out of: all of it unless the labelled form needs the room (1280x720, a 1080p screen at 150 %), where the strip yields as much as the labels take, so the rail keeps its labels
+    readonly property real railInsetY: Math.min(PageMetrics.safeInsetY, Math.max(0, Math.floor((height - Kirigami.Units.smallSpacing * 2 - labelledHeight) / 2)))
+    readonly property real railWidth: (compact ? compactWidth : labelledWidth) + edgeInset
     readonly property real drawerWidth: Kirigami.Units.gridUnit * 13
     // The room the page row leaves on the leading side: none in a Compact window and while there is nothing to choose from (signed out, on the user picker of a session, while a new session opens). It never animates: a resize of the page row ends the slide of a tab switch
     readonly property real inlineWidth: navigation.navigable && !shell.compactHeader ? railWidth : 0
@@ -771,14 +775,15 @@ Item {
 
         ColumnLayout {
             id: railColumn
+            objectName: "shellSidebarColumn"
             // Laid out at the width of its form and pinned to the window edge, so the entries never stretch or elide while the painted edge glides
-            x: root.mirrored ? parent.width - root.railWidth : 0
+            x: root.mirrored ? parent.width - root.railWidth : root.edgeInset
             // Less the line on the trailing edge
-            width: root.railWidth - 1
+            width: root.railWidth - root.edgeInset - 1
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.topMargin: Kirigami.Units.smallSpacing
-            anchors.bottomMargin: Kirigami.Units.smallSpacing
+            anchors.topMargin: Kirigami.Units.smallSpacing + root.railInsetY
+            anchors.bottomMargin: Kirigami.Units.smallSpacing + root.railInsetY
             spacing: Kirigami.Units.smallSpacing / 2
 
             SearchEntry {

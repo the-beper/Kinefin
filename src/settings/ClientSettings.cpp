@@ -59,7 +59,8 @@ QVariant parseStored(const SettingDefinition &definition, const QString &text)
 }
 } // namespace
 
-ClientSettings::ClientSettings(const QString &path, QObject *parent) : QObject(parent), m_path(path)
+ClientSettings::ClientSettings(const QString &path, InterfaceLayout layout, QObject *parent)
+    : QObject(parent), m_path(path), m_layout(layout)
 {
     if (path.isEmpty()) {
         // Without a path KConfig would write the application's default file
@@ -179,13 +180,13 @@ QVariant ClientSettings::value(const QString &section, const QString &key) const
     if (!definition)
         return {};
     const QVariant stored = storedValue(section, key);
-    return stored.isValid() ? stored : definition->defaultValue;
+    return stored.isValid() ? stored : definition->defaultFor(m_layout);
 }
 
 bool ClientSettings::isDefault(const QString &section, const QString &key) const
 {
     const SettingDefinition *definition = findSetting(section, key);
-    return definition && value(section, key) == definition->defaultValue;
+    return definition && value(section, key) == definition->defaultFor(m_layout);
 }
 
 bool ClientSettings::setValue(const QString &section, const QString &key, const QVariant &newValue)
@@ -211,7 +212,7 @@ bool ClientSettings::store(const SettingDefinition &definition, const QVariant &
     bool saved = false;
     if (m_config) {
         KConfigGroup group = m_config->group(section);
-        if (checked == definition.defaultValue)
+        if (checked == definition.defaultFor(m_layout))
             group.deleteEntry(key);
         else
             group.writeEntry(key, checked.toString());

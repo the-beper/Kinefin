@@ -40,7 +40,42 @@ Kirigami.ScrollablePage {
         return null;
     }
 
+    // The first card of the first rail takes the keys, as the first card of a list does on the other pages
+    function focusPrimary() {
+        if (railsView.count > 0)
+            railsView.focusNeighbour(-1, 1);
+        // No rail with cards yet: the page holds the keys until one arrives
+        let held = false;
+        for (let item = page.shell?.activeFocusItem ?? null; item && !held; item = item.parent)
+            held = item === page;
+        if (!held)
+            page.forceActiveFocus();
+    }
+
+    // The rails load one after the other: a first rail that arrives after the page opened takes the keys unless the user moved meanwhile (the page or the list itself still holds them); a window that is not active has no focus item, so it is no sign that the user has not moved
+    function focusWhenLoaded() {
+        if (!page.shell?.active)
+            return;
+        const focused = page.shell.activeFocusItem;
+        if (page.isCurrentPage && (!focused || focused === page || focused === page.contentItem || focused === railsView))
+            page.focusPrimary();
+    }
+
+    Connections {
+        target: page.rails
+        function onRowsInserted() {
+            Qt.callLater(page.focusWhenLoaded);
+        }
+        function onModelReset() {
+            Qt.callLater(page.focusWhenLoaded);
+        }
+        function onDataChanged() {
+            Qt.callLater(page.focusWhenLoaded);
+        }
+    }
+
     GenreRailsView {
+        id: railsView
         connection: page.connection
         ownerPage: page
         accessibleName: page.title

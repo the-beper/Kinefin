@@ -251,6 +251,7 @@ class TestUiPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.opensWindowOfWidth(1000));
@@ -340,6 +341,7 @@ class TestUiPlayer : public UiTestCase {
         PlayerStub stub;
         stub.title = QStringLiteral("The Long Way Down to Abyss Station and Home");
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.opensWindowOfWidth(1000));
@@ -393,6 +395,7 @@ class TestUiPlayer : public UiTestCase {
         if (!withSubtitle)
             stub.subtitle.clear();
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.opensWindowOfWidth(1000));
@@ -985,6 +988,7 @@ class TestUiPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.opensWindowOfWidth(1000));
@@ -2140,8 +2144,12 @@ class TestUiPlayer : public UiTestCase {
         QTRY_VERIFY(popupRect(panel).height() > 0);
         QTRY_VERIFY2(popupProblem(panel, more, ui.window, true).isEmpty(),
                      qPrintable(popupProblem(panel, more, ui.window, true)));
-        // The page reaches out over the rail: the panel stands at the window's edge, not a rail's width short of it
-        QVERIFY2(qAbs(popupRect(panel).right() - ui.window->width()) <= 2,
+        // The page reaches out over the rail: the panel stands at the window's edge (at the edge of the safe area in the TV layout), not a rail's width short of it
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QVERIFY2(qAbs(popupRect(panel).right()
+                      - (ui.window->width() - metrics->property("safeInsetX").toReal()))
+                     <= 2,
                  qPrintable(QString::number(popupRect(panel).right())));
         for (const QString &row :
              {QStringLiteral("playerTimelineRow"), QStringLiteral("playerControlRow")})
@@ -5006,6 +5014,8 @@ class TestUiPlayer : public UiTestCase {
         QFETCH(QString, mode);
         PlayerStub stub;
         Ui ui(m_home->path());
+        if (mode == QLatin1String("pip"))
+            SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -5538,6 +5548,121 @@ class TestUiPlayer : public UiTestCase {
             QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("itemDetailsPage"));
             QTRY_VERIFY(shownMiniPlayer(ui));
             QVERIFY(QMetaObject::invokeMethod(root, "expandPlayer"));
+        }
+    }
+
+    // The TV layout offers no picture-in-picture, which is a small window over the desktop: the player has no button for it and entering it does nothing, while the mini player stays
+    void tvLayoutHasNoPictureInPicture()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QVERIFY(openPlayer(ui, stub));
+        QVERIFY(!ui.window->property("pictureInPictureAvailable").toBool());
+        // The top bar shows its other buttons, and none for picture-in-picture
+        const QQuickItem *back = ui.item(QStringLiteral("playerBackButton"));
+        QVERIFY(back);
+        QTRY_VERIFY(back->isVisible());
+        const QQuickItem *pictureInPicture =
+            ui.item(QStringLiteral("playerPictureInPictureButton"));
+        QVERIFY(!pictureInPicture || !pictureInPicture->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "enterPictureInPicture"));
+        // Longer than the mode takes to change
+        QTest::qWait(300);
+        QCOMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("full"));
+        QVERIFY(!ui.window->property("pipOpen").toBool());
+        QVERIFY(pictureInPictureWindow(ui) == nullptr);
+        QCOMPARE(ui.currentDetails()->objectName(), QStringLiteral("playerPage"));
+    }
+
+    // The bars of the player keep inside the safe area of the TV layout while the video fills the window
+    void tvPlayerBarsStayInsideTheSafeArea()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QTRY_VERIFY(metrics->property("safeInsetX").toInt() > 0
+                    && metrics->property("safeInsetY").toInt() > 0);
+        for (const char *name : {"playerTopBar", "playerBottomBar"}) {
+            QQuickItem *bar = Ui::itemIn(page, QLatin1String(name));
+            QVERIFY2(bar, name);
+            QTRY_VERIFY2(insideSafeArea(ui, bar), qPrintable(Ui::describe(bar)));
+        }
+        // The queue that More Actions opens stands inside it too, and above the bottom bar, which the safe area offsets
+        QObject *moreMenu = ui.popup(QStringLiteral("playerMoreMenu"));
+        QQuickItem *more = ui.item(QStringLiteral("playerMoreButton"));
+        QVERIFY(moreMenu && more);
+        ui.clickCenter(more);
+        QTRY_VERIFY(moreMenu->property("opened").toBool());
+        QObject *queueEntry = moreMenu->findChild<QObject *>(QStringLiteral("playerQueueItem"));
+        QVERIFY(queueEntry);
+        QVERIFY(QMetaObject::invokeMethod(queueEntry, "click"));
+        QObject *panel = ui.popup(QStringLiteral("nowPlayingPanel"));
+        QVERIFY(panel);
+        QTRY_VERIFY(panel->property("opened").toBool());
+        QTRY_VERIFY(popupRect(panel).height() > 0);
+        QQuickItem *content = panel->property("contentItem").value<QQuickItem *>();
+        QVERIFY(content && content->parentItem());
+        QTRY_VERIFY2(insideSafeArea(ui, content), qPrintable(Ui::describe(content)));
+        QTRY_VERIFY2(insideSafeArea(ui, content->parentItem()),
+                     qPrintable(Ui::describe(content->parentItem())));
+        QVERIFY(!overlaps(popupRect(panel), sceneRect(ui.item(QStringLiteral("playerBottomBar")))));
+        QVERIFY(Ui::closeMenu(panel));
+    }
+
+    // The pointer over a bar holds the bars wherever the safe area of the TV layout puts it: the lower part and the right end of the top bar, and the right end of the bottom bar, which the offsets of the osd move
+    void tvPointerOnTheBarsHoldsThem()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        QObject *timer = page->findChild<QObject *>(QStringLiteral("playerChromeTimer"));
+        QObject *release = page->findChild<QObject *>(QStringLiteral("playerChromeReleaseTimer"));
+        QQuickItem *osd = ui.item(QStringLiteral("playerOsd"));
+        QQuickItem *topBar = ui.item(QStringLiteral("playerTopBar"));
+        QQuickItem *bottomBar = ui.item(QStringLiteral("playerBottomBar"));
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(timer && release && osd && topBar && bottomBar && metrics);
+        QTRY_VERIFY(metrics->property("safeInsetX").toInt() > 0
+                    && metrics->property("safeInsetY").toInt() > 0);
+        timer->setProperty("interval", 300);
+        release->setProperty("interval", 200);
+        const QPoint onVideo(ui.window->width() / 2, ui.window->height() / 2);
+        // The bars are kept up while their places are read at rest (they slide in when they show): the edges of the panels, where the padding is and no control stands, at the places the offsets of the osd used to leave out
+        QVERIFY(page->setProperty("osdLocked", true));
+        QTRY_VERIFY(osd->isVisible() && insideSafeArea(ui, topBar)
+                    && insideSafeArea(ui, bottomBar));
+        const QRectF top = sceneRect(topBar);
+        const QRectF bottom = sceneRect(bottomBar);
+        QVERIFY(page->setProperty("osdLocked", false));
+        int nudge = 0;
+        for (const QPoint &on : {QPointF(top.center().x(), top.bottom() - 3).toPoint(),
+                                 QPointF(top.right() - 3, top.center().y()).toPoint(),
+                                 QPointF(bottom.right() - 3, bottom.center().y()).toPoint()}) {
+            // The bars go while the pointer rests on the video, and come back with a move of it
+            restPointerOnVideo(ui);
+            QTRY_VERIFY(!osd->isVisible());
+            QTest::mouseMove(ui.window, onVideo + QPoint(++nudge % 2 ? 3 : -3, 0));
+            QTRY_VERIFY(osd->isVisible());
+            QTest::mouseMove(ui.window, on);
+            // Longer than the time the bars stay without a hold
+            QTest::qWait(900);
+            QVERIFY2(osd->isVisible(), qPrintable(QStringLiteral("%1,%2").arg(on.x()).arg(on.y())));
         }
     }
 };

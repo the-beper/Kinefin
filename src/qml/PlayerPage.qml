@@ -25,7 +25,9 @@ Kirigami.Page {
     title: player?.title || KI18n.i18n("Now Playing")
     padding: 0
     // The page reaches up under the shell header and out over the sidebar, which stay in the layout (a resize of the page row during the slide would end Kirigami's slide) and fade out while this page is in front: the video, the bars and the overlays span the whole window, and the sizes below are the content item's (availableHeight, availableWidth)
-    topPadding: page.shell?.header?.visible ? -page.shell.header.height : 0
+    topPadding: (page.shell?.header?.visible ? -page.shell.header.height : 0) - (page.isShowing ? PageMetrics.safeInsetY : 0)
+    // The TV layout's safe area above and below the page row (Main.qml) is reached over as well: the video stays full-bleed and the bars keep inside it
+    bottomPadding: page.isShowing ? -PageMetrics.safeInsetY : 0
     // The reach over the sidebar is only while the page is the current one: a page that is leaving, or that waits above the current one, would show it as a strip of black at the edge of the window
     readonly property real reach: page.isShowing ? (page.shell?.sidebarWidth ?? 0) : 0
     leftPadding: page.mirrored ? 0 : -page.reach
@@ -122,7 +124,7 @@ Kirigami.Page {
     // What else keeps the bars up whatever the timer says: the lock, a pause, a cast, the pointer on a bar, a drag of the timeline
     readonly property bool barsHeld: osdLocked || page.player.paused || page.castActive || pointerOnBars || timeline.pressed
     // The pointer in the window over a panel of the bars or the margin around it, read from the one hover of the page: it follows every move and ends when the pointer leaves the window; one that has not moved since the bars last went does not count, as a parked pointer stays hovering under the blank cursor
-    readonly property bool pointerOnBars: pointer.moved && pointer.hovered && osd.visible && (page.overPanel(topRow, topBar) || page.overPanel(bottomBar, osd))
+    readonly property bool pointerOnBars: pointer.moved && pointer.hovered && osd.visible && (page.overPanel(topRow) || page.overPanel(bottomBar))
     // A hold shows the bars even when no local input did, and when it ends they go after a short wait, unless local input started the full time more recently
     onBarsHeldChanged: {
         if (barsHeld) {
@@ -137,12 +139,17 @@ Kirigami.Page {
     // The volume slider keeps the bars up only while the pointer is on it or on the speaker, or drags it: one opened by the keyboard or a long press goes with the bars
     readonly property bool volumeHeld: volumePopup.opened && (muteButton.hovered || volumeHover.hovered || volumeSlider.pressed)
 
-    // Whether the pointer is over `panel`, which stands in `holder`, or in the margin of the panels
-    function overPanel(panel, holder) {
+    // Whether the pointer is over `panel` or in the margin around it; the panel's place is the sum of the offsets of its parents up to the item the pointer's position is in (the margins of the osd in the TV layout among them), without the slide of the bars that mapToItem adds: nothing reads the place again when the slide ends, so a pointer that came onto a bar while it slid in would not count
+    function overPanel(panel) {
         const at = pointer.point.position;
         const margin = Kirigami.Units.largeSpacing;
-        const top = holder.y + panel.y;
-        return at.x >= panel.x - margin && at.x < panel.x + panel.width + margin && at.y >= top - margin && at.y < top + panel.height + margin;
+        let left = 0;
+        let top = 0;
+        for (let item = panel; item && item !== pointer.parent; item = item.parent) {
+            left += item.x;
+            top += item.y;
+        }
+        return at.x >= left - margin && at.x < left + panel.width + margin && at.y >= top - margin && at.y < top + panel.height + margin;
     }
     // The page keeps the keyboard: the controls of the bars take it only through Tab, so the keys work whatever was clicked
     function focusPrimary() { page.forceActiveFocus(Qt.TabFocusReason); }
@@ -707,7 +714,7 @@ Kirigami.Page {
         objectName: "playerGroupNotice"
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.topMargin: topBar.height + Kirigami.Units.largeSpacing
+        anchors.topMargin: topBar.height + Kirigami.Units.largeSpacing + PageMetrics.safeInsetY
         visible: noticeTimer.running
         color: "white"
         textFormat: Text.PlainText
@@ -817,6 +824,7 @@ Kirigami.Page {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: Kirigami.Units.largeSpacing
+        anchors.rightMargin: Kirigami.Units.largeSpacing + PageMetrics.safeInsetX
         anchors.bottomMargin: osd.bottomReach + Kirigami.Units.largeSpacing
         // The Up Next card takes its place over the credits; Cancel brings it back
         readonly property bool shown: page.player.skipLabel.length > 0 && !page.player.upNextShown
@@ -843,6 +851,7 @@ Kirigami.Page {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: Kirigami.Units.largeSpacing
+        anchors.rightMargin: Kirigami.Units.largeSpacing + PageMetrics.safeInsetX
         anchors.bottomMargin: osd.bottomReach + Kirigami.Units.largeSpacing
         enabled: page.player.clipSaving
         visible: page.player.clipSaving
@@ -893,6 +902,7 @@ Kirigami.Page {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: Kirigami.Units.largeSpacing
+        anchors.rightMargin: Kirigami.Units.largeSpacing + PageMetrics.safeInsetX
         anchors.bottomMargin: osd.bottomReach + Kirigami.Units.largeSpacing
         enabled: page.player.upNextShown
         opacity: page.player.upNextShown ? 1 : 0
@@ -1058,9 +1068,14 @@ Kirigami.Page {
         id: osd
         objectName: "playerOsd"
         anchors.fill: parent
+        // The bars keep inside the safe area of the TV layout (PageMetrics) while the video stays full-bleed
+        anchors.leftMargin: PageMetrics.safeInsetX
+        anchors.rightMargin: PageMetrics.safeInsetX
+        anchors.topMargin: PageMetrics.safeInsetY
+        anchors.bottomMargin: PageMetrics.safeInsetY
         readonly property bool wanted: page.showChrome || !page.player.active || page.menuOpen || page.volumeHeld || page.barsHeld
         // How far up from the bottom of the window the bottom panel reaches, its margin included: what else stands at the bottom stands above it
-        readonly property real bottomReach: bottomBar.height + Kirigami.Units.largeSpacing
+        readonly property real bottomReach: bottomBar.height + Kirigami.Units.largeSpacing + PageMetrics.safeInsetY
         enabled: wanted
         opacity: wanted ? 1 : 0
         // Visible as soon as it is wanted, so the Tab that wakes the bars finds their controls while they fade in
@@ -1169,6 +1184,7 @@ Kirigami.Page {
                 // The video in a window of its own; the mini player has no button here, it is an entry of More Actions and of the context menu, and Back leads to it as well
                 TopAction {
                     objectName: "playerPictureInPictureButton"
+                    visible: page.shell?.pictureInPictureAvailable ?? true
                     icon.name: "window-duplicate"
                     text: KI18n.i18nc("@action:button", "Picture-in-Picture")
                     enabled: !page.player.casting
@@ -1650,9 +1666,9 @@ Kirigami.Page {
         hdrOutput: page.shell?.hdrOutput ?? null
         anchors.left: parent.left
         anchors.top: parent.top
-        anchors.leftMargin: Kirigami.Units.largeSpacing
-        anchors.topMargin: osd.wanted ? topBar.height + Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing
-        width: Math.min(Kirigami.Units.gridUnit * 30, page.availableWidth - Kirigami.Units.largeSpacing * 2)
+        anchors.leftMargin: Kirigami.Units.largeSpacing + PageMetrics.safeInsetX
+        anchors.topMargin: (osd.wanted ? topBar.height + Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing) + PageMetrics.safeInsetY
+        width: Math.min(Kirigami.Units.gridUnit * 30, page.availableWidth - Kirigami.Units.largeSpacing * 2 - PageMetrics.safeInsetX * 2)
         maximumHeight: page.availableHeight - anchors.topMargin - osd.bottomReach
         Behavior on anchors.topMargin {
             NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
@@ -1955,11 +1971,11 @@ Kirigami.Page {
         objectName: "nowPlayingPanel"
         modal: false
         focus: true
-        // Where the bottom panel starts: the queue sits above it, since More Actions (a button of the panel) opens it and it must not cover that button
-        readonly property real controlsTop: bottomBar.y
+        // Where the bottom panel starts, in the coordinates of the popup (the content item's, where the osd is offset in the TV layout): the queue sits above it, since More Actions (a button of the panel) opens it and it must not cover that button
+        readonly property real controlsTop: osd.y + bottomBar.y
         width: Math.min(page.availableWidth, Kirigami.Units.gridUnit * 27)
         height: Math.max(0, Math.min(page.availableHeight * 0.75, Kirigami.Units.gridUnit * 32, controlsTop - Kirigami.Units.smallSpacing))
-        x: page.availableWidth - width
+        x: page.availableWidth - width - PageMetrics.safeInsetX
         y: controlsTop - Kirigami.Units.smallSpacing - height
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
         // Only the way out fades: an enter transition would hold `opened` back, which the page's Escape and hover rules read; the exit leaves the opacity at 0, so each show puts it back

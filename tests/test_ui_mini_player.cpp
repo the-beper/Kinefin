@@ -1094,6 +1094,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1147,6 +1148,7 @@ class TestUiMiniPlayer : public UiTestCase {
         QFETCH(QString, way);
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1199,6 +1201,7 @@ class TestUiMiniPlayer : public UiTestCase {
         QFETCH(QString, way);
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1234,6 +1237,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1289,6 +1293,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.positionTicks = 60 * 10000000LL;
         stub.canSeek = true;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1365,6 +1370,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.chapters = {playerChapter(QStringLiteral("Opening"), 0, QStringLiteral("00:00:00")),
                          playerChapter(QStringLiteral("Ending"), 1800, QStringLiteral("00:30:00"))};
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1520,6 +1526,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1561,6 +1568,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1607,6 +1615,7 @@ class TestUiMiniPlayer : public UiTestCase {
         PlayerStub stub;
         stub.videoAspect = 2.39;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1641,6 +1650,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1690,6 +1700,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1794,6 +1805,7 @@ class TestUiMiniPlayer : public UiTestCase {
         PlayerStub stub;
         stub.paused = false;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1832,6 +1844,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.canSeek = true;
         stub.durationTicks = 600 * 10000000LL;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1883,6 +1896,7 @@ class TestUiMiniPlayer : public UiTestCase {
         PlayerStub stub;
         stub.volume = 50;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -1946,6 +1960,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.canSeek = true;
         stub.durationTicks = 600 * 10000000LL;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         ui.server.displayPreferencesRawBody = QByteArrayLiteral(
             "{\"Id\":\"usersettings\",\"CustomPrefs\":{\"skipBackLength\":\"5000\","
@@ -1992,6 +2007,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.canSeek = true;
         stub.durationTicks = 600 * 10000000LL;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2052,6 +2068,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.durationTicks = 600 * 10000000LL;
         stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true)};
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2097,6 +2114,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.audioTracks = {subtitleTrack(1, QStringLiteral("English"), true),
                             subtitleTrack(2, QStringLiteral("Italian"), false)};
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2161,6 +2179,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2216,6 +2235,7 @@ class TestUiMiniPlayer : public UiTestCase {
         PlayerStub stub;
         stub.rate = 1.1;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2278,6 +2298,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true)};
         stub.audioTracks = {subtitleTrack(1, QStringLiteral("English"), true)};
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2347,6 +2368,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true)};
         stub.audioTracks = {subtitleTrack(1, QStringLiteral("English"), true)};
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2391,6 +2413,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.subtitleTracks = {subtitleTrack(3, QStringLiteral("English"), true)};
         stub.audioTracks = {subtitleTrack(1, QStringLiteral("English"), true)};
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2464,6 +2487,7 @@ class TestUiMiniPlayer : public UiTestCase {
         stub.chapters = {playerChapter(QStringLiteral("Opening"), 0, QStringLiteral("00:00")),
                          playerChapter(QStringLiteral("Ending"), 300, QStringLiteral("05:00"))};
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2493,6 +2517,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2514,6 +2539,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2532,6 +2558,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2550,6 +2577,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2576,6 +2604,7 @@ class TestUiMiniPlayer : public UiTestCase {
         QVERIFY(!surface.assign(&window));
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2590,6 +2619,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());
@@ -2608,6 +2638,7 @@ class TestUiMiniPlayer : public UiTestCase {
     {
         PlayerStub stub;
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "picture-in-picture is not offered in the TV layout");
         ui.serveMovie();
         QVERIFY(ui.load());
         QVERIFY(ui.signIn());

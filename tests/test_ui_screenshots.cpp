@@ -649,6 +649,59 @@ class TestUiScreenshots : public UiTestCase {
         QVERIFY(ui.reach(ConnectionController::NeedsLogin, QStringLiteral("loginPage")));
         shot(QStringLiteral("sign-in-fixed-name"));
     }
+
+    // KINEFIN_SHOTS=<directory inside the checkout>: the TV layout at 1280x720 (a 1080p screen at the TV's 150 % Interface Scale; KINEFIN_SHOTS_SCALE=1.5 makes the pixels of that screen where the platform honours QT_SCALE_FACTOR, which offscreen does not) with Home, a library, the details page and the player, and Home at 2560x1440 (a 4K screen); unset, it skips
+    void tvVisualTourWhenRequested()
+    {
+        const QString shots = qEnvironmentVariable("KINEFIN_SHOTS");
+        if (shots.isEmpty())
+            QSKIP("KINEFIN_SHOTS is not set");
+        QDir directory(shots);
+        QVERIFY(QDir().mkpath(directory.absolutePath()));
+        PlayerStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        ui.server.listingRawBody.insert(
+            QStringLiteral("NextUp"),
+            envelope(QJsonArray{fixtureObject(QStringLiteral("movie_item"))}));
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        int number = 0;
+        const auto shot = [&](const QString &name) {
+            QTest::qWait(400);
+            QTRY_VERIFY(!ui.railChanging());
+            const QImage image = ui.window->grabWindow();
+            QVERIFY2(!image.isNull(), qPrintable(name));
+            const QString file =
+                QStringLiteral("tv-%1-%2.png").arg(++number, 2, 10, QLatin1Char('0')).arg(name);
+            QVERIFY2(image.save(directory.filePath(file)), qPrintable(name));
+        };
+        QTRY_VERIFY(ui.item(QStringLiteral("homeRowList_0")) != nullptr);
+        shot(QStringLiteral("home"));
+        QVERIFY(ui.opensWindowOfWidth(2560, 1440));
+        shot(QStringLiteral("home-4k"));
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.openLibraryTile(kMovies));
+        QTRY_COMPARE(ui.controller.movies()->status(), Kinefin::LibraryItemsModel::Ready);
+        QTRY_VERIFY(libraryViewBuilt(ui));
+        shot(QStringLiteral("library"));
+        QQuickItem *card = nullptr;
+        QTRY_VERIFY((card = Ui::itemIn(ui.item(QStringLiteral("libraryPage")),
+                                       QStringLiteral("mediaCard_") + kMovieId))
+                    != nullptr);
+        ui.clickCenter(card);
+        QTRY_VERIFY(ui.item(QStringLiteral("itemDetailsPage")) != nullptr);
+        QTRY_VERIFY(ui.showsText(QStringLiteral("Cast and Crew")));
+        shot(QStringLiteral("details"));
+        stub.itemId = kMovieId;
+        stub.active = true;
+        QQuickItem *player = openPlayer(ui, stub);
+        QVERIFY(player);
+        player->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        shot(QStringLiteral("player"));
+    }
 };
 
 int main(int argc, char *argv[])
