@@ -475,6 +475,8 @@ class JellyfinClient final : public QObject {
     QString userName() const;
     // userName() as it is shown, see displayName(): each character that could reorder or hide text is U+FFFD, the white space is simplified
     QString userDisplayName() const;
+    // Whether the server has told the signed-in user's name as a string (the login reply, or `/Users/Me` after a restore), also when userName() is empty because the name is invalid
+    bool userNameKnown() const;
     QString userImageTag() const;
     // `Policy.IsAdministrator` of the signed-in user as the server last reported it (login reply, then `/Users/Me`); false when unknown, absent or not a bool, and unless authenticated (a restored session knows it only once verifySession() answers). A convenience for hiding entries: the server enforces the rights
     bool isAdministrator() const;
@@ -786,6 +788,7 @@ class JellyfinClient final : public QObject {
     QString m_userId;
     bool m_displayMissingEpisodes = false;
     QString m_userName;
+    bool m_userNameKnown = false;
     QString m_userImageTag;
     bool m_isAdministrator = false;
     bool m_canDownload = false;

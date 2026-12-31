@@ -187,7 +187,8 @@ Controls.ItemDelegate {
                 objectName: "userName"
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
+                // The middle goes, so that the tail telling two look-alike names apart stays
+                elide: Text.ElideMiddle
                 maximumLineCount: 1
                 textFormat: Text.PlainText
                 text: tile.name

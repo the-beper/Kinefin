@@ -1130,6 +1130,7 @@ void JellyfinClient::finishAuthentication(QNetworkReply *finished)
     m_token = token.toUtf8();
     m_userId = userId;
     m_userName = validUserName(user.value(QStringLiteral("Name")));
+    m_userNameKnown = user.value(QStringLiteral("Name")).isString();
     m_userImageTag = validUserImageTag(user.value(QStringLiteral("PrimaryImageTag")));
     m_isAdministrator = userIsAdministrator(user);
     m_canDownload = userCanDownload(user);
@@ -5125,6 +5126,8 @@ bool JellyfinClient::verifySession()
         const QString name = validUserName(me.value(QStringLiteral("Name")));
         if (!name.isEmpty())
             m_userName = name;
+        if (me.value(QStringLiteral("Name")).isString())
+            m_userNameKnown = true;
         m_userImageTag = validUserImageTag(me.value(QStringLiteral("PrimaryImageTag")));
         m_isAdministrator = userIsAdministrator(me);
         m_canDownload = userCanDownload(me);
@@ -5469,6 +5472,7 @@ void JellyfinClient::clearToken()
     m_token.clear();
     m_userId.clear();
     m_userName.clear();
+    m_userNameKnown = false;
     m_userImageTag.clear();
     m_isAdministrator = false;
     m_displayMissingEpisodes = false;
@@ -5592,6 +5596,10 @@ QString JellyfinClient::userName() const
 QString JellyfinClient::userDisplayName() const
 {
     return displayName(m_userName);
+}
+bool JellyfinClient::userNameKnown() const
+{
+    return m_userNameKnown;
 }
 QString JellyfinClient::userImageTag() const
 {

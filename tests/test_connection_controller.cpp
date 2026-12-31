@@ -3773,6 +3773,73 @@ class TestConnectionController : public QObject {
         QCOMPARE(shown(kAnna), QStringLiteral("Anna"));
     }
 
+    // A saved user whose name shows nothing keeps a tile of its own: a stand-in name, with the end of the id once there are two, whether the name was stored empty or as the server spells it (by an older version)
+    void savedUsersWhoseNamesShowNothingAreToldApartByTheirIds()
+    {
+        const QString selector = QString(QChar(0xfe0f));
+        const QString textSelector = QString(QChar(0xfe0e));
+        FakeJellyfin server;
+        QVERIFY(server.listen());
+        server.users = {{kAnna, "annatoken", selector, {}, false},
+                        {kBen, "bentoken", textSelector, {}, false}};
+        const auto shown = [](const ConnectionController &controller, const QString &userId) {
+            return userEntry(controller, userId).value(QStringLiteral("name")).toString();
+        };
+        {
+            auto controller = makeController();
+            controller->connectTo(address(server));
+            QVERIFY(waitForState(*controller, ConnectionController::NeedsLogin));
+            QVERIFY(signInUser(*controller, selector, 1));
+            QCOMPARE(shown(*controller, kAnna), QStringLiteral("Unknown user"));
+            // The signed-in account is named the same way
+            QCOMPARE(controller->currentUserName(), QStringLiteral("Unknown user"));
+            controller->addUser();
+            QVERIFY(signInUser(*controller, textSelector, 2));
+            QCOMPARE(shown(*controller, kAnna), QStringLiteral("Unknown user (a1a1)"));
+            QCOMPARE(shown(*controller, kBen), QStringLiteral("Unknown user (b3b3)"));
+        }
+        // Names stored as the server spells them, without a session: the page of one shows its label and sends its spelling
+        QList<Kinefin::ServerCredential> records = Kinefin::loadServerCredentials(kProfile);
+        QCOMPARE(records.size(), 2);
+        for (Kinefin::ServerCredential &record : records) {
+            record.username =
+                record.userId.compare(kAnna, Qt::CaseInsensitive) == 0 ? selector : textSelector;
+            record.remembered = false;
+        }
+        QVERIFY(Kinefin::saveServerCredentials(kProfile, records));
+        auto controller = makeController();
+        controller->start();
+        QTRY_COMPARE(controller->state(), ConnectionController::ChoosingUser);
+        QCOMPARE(shown(*controller, kAnna), QStringLiteral("Unknown user (a1a1)"));
+        QCOMPARE(shown(*controller, kBen), QStringLiteral("Unknown user (b3b3)"));
+        controller->chooseUser(kAnna);
+        QCOMPARE(controller->state(), ConnectionController::NeedsLogin);
+        QCOMPARE(controller->loginUserName(), selector);
+        QCOMPARE(controller->loginDisplayName(), QStringLiteral("Unknown user (a1a1)"));
+        QVERIFY(controller->loginNameFixed());
+    }
+
+    // A restored session names its account once the re-check answered, never with the stand-in of a name that shows nothing before it
+    void aRestoredSessionNamesItsAccountOnceTheReCheckAnswered()
+    {
+        FakeJellyfin server;
+        QVERIFY(server.listen());
+        auto controller = makeController();
+        QVERIFY(signInFixtureUser(*controller, server));
+        QCOMPARE(controller->currentUserName(), QStringLiteral("demo"));
+        QTRY_COMPARE(controller->users().size(), 1);
+        controller->cancel();
+        QVERIFY(controller->currentUserName().isEmpty());
+        QStringList names;
+        ConnectionController *self = controller.get();
+        QObject::connect(self, &ConnectionController::currentUserAccountChanged, self,
+                         [&names, self] { names.append(self->currentUserName()); });
+        controller->start();
+        QTRY_VERIFY(controller->state() == ConnectionController::Authenticated);
+        QTRY_COMPARE(controller->currentUserName(), QStringLiteral("demo"));
+        QVERIFY2(!names.contains(QStringLiteral("Unknown user")), qPrintable(names.join(u',')));
+    }
+
     // The tiles of the server's users are told apart the same way, among themselves, and a tile makes the sign-in of its account: the name sent is the account's own spelling, the one shown is the tile's, and a connection to a server ends it
     void publicTilesThatLookAlikeAreToldApartAndAChosenOneFixesTheSignIn()
     {

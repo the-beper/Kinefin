@@ -882,7 +882,8 @@ Kirigami.Dialog {
                                 }
                                 QQC2.Label {
                                     Layout.fillWidth: true
-                                    elide: Text.ElideRight
+                                    // The user's name comes last: the middle goes, so that the tail telling two look-alike names apart stays
+                                    elide: Text.ElideMiddle
                                     textFormat: Text.PlainText
                                     opacity: 0.7
                                     font: Kirigami.Theme.smallFont

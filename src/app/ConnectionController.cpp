@@ -2238,7 +2238,8 @@ QStringList ConnectionController::savedUserLabels(const QList<ServerCredential> 
     QStringList names;
     QStringList ids;
     for (const ServerCredential &entry : saved) {
-        names.append(entry.username);
+        // Each saved account stays a tile that can be told from the others: a name that shows nothing (stored empty, or only characters that draw nothing) gets a stand-in, and the ids tell several apart
+        names.append(displayName(entry.username).isEmpty() ? i18n("Unknown user") : entry.username);
         ids.append(entry.userId);
     }
     return distinctDisplayNames(names, ids);
@@ -2319,7 +2320,11 @@ void ConnectionController::refreshCurrentUserIsAdministrator()
         m_currentUserCanManageCollections = collections;
         Q_EMIT currentUserCanManageCollectionsChanged();
     }
-    const QString name = m_client.isAuthenticated() ? m_client.userDisplayName() : QString();
+    // A name the server told that shows nothing still names the account, as in the picker
+    const QString shown = m_client.userDisplayName();
+    const QString name = !m_client.isAuthenticated() || !m_client.userNameKnown() ? QString()
+                         : shown.isEmpty() ? i18n("Unknown user")
+                                           : shown;
     const bool canEditProfile = administrator || m_client.canEditProfile();
     const bool hasPassword = m_client.hasPassword();
     if (name != m_currentUserName || canEditProfile != m_currentUserCanEditProfile
@@ -2333,9 +2338,9 @@ void ConnectionController::refreshCurrentUserIsAdministrator()
 
 void ConnectionController::setLoginUserName(const QString &name, const QString &label, bool fixed)
 {
-    const QString shown = label.isEmpty() ? displayName(name) : label;
-    // Nothing to send without a name, so the page keeps its field
+    // Nothing to send without a name, so the page keeps its field and shows no label
     const bool known = fixed && !name.isEmpty();
+    const QString shown = name.isEmpty() ? QString() : label.isEmpty() ? displayName(name) : label;
     if (m_loginUserName == name && m_loginDisplayName == shown && m_loginNameFixed == known)
         return;
     m_loginUserName = name;

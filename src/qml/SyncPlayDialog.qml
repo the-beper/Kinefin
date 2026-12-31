@@ -260,7 +260,8 @@ Kirigami.Dialog {
                         required property string modelData
                         objectName: "syncPlayMember"
                         Layout.fillWidth: true
-                        elide: Text.ElideRight
+                        // The middle goes, so that the tail telling two look-alike names apart stays
+                        elide: Text.ElideMiddle
                         textFormat: Text.PlainText
                         text: modelData
                     }
