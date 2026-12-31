@@ -32,7 +32,9 @@ Item {
     visible: shown
     // The height of the row of the library page: the bars of the pages look alike
     implicitHeight: shown ? Math.max(row.implicitHeight, Kirigami.Units.gridUnit * 2.5) : 0
-    implicitWidth: row.implicitWidth + Kirigami.Units.largeSpacing * 2
+    // The room at the sides lines the row up with the page's content, the page margin, except in a Compact window, where it keeps to the floating navigation button
+    readonly property real sideRoom: PageMetrics.cornerNavigation ? Kirigami.Units.largeSpacing : PageMetrics.margin
+    implicitWidth: row.implicitWidth + sideRoom * 2
 
     Rectangle {
         objectName: "pageRowShadow"
@@ -62,8 +64,8 @@ Item {
             left: parent.left
             right: parent.right
             verticalCenter: parent.verticalCenter
-            leftMargin: Kirigami.Units.largeSpacing
-            rightMargin: Kirigami.Units.largeSpacing
+            leftMargin: bar.sideRoom
+            rightMargin: bar.sideRoom
         }
         spacing: Kirigami.Units.mediumSpacing
 

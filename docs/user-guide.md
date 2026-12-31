@@ -72,7 +72,7 @@
 
 ## What Kinefin is
 
-Kinefin is a native KDE Plasma client for Jellyfin media servers. The interface is built with Kirigami and the video is played by libmpv. It does not embed the Jellyfin web client. Its colors follow the color scheme of your desktop, unless you pick Light or Dark with **Color Scheme** in **Settings**, **General**.
+Kinefin is a native KDE Plasma client for Jellyfin media servers. The interface is built with Kirigami and the video is played by libmpv. It does not embed the Jellyfin web client. Its colors follow the color scheme of your desktop, unless you pick Light or Dark with **Color Scheme** in **Settings**, **General**. **Interface Density** in the same place (Compact, Default or Comfortable) sets how much room the pages leave around and between cards and sections, and the change applies at once. It is unrelated to a Compact window, which depends on the window width.
 
 It needs:
 

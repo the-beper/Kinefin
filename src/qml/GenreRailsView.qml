@@ -61,7 +61,7 @@ ListView {
     }
 
     model: view.rails
-    spacing: Kirigami.Units.largeSpacing
+    spacing: PageMetrics.sectionSpacing
     // The page margin under the bar, as at its sides: the rails scroll up to its line, but open clear of it
     topMargin: PageMetrics.margin
     clip: true
@@ -83,13 +83,13 @@ ListView {
     // A failed page of genres sits after the rails already loaded, where the user reached the end
     footer: Item {
         width: view.width
-        height: failure.visible ? failure.implicitHeight + Kirigami.Units.largeSpacing * 2 : 0
+        height: failure.visible ? failure.implicitHeight + PageMetrics.margin * 2 : 0
 
         MessageBox {
             id: failure
-            x: Kirigami.Units.largeSpacing
-            y: Kirigami.Units.largeSpacing
-            width: parent.width - Kirigami.Units.largeSpacing * 2
+            x: PageMetrics.margin
+            y: PageMetrics.margin
+            width: parent.width - PageMetrics.margin * 2
             visible: view.rails.status === GenreRailsModel.Failed
             type: Kirigami.MessageType.Error
             text: KI18n.i18n("Could not load the genres: check the connection to the server and try again")
@@ -148,7 +148,7 @@ ListView {
 
             Kirigami.Heading {
                 Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.largeSpacing
+                Layout.leftMargin: PageMetrics.margin
                 level: 2
                 // Genre names come from the server: plain text only
                 textFormat: Text.PlainText
@@ -204,7 +204,7 @@ ListView {
             listObjectName: "genreRailRow_" + row.index
             model: row.items
             cardHeight: row.cardHeight
-            edgeMargin: Kirigami.Units.largeSpacing
+            edgeMargin: PageMetrics.margin
             accessibleName: row.name
             pageFlickable: view
             externalVerticalNavigation: true

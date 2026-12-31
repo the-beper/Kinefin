@@ -94,7 +94,7 @@ Kirigami.ScrollablePage {
         MessageBox {
             objectName: "playlistsFailed"
             Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.notice === "failed"
             type: Kirigami.MessageType.Warning
             text: KI18n.i18n("The playlists could not be read again")
@@ -109,7 +109,7 @@ Kirigami.ScrollablePage {
         MessageBox {
             objectName: "playlistsCapped"
             Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.notice === "capped"
             text: KI18n.i18np("Showing the first %1 playlist of %2", "Showing the first %1 playlists of %2", page.playlists.list.count, page.playlists.total)
         }
@@ -128,8 +128,10 @@ Kirigami.ScrollablePage {
         // The page margin under the bar, as at its sides: the rows scroll up to its line, but open clear of it
         topMargin: PageMetrics.margin
 
-        // Poster tiles of about ten grid units, at least one to a row
-        readonly property real usableWidth: Math.max(0, width - leftMargin)
+        // The gap between two cards
+        readonly property real gutter: PageMetrics.gutter
+        // Poster tiles of about ten grid units, at least one to a row; the page margin shows at the right edge too, so the last card ends a gutter inside its cell
+        readonly property real usableWidth: Math.max(0, PageMetrics.widthWithScrollBar(page, width) - leftMargin - (PageMetrics.margin - gutter))
         readonly property int columns: Math.max(1, Math.floor(usableWidth / (Kirigami.Units.gridUnit * 10)))
 
         model: page.playlists.list
@@ -137,7 +139,7 @@ Kirigami.ScrollablePage {
         leftMargin: PageMetrics.margin
         cellWidth: Math.floor(usableWidth / columns)
         // A 2:3 poster inside the tile margins, then the name and the second line
-        cellHeight: Math.round((cellWidth - Kirigami.Units.largeSpacing - Kirigami.Units.smallSpacing * 2) * 1.5) + Kirigami.Units.gridUnit * 3.5 + Kirigami.Units.largeSpacing
+        cellHeight: Math.round((cellWidth - gutter - Kirigami.Units.smallSpacing * 2) * 1.5) + Kirigami.Units.gridUnit * 3.5 + gutter
         activeFocusOnTab: true
         keyNavigationEnabled: true
         currentIndex: 0
@@ -165,8 +167,8 @@ Kirigami.ScrollablePage {
             required property int episodeNumber
             required property string episodeTitle
 
-            width: grid.cellWidth - Kirigami.Units.largeSpacing
-            height: grid.cellHeight - Kirigami.Units.largeSpacing
+            width: grid.cellWidth - grid.gutter
+            height: grid.cellHeight - grid.gutter
             // The grid is the one tab stop, the arrow keys move inside it
             focusPolicy: Qt.NoFocus
             loaded: true

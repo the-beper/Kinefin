@@ -352,6 +352,8 @@ Controls.Popup {
                             cardHeight: row.cardHeight
                             accessibleName: row.title
                             pageFlickable: results
+                            // A popup, not a page: its gap does not follow the page density
+                            cardSpacing: Kirigami.Units.largeSpacing
                             delegate: row.people ? personCard : mediaCard
                         }
 

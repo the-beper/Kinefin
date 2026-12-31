@@ -3622,6 +3622,13 @@ class TestUiDetails : public UiTestCase {
         QVERIFY(ui.server.remoteImageRoutes.constFirst().contains("limit=24"));
         QQuickItem *tile = nullptr;
         QTRY_VERIFY((tile = ui.item(QStringLiteral("remoteImage_0"))) != nullptr);
+        // Once laid out the cells keep their width: sized on the bare view, they would make the page's scroll bar come and go, and reload every picture each time
+        QQuickItem *grid = ui.item(QStringLiteral("remoteImagesGrid"));
+        QVERIFY(grid);
+        QTest::qWait(300);
+        QSignalSpy cellWidths(grid, SIGNAL(cellWidthChanged()));
+        QTest::qWait(500);
+        QCOMPARE(cellWidths.count(), 0);
         // The fixture offers five pictures
         QVERIFY(ui.item(QStringLiteral("remoteImage_5")) == nullptr);
         // The selectors: the type asked for, and the providers that offer it

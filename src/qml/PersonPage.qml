@@ -65,8 +65,8 @@ Kirigami.ScrollablePage {
         // A series the person only has episodes in: how many (0 for any other card)
         required property int guestEpisodes
 
-        width: grid.cellWidth - Kirigami.Units.largeSpacing
-        height: grid.cellHeight - Kirigami.Units.largeSpacing
+        width: grid.cellWidth - grid.gutter
+        height: grid.cellHeight - grid.gutter
         // The grid is the one tab stop, the arrow keys move inside it
         focusPolicy: Qt.NoFocus
         landscape: true
@@ -107,7 +107,7 @@ Kirigami.ScrollablePage {
         }
 
         MessageBox {
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.model.status === PersonItemsModel.Failed
             type: Kirigami.MessageType.Error
             text: KI18n.i18n("Could not load this person’s media: check the connection to the server and try again")
@@ -121,7 +121,7 @@ Kirigami.ScrollablePage {
         }
 
         MessageBox {
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.model.pageError && page.model.status !== PersonItemsModel.Failed
             type: Kirigami.MessageType.Warning
             text: KI18n.i18n("Some items could not be loaded")
@@ -147,8 +147,10 @@ Kirigami.ScrollablePage {
         // The page margin under the bar, as at its sides: the rows scroll up to its line, but open clear of it
         topMargin: PageMetrics.margin
 
-        // Wide tiles of about fourteen grid units, like the Home row
-        readonly property real usableWidth: Math.max(0, width - leftMargin)
+        // The gap between two cards
+        readonly property real gutter: PageMetrics.gutter
+        // Wide tiles of about fourteen grid units, like the Home row; the page margin shows at the right edge too, so the last card ends a gutter inside its cell
+        readonly property real usableWidth: Math.max(0, PageMetrics.widthWithScrollBar(page, width) - leftMargin - (PageMetrics.margin - gutter))
         readonly property int columns: Math.max(1, Math.floor(usableWidth / (Kirigami.Units.gridUnit * 14)))
 
         model: page.model
@@ -156,7 +158,7 @@ Kirigami.ScrollablePage {
         leftMargin: PageMetrics.margin
         cellWidth: Math.floor(usableWidth / columns)
         // A 16:9 image inside the tile margins, then the name and the second line
-        cellHeight: Math.round((cellWidth - Kirigami.Units.largeSpacing - Kirigami.Units.smallSpacing * 2) * 9 / 16) + Kirigami.Units.gridUnit * 3.5 + Kirigami.Units.largeSpacing
+        cellHeight: Math.round((cellWidth - gutter - Kirigami.Units.smallSpacing * 2) * 9 / 16) + Kirigami.Units.gridUnit * 3.5 + gutter
         activeFocusOnTab: true
         keyNavigationEnabled: true
         currentIndex: 0

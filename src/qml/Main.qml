@@ -104,6 +104,7 @@ Kirigami.ApplicationWindow {
     // Whether a click on the video of the full player pauses or resumes
     property bool clickToPlayPause: settings.value("main", "clickToPlayPause")
     property string fullscreenOutput: settings.value("main", "forceFSScreen")
+    property string uiDensity: settings.value("main", "uiDensity")
     property bool newBadgeEnabled: settings.value("library", "newBadge")
     property bool cardGrowEnabled: settings.value("library", "cardGrow")
     property bool homeLibrariesEnabled: settings.value("library", "home.libraries")
@@ -198,7 +199,8 @@ Kirigami.ApplicationWindow {
         Accessible.ignored: window.playbackPageShowing
         width: PageMetrics.cornerButton
         height: PageMetrics.cornerButton
-        x: Application.layoutDirection === Qt.RightToLeft ? (parent?.width ?? 0) - width - PageMetrics.margin : PageMetrics.margin
+        // The same room from the edge as the rows of the bars (PageToolbar, the Library page), which keep the space for the button, whatever the density
+        x: Application.layoutDirection === Qt.RightToLeft ? (parent?.width ?? 0) - width - Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing
         y: Math.round((PageMetrics.barHeight - height) / 2)
         text: KI18n.i18nc("@action:button", "Open Navigation")
         icon.name: "application-menu"
@@ -218,6 +220,13 @@ Kirigami.ApplicationWindow {
         target: PageMetrics
         property: "cornerNavigation"
         value: window.cornerNavigation
+    }
+
+    // The density of the pages: the room around and between their parts (PageMetrics)
+    Binding {
+        target: PageMetrics
+        property: "density"
+        value: window.uiDensity
     }
 
     // Theme songs stop for a playback (paused, in the mini player or on a cast device too), a SyncPlay group, a minimized window and the end of the session
@@ -602,6 +611,7 @@ Kirigami.ApplicationWindow {
             if (key === "fullscreen")
                 window.startupWindowMode = "";
             window.fullscreenOutput = window.settings.value("main", "forceFSScreen");
+            window.uiDensity = window.settings.value("main", "uiDensity");
         }
         function onSaveFailed() {
             window.showPassiveNotification(KI18n.i18n("The settings could not be saved: check the free space and the permissions of the profile folder. Changes last until Kinefin closes"));

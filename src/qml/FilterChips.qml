@@ -22,8 +22,8 @@ Flow {
     property bool clearShown: true
 
     Layout.fillWidth: true
-    Layout.leftMargin: Kirigami.Units.largeSpacing
-    Layout.rightMargin: Kirigami.Units.largeSpacing
+    Layout.leftMargin: PageMetrics.margin
+    Layout.rightMargin: PageMetrics.margin
     Layout.topMargin: Kirigami.Units.smallSpacing
     visible: list !== null && (dialog.chips.length > 0 || resolving)
     spacing: Kirigami.Units.smallSpacing

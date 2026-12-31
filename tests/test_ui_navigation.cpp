@@ -220,18 +220,24 @@ class TestUiNavigation : public UiTestCase {
     void everyPageKeepsItsWidthRules_data()
     {
         QTest::addColumn<QString>("state");
+        QTest::addColumn<QString>("density");
         for (const QString &state :
              {QStringLiteral("home"), QStringLiteral("library"), QStringLiteral("details"),
               QStringLiteral("favorites"), QStringLiteral("favoritesSection"),
               QStringLiteral("preferences"), QStringLiteral("servers"), QStringLiteral("login"),
-              QStringLiteral("settings")})
-            QTest::addRow("%s", qPrintable(state)) << state;
+              QStringLiteral("settings")}) {
+            for (const QString &density : {QStringLiteral("compact"), QStringLiteral("default"),
+                                           QStringLiteral("comfortable")})
+                QTest::addRow("%s %s", qPrintable(state), qPrintable(density)) << state << density;
+        }
     }
 
     void everyPageKeepsItsWidthRules()
     {
         QFETCH(QString, state);
+        QFETCH(QString, density);
         Ui ui(m_home->path());
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiDensity"), density));
         QVERIFY(ui.load());
         QVERIFY2(buildState(ui, state), qPrintable(state));
         // One page built once and walked through the widths; Home, Servers and Sign In are judged for their layout only
@@ -243,6 +249,58 @@ class TestUiNavigation : public UiTestCase {
                 qPrintable(
                     QStringLiteral("%1 px: %2").arg(width).arg(problems.join(QLatin1Char('\n')))));
         }
+    }
+
+    // The room of the pages follows Interface Density as it is set, with no restart: the margin at the page edges and the gutter between the cards of a grid
+    void theDensitySettingChangesThePageRoomAtOnce()
+    {
+        Ui ui(m_home->path());
+        ui.server.generatedItemTotal = 30;
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        QQuickItem *grid = nullptr;
+        QTRY_VERIFY((grid = ui.item(QStringLiteral("libraryGrid"))) != nullptr);
+        const qreal unit = gridUnitOf(ui);
+        // The first card sits the page margin from the left edge of the grid: judged by its place in the grid, not by its drawn rectangle, which a raised card grows
+        const auto firstCardAt = [grid](qreal margin) {
+            const auto *card = grid->property("currentItem").value<QQuickItem *>();
+            return card && card->parentItem()
+                   && qAbs(grid->mapFromItem(card->parentItem(), QPointF(card->x(), card->y())).x()
+                           - margin)
+                          < 0.5;
+        };
+        // Default: the margin is a grid unit, as the padding of a Kirigami page, and the gap between two cards is smaller
+        QTRY_COMPARE(grid->property("leftMargin").toReal(), unit);
+        QTRY_COMPARE(grid->property("topMargin").toReal(), unit);
+        QTRY_VERIFY(firstCardAt(unit));
+        const qreal defaultGutter = grid->property("gutter").toReal();
+        QVERIFY(defaultGutter > 0 && defaultGutter < unit);
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiDensity"),
+                                     QStringLiteral("comfortable")));
+        QTRY_COMPARE(grid->property("leftMargin").toReal(), qreal(qRound(unit * 1.5)));
+        QCOMPARE(grid->property("topMargin").toReal(), qreal(qRound(unit * 1.5)));
+        QCOMPARE(grid->property("gutter").toReal(), unit);
+        QTRY_VERIFY(firstCardAt(qRound(unit * 1.5)));
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+
+        // Compact is the original look: one small room for the edge and for the gaps
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiDensity"),
+                                     QStringLiteral("compact")));
+        QTRY_VERIFY(grid->property("leftMargin").toReal() < defaultGutter);
+        QCOMPARE(grid->property("leftMargin").toReal(), grid->property("gutter").toReal());
+        QCOMPARE(grid->property("topMargin").toReal(), grid->property("gutter").toReal());
+        QVERIFY(grid->property("leftMargin").toReal() >= unit / 4);
+        QTRY_VERIFY(firstCardAt(grid->property("leftMargin").toReal()));
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+
+        // Back to the default
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiDensity"),
+                                     QStringLiteral("default")));
+        QTRY_COMPARE(grid->property("leftMargin").toReal(), unit);
+        QCOMPARE(grid->property("gutter").toReal(), defaultGutter);
+        QTRY_VERIFY(firstCardAt(unit));
     }
 
     void theGridTakesTheKeysWhenTheLibraryOpens()

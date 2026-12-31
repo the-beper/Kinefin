@@ -169,7 +169,7 @@ Kirigami.ScrollablePage {
             // Room under the bar, as the lists of the other pages leave
             Layout.topMargin: PageMetrics.margin
             Layout.leftMargin: PageMetrics.margin
-            Layout.rightMargin: Kirigami.Units.largeSpacing
+            Layout.rightMargin: PageMetrics.margin
             wrapMode: Text.Wrap
             opacity: 0.7
             textFormat: Text.PlainText
@@ -180,6 +180,8 @@ Kirigami.ScrollablePage {
             objectName: "remoteImagesItemName"
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.largeSpacing
+            Layout.leftMargin: PageMetrics.margin
+            Layout.rightMargin: PageMetrics.margin
             Layout.bottomMargin: 0
             visible: text.length > 0
             font.weight: Font.DemiBold
@@ -192,6 +194,8 @@ Kirigami.ScrollablePage {
         RowLayout {
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.largeSpacing
+            Layout.leftMargin: PageMetrics.margin
+            Layout.rightMargin: PageMetrics.margin
             spacing: Kirigami.Units.largeSpacing
             enabled: !page.downloading
 
@@ -241,8 +245,8 @@ Kirigami.ScrollablePage {
 
         Controls.CheckBox {
             objectName: "remoteImagesAllLanguages"
-            Layout.leftMargin: Kirigami.Units.largeSpacing
-            Layout.rightMargin: Kirigami.Units.largeSpacing
+            Layout.leftMargin: PageMetrics.margin
+            Layout.rightMargin: PageMetrics.margin
             enabled: !page.downloading
             text: KI18n.i18n("Include all languages")
             checked: page.offers.allLanguages
@@ -256,7 +260,7 @@ Kirigami.ScrollablePage {
 
         MessageBox {
             objectName: "remoteImagesError"
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.offers.status === RemoteImagesModel.Failed
             type: Kirigami.MessageType.Error
             text: KI18n.i18n("Could not load the images from the providers: check the connection to the server and try again")
@@ -271,7 +275,7 @@ Kirigami.ScrollablePage {
 
         MessageBox {
             objectName: "remoteImagesDownloadError"
-            Layout.margins: Kirigami.Units.largeSpacing
+            Layout.margins: PageMetrics.margin
             visible: page.offers.downloadState === RemoteImagesModel.DownloadFailed
             type: Kirigami.MessageType.Error
             text: page.downloadErrorText()
@@ -341,9 +345,10 @@ Kirigami.ScrollablePage {
             atStart: grid.atYBeginning
         }
 
-        readonly property real gutter: PageMetrics.margin
+        readonly property real gutter: PageMetrics.gutter
         readonly property real aspect: types.aspect(page.offers.imageType)
-        readonly property real usableWidth: Math.max(0, width - leftMargin)
+        // The page margin shows at the right edge too: the last card ends a gutter inside its cell
+        readonly property real usableWidth: Math.max(0, PageMetrics.widthWithScrollBar(page, width) - leftMargin - (PageMetrics.margin - gutter))
         readonly property int columns: Math.max(1, Math.floor(usableWidth / (Kirigami.Units.gridUnit * types.tileUnits(page.offers.imageType))))
 
         model: page.offers

@@ -24,7 +24,7 @@ Kirigami.ScrollablePage {
 
     title: KI18n.i18n("Home")
 
-    // The same margin on every side as the grids of the other pages: Kirigami's default is a grid unit
+    // The same margin on every side as the grids of the other pages
     padding: PageMetrics.margin
 
     // The scroll position, for the tab to come back as it was left
@@ -82,7 +82,7 @@ Kirigami.ScrollablePage {
 
     ColumnLayout {
         id: homeColumn
-        spacing: Kirigami.Units.largeSpacing
+        spacing: PageMetrics.sectionSpacing
 
         CornerStrip {}
 
@@ -124,69 +124,73 @@ Kirigami.ScrollablePage {
         }
 
         // The tiles follow the user's preferences (order and hidden libraries) and the Show on Home setting; the placeholder above is about the libraries themselves, so hiding every tile leaves the rows without it
-        Kirigami.Heading {
-            objectName: "homeLibrariesHeading"
-            visible: page.showLibraries
-            level: 2
-            text: KI18n.i18n("Libraries")
-        }
-
-        Flow {
-            id: librariesFlow
-            objectName: "homeLibraries"
+        ColumnLayout {
             Layout.fillWidth: true
             visible: page.showLibraries
             spacing: Kirigami.Units.largeSpacing
-            Repeater {
-                id: librariesRepeater
-                // No tile is built while the section is off, so no image is fetched for it
-                model: page.showLibraries ? page.connection.homeLibraries : []
-                delegate: LibraryTile {
-                    id: tile
-                    required property var modelData
-                    required property int index
-                    activeFocusOnTab: true
-                    onActiveFocusChanged: {
-                        if (activeFocus)
-                            Spatial.reveal(tile);
-                    }
-                    // A catch-all: the card's own control does not take the arrows for the tile; Up and Down leave for whatever lies above or below by screen position
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
-                                || event.key === Qt.Key_Space) {
-                            // A held key opens the library once
-                            if (!event.isAutoRepeat)
-                                tile.clicked();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Menu || (event.modifiers === Qt.ShiftModifier && event.key === Qt.Key_F10)) {
-                            tile.openMenu();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
-                            event.accepted = Spatial.move(tile, event.key);
-                        } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
-                            // A right-to-left Flow lays the tiles out from the right edge; a disabled tile is passed over
-                            const step = (event.key === Qt.Key_Right) === (librariesFlow.effectiveLayoutDirection === Qt.LeftToRight) ? 1 : -1;
-                            for (let i = index + step; i >= 0 && i < librariesRepeater.count; i += step) {
-                                const next = librariesRepeater.itemAt(i);
-                                if (next && next.visible && next.enabled) {
-                                    next.forceActiveFocus(step > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason);
-                                    event.accepted = true;
-                                    break;
+
+            Kirigami.Heading {
+                objectName: "homeLibrariesHeading"
+                level: 2
+                text: KI18n.i18n("Libraries")
+            }
+
+            Flow {
+                id: librariesFlow
+                objectName: "homeLibraries"
+                Layout.fillWidth: true
+                spacing: PageMetrics.gutter
+                Repeater {
+                    id: librariesRepeater
+                    // No tile is built while the section is off, so no image is fetched for it
+                    model: page.showLibraries ? page.connection.homeLibraries : []
+                    delegate: LibraryTile {
+                        id: tile
+                        required property var modelData
+                        required property int index
+                        activeFocusOnTab: true
+                        onActiveFocusChanged: {
+                            if (activeFocus)
+                                Spatial.reveal(tile);
+                        }
+                        // A catch-all: the card's own control does not take the arrows for the tile; Up and Down leave for whatever lies above or below by screen position
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+                                    || event.key === Qt.Key_Space) {
+                                // A held key opens the library once
+                                if (!event.isAutoRepeat)
+                                    tile.clicked();
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Menu || (event.modifiers === Qt.ShiftModifier && event.key === Qt.Key_F10)) {
+                                tile.openMenu();
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                                event.accepted = Spatial.move(tile, event.key);
+                            } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                                // A right-to-left Flow lays the tiles out from the right edge; a disabled tile is passed over
+                                const step = (event.key === Qt.Key_Right) === (librariesFlow.effectiveLayoutDirection === Qt.LeftToRight) ? 1 : -1;
+                                for (let i = index + step; i >= 0 && i < librariesRepeater.count; i += step) {
+                                    const next = librariesRepeater.itemAt(i);
+                                    if (next && next.visible && next.enabled) {
+                                        next.forceActiveFocus(step > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+                                        event.accepted = true;
+                                        break;
+                                    }
                                 }
                             }
                         }
-                    }
-                    // From the page's column, not from the Flow: a Flow child sized by the Flow's own width never settles under the software renderer
-                    width: Math.min(Kirigami.Units.gridUnit * 16, homeColumn.width)
-                    library: tile.modelData
-                    // A movies or TV shows library opens its tab on that library, the server's Playlists view the Playlists page; the other types open above Home
-                    onClicked: {
-                        if (tile.library.tab)
-                            page.shell.openTab(tile.library.tab, tile.library.id);
-                        else if (tile.library.collectionType === "playlists")
-                            page.shell.openPlaylists();
-                        else
-                            page.shell.openLibrary(tile.library.id, tile.library.name);
+                        // From the page's column, not from the Flow: a Flow child sized by the Flow's own width never settles under the software renderer
+                        width: Math.min(Kirigami.Units.gridUnit * 16, homeColumn.width)
+                        library: tile.modelData
+                        // A movies or TV shows library opens its tab on that library, the server's Playlists view the Playlists page; the other types open above Home
+                        onClicked: {
+                            if (tile.library.tab)
+                                page.shell.openTab(tile.library.tab, tile.library.id);
+                            else if (tile.library.collectionType === "playlists")
+                                page.shell.openPlaylists();
+                            else
+                                page.shell.openLibrary(tile.library.id, tile.library.name);
+                        }
                     }
                 }
             }
