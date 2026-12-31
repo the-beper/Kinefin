@@ -26,6 +26,7 @@
 #include <QUrlQuery>
 #include <QtTest>
 
+#include <algorithm>
 #include <functional>
 
 namespace {
@@ -6364,14 +6365,15 @@ class TestJellyfinClient : public QObject {
                                 QStringLiteral("Cleo")};
         QCOMPARE(Kinefin::nameDistinguishers(three, {kAliceId, kBobId, cleoId}), none(3));
         QCOMPARE(Kinefin::distinctDisplayNames(three, {kAliceId, kBobId, cleoId}), three);
-        // A character that shows something is not an invisible one, and a look-alike letter of another script is not compared
+        // A character that shows something is not an invisible one, and letters that do not look alike are not confused, in any script
         const QList<std::pair<QString, QString>> different{
             {QStringLiteral("Anna"), QStringLiteral("Anne")},
             {QStringLiteral("Anna Lee"), QStringLiteral("AnnaLee")},
             {QStringLiteral("Anna"), QString(QStringLiteral("Anna") + codePoint(0x2060))},
             {QStringLiteral("Anna"),
              QString(QStringLiteral("An") + codePoint(0x2060) + QStringLiteral("na"))},
-            {QStringLiteral("Anna"), QString(codePoint(0x0410) + QStringLiteral("nna"))}};
+            {QStringLiteral("Anna"), QString(codePoint(0x0414) + QStringLiteral("nna"))},
+            {QStringLiteral("Bill"), QStringLiteral("Biii")}};
         for (const auto &[first, second] : different) {
             QVERIFY2(Kinefin::nameDistinguishers(QStringList{first, second}, {kAliceId, kBobId})
                          == none(2),
@@ -6414,6 +6416,18 @@ class TestJellyfinClient : public QObject {
             << QString(QStringLiteral("Zo") + codePoint(0x00eb))
             << QString(QStringLiteral("Zoe") + codePoint(0x0308));
         QTest::newRow("white space") << QStringLiteral("Anna  Lee") << QStringLiteral("Anna\tLee");
+        QTest::newRow("Cyrillic capital A")
+            << QStringLiteral("Anna") << QString(codePoint(0x0410) + QStringLiteral("nna"));
+        QTest::newRow("Cyrillic small a")
+            << QStringLiteral("Anna") << QString(QStringLiteral("Ann") + codePoint(0x0430));
+        QTest::newRow("Greek capital alpha")
+            << QStringLiteral("Anna") << QString(codePoint(0x0391) + QStringLiteral("nna"));
+        QTest::newRow("Cyrillic letters in upper case")
+            << QStringLiteral("anna")
+            << QString(codePoint(0x0410) + QStringLiteral("NN") + codePoint(0x0410));
+        QTest::newRow("digit zero and letter O") << QStringLiteral("Leo") << QStringLiteral("Le0");
+        QTest::newRow("capital I and small l") << QStringLiteral("Bill") << QStringLiteral("BiII");
+        QTest::newRow("rn and m") << QStringLiteral("Kim") << QStringLiteral("Kirn");
     }
     // The tail is the end of the key (the user id, in lower case), and only the entries that look alike get one
     void nameDistinguishersTellApartNamesThatLookAlike()
@@ -6433,6 +6447,44 @@ class TestJellyfinClient : public QObject {
         // Another order of the list gives the same tails to the same users
         QCOMPARE(Kinefin::nameDistinguishers(QStringList{second, first}, {kBobId, kAliceId}),
                  (QStringList{QStringLiteral("bbb2"), QStringLiteral("aaa1")}));
+    }
+
+    // A name that looks like one entry by case and like another by its letters puts all three in one group, in any order of the list (so that two groups of several entries are joined too): "BILL" is "Bill" in capitals, and "BiII" looks like "Bill"
+    void nameDistinguishersJoinTheGroupsOfCaseAndLook()
+    {
+        const QString cleoId = QStringLiteral("ccccccccccccccccccccccccccccccc3");
+        const QStringList names{QStringLiteral("BILL"), QStringLiteral("Bill"),
+                                QStringLiteral("BiII")};
+        const QStringList keys{kAliceId, kBobId, cleoId};
+        const QStringList tails{QStringLiteral("aaa1"), QStringLiteral("bbb2"),
+                                QStringLiteral("ccc3")};
+        QList<qsizetype> order{0, 1, 2};
+        do {
+            QStringList orderedNames;
+            QStringList orderedKeys;
+            QStringList expected;
+            for (const qsizetype i : std::as_const(order)) {
+                orderedNames.append(names.at(i));
+                orderedKeys.append(keys.at(i));
+                expected.append(tails.at(i));
+            }
+            QCOMPARE(Kinefin::nameDistinguishers(orderedNames, orderedKeys), expected);
+        } while (std::next_permutation(order.begin(), order.end()));
+        // Without "Bill" the other two look different
+        QCOMPARE(
+            Kinefin::nameDistinguishers(QStringList{QStringLiteral("BILL"), QStringLiteral("BiII")},
+                                        {kAliceId, cleoId}),
+            (QStringList{QString(), QString()}));
+    }
+
+    // Keys whose ends look alike ("1" and "l", "mm" and "rnrn") would give tails that look alike: a key that is not hexadecimal gives way to its hash
+    void nameDistinguishersHashKeysThatAreNotHexadecimal()
+    {
+        const QStringList anna{QStringLiteral("Anna"), QStringLiteral("Anna")};
+        QCOMPARE(Kinefin::nameDistinguishers(anna, {QStringLiteral("1"), QStringLiteral("L")}),
+                 (QStringList{QStringLiteral("1"), hashTail(QStringLiteral("l"))}));
+        QCOMPARE(Kinefin::nameDistinguishers(anna, {QStringLiteral("mm"), QStringLiteral("rnrn")}),
+                 (QStringList{hashTail(QStringLiteral("mm")), hashTail(QStringLiteral("rnrn"))}));
     }
 
     // Entries with one key are one user, whatever their spelling: they need no tail, and an entry keeps the tail of its user
@@ -6549,6 +6601,15 @@ class TestJellyfinClient : public QObject {
                               QStringLiteral("Anna (9b9b)")}));
         QCOMPARE(QSet<QString>(reorderedLabels.cbegin(), reorderedLabels.cend()).size(),
                  reorderedLabels.size());
+        // A label that only looks like the real name is told apart too: in lower case, or with a Cyrillic "А"
+        const QStringList lookAlikes{QStringLiteral("anna (3F2A)"),
+                                     QString(codePoint(0x0410) + QStringLiteral("nna (3f2a)"))};
+        for (const QString &lookAlike : lookAlikes) {
+            const QStringList spelled{QStringLiteral("Anna"), QStringLiteral("Anna"), lookAlike};
+            QCOMPARE(Kinefin::distinctDisplayNames(spelled, {first, second, real}),
+                     (QStringList{QStringLiteral("Anna (13f2a)"), QStringLiteral("Anna (9b9b)"),
+                                  lookAlike + QStringLiteral(" (0001)")}));
+        }
         // The real name alone, with one "Anna": no look-alike, so no tail and no collision
         QCOMPARE(
             Kinefin::distinctDisplayNames(

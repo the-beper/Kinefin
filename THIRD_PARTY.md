@@ -21,6 +21,7 @@ The Flatpak runs on `org.kde.Platform` 6.12 from Flathub. These libraries come w
 | [Kirigami Addons](https://invent.kde.org/libraries/kirigami-addons) | The forms of the Settings page | LGPL, per file |
 | [OpenSSL 3](https://www.openssl.org) | TLS (as Qt Network's backend), and the signature and chain checks of Google Cast device authentication | Apache-2.0 |
 | [SDL 3](https://www.libsdl.org) | Gamepad input | Zlib |
+| [ICU](https://icu.unicode.org) | The confusable skeletons that tell look-alike user names apart | Unicode-3.0 |
 | [libsecret](https://gitlab.gnome.org/GNOME/libsecret) | The Secret portal client under QtKeychain | LGPL-2.1-or-later |
 
 FFmpeg and the other system libraries that mpv and Qt load also come from the runtime.

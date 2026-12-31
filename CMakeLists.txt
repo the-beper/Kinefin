@@ -20,6 +20,8 @@ include(KDECompilerSettings NO_POLICY_SCOPE)
 find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Widgets Quick Qml QuickControls2 DBus Network WebSockets)
 # libcrypto verifies the device authentication of Cast devices (CastDeviceAuth.cpp): Qt has no RSA signature API and checks chains against the process-wide CA list
 find_package(OpenSSL 3.5 REQUIRED COMPONENTS Crypto)
+# ICU's spoof checker gives the confusable skeletons of Unicode's UTS #39 that tell look-alike user names apart (src/api/DisplayName.cpp); Qt Core links ICU already
+find_package(ICU REQUIRED COMPONENTS uc i18n)
 find_package(KF6 6.24 REQUIRED COMPONENTS Config ColorScheme CoreAddons I18n DBusAddons WindowSystem Kirigami JobWidgets Notifications)
 find_package(Qt6Keychain 0.15 REQUIRED)
 # The QML modules the pages import (and the org.kde.desktop style the app selects) are not linked, so only this check tells a distribution or runtime that lacks one before the first start
@@ -216,7 +218,7 @@ target_include_directories(kinefin_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 qt_extract_metatypes(kinefin_core)
 target_compile_definitions(kinefin_core PRIVATE TRANSLATION_DOMAIN="kinefin")
 target_link_libraries(kinefin_core PUBLIC Qt6::Core Qt6::Gui Qt6::DBus Qt6::Network Qt6::WebSockets KF6::ConfigCore KF6::I18n)
-target_link_libraries(kinefin_core PRIVATE Qt6Keychain::Qt6Keychain KF6::ColorScheme)
+target_link_libraries(kinefin_core PRIVATE Qt6Keychain::Qt6Keychain KF6::ColorScheme ICU::i18n ICU::uc)
 
 add_library(kinefin_player STATIC
     src/player/BandwidthTest.cpp

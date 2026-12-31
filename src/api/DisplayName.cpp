@@ -9,7 +9,13 @@
 #include <QList>
 #include <QSet>
 
+#include <unicode/unistr.h>
+#include <unicode/uspoof.h>
+
 #include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <numeric>
 #include <string>
 #include <utility>
 
@@ -45,18 +51,82 @@ bool isInvisible(char32_t c)
            || in(0x1bca0, 0x1bca3) || in(0x1d173, 0x1d17a) || in(0xe0000, 0xe0fff);
 }
 
-// What two shown names must have in common to look the same: no character that draws nothing, then NFKC and case folding
-QString comparisonKey(const QString &shown)
+// ICU's checker of Unicode's confusables, opened once; null when ICU cannot load its data, and then letters that only look alike are not compared
+const USpoofChecker *spoofChecker()
+{
+    // The skeleton calls take a const checker and are thread-safe
+    static const icu::LocalUSpoofCheckerPointer checker([] {
+        UErrorCode status = U_ZERO_ERROR;
+        USpoofChecker *opened = uspoof_open(&status);
+        return U_SUCCESS(status) ? opened : nullptr;
+    }());
+    return checker.getAlias();
+}
+
+// The confusable skeleton of UTS #39: letters that look alike (a Latin and a Cyrillic "a", "0" and "O", "I" and "l", "m" and "rn") get the same one; the text itself when ICU fails
+QString skeleton(const QString &text)
+{
+    const USpoofChecker *checker = spoofChecker();
+    if (!checker || text.size() > std::numeric_limits<int32_t>::max())
+        return text;
+    const icu::UnicodeString source(false, reinterpret_cast<const UChar *>(text.utf16()),
+                                    static_cast<int32_t>(text.size()));
+    icu::UnicodeString result;
+    UErrorCode status = U_ZERO_ERROR;
+    uspoof_getSkeletonUnicodeString(checker, 0, source, result, &status);
+    if (U_FAILURE(status))
+        return text;
+    return QString(reinterpret_cast<const QChar *>(result.getBuffer()), result.length());
+}
+
+// Two shown names look the same when either form matches: without the characters that draw nothing, after NFKC and case folding, or the same through the confusable skeleton before the case folding. One form cannot hold both relations: "I" is the capital of "i" but looks like "l"
+std::pair<QString, QString> comparisonKeys(const QString &shown)
 {
     std::u32string visible;
     for (const char32_t c : shown.toStdU32String()) {
         if (!isInvisible(c))
             visible.push_back(c);
     }
-    return QString::fromStdU32String(visible)
-        .simplified()
-        .normalized(QString::NormalizationForm_KC)
-        .toCaseFolded();
+    const QString normalized =
+        QString::fromStdU32String(visible).simplified().normalized(QString::NormalizationForm_KC);
+    return {normalized.toCaseFolded(), skeleton(normalized).toCaseFolded()};
+}
+
+// The indexes of the texts that look the same, one list per group, linked through either form of comparisonKeys() (so "BILL", "Bill" and "BiII" are one group); an empty text is in no group
+QList<QList<qsizetype>> lookAlikeGroups(const QStringList &texts)
+{
+    const qsizetype count = texts.size();
+    QList<qsizetype> parent(count);
+    std::iota(parent.begin(), parent.end(), qsizetype(0));
+    const auto root = [&parent](qsizetype i) {
+        while (parent.at(i) != i) {
+            parent[i] = parent.at(parent.at(i));
+            i = parent.at(i);
+        }
+        return i;
+    };
+    const auto link = [&](QHash<QString, qsizetype> &firstWith, const QString &key, qsizetype i) {
+        const auto first = firstWith.constFind(key);
+        if (first == firstWith.cend())
+            firstWith.insert(key, i);
+        else
+            parent[root(i)] = root(first.value());
+    };
+    QHash<QString, qsizetype> firstWithCase;
+    QHash<QString, qsizetype> firstWithLook;
+    for (qsizetype i = 0; i < count; ++i) {
+        if (texts.at(i).isEmpty())
+            continue;
+        const auto [byCase, byLook] = comparisonKeys(texts.at(i));
+        link(firstWithCase, byCase, i);
+        link(firstWithLook, byLook, i);
+    }
+    QHash<qsizetype, QList<qsizetype>> groups;
+    for (qsizetype i = 0; i < count; ++i) {
+        if (!texts.at(i).isEmpty())
+            groups[root(i)].append(i);
+    }
+    return groups.values();
 }
 
 QString label(const QString &shown, const QString &tail)
@@ -96,15 +166,13 @@ QStringList nameDistinguishers(const QStringList &names, const QStringList &keys
 {
     const qsizetype count = names.size();
     QStringList shown;
-    QStringList looks;
     QStringList ids;
     for (qsizetype i = 0; i < count; ++i) {
         shown.append(displayName(names.at(i)));
-        looks.append(comparisonKey(shown.at(i)));
         const QString key = i < keys.size() ? keys.at(i).toLower() : QString();
-        // The tail is shown: a key that is not plain ASCII letters and digits (an id from a hostile server) gives way to its hash, and a missing one to the hash of the name
+        // The tail is shown: a key that is not plain hexadecimal like the Jellyfin ids (an id from a hostile server, or one whose letters look alike, such as "1" and "l") gives way to its hash, and a missing one to the hash of the name
         const bool plain = !key.isEmpty() && std::all_of(key.cbegin(), key.cend(), [](QChar c) {
-            return (c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'z');
+            return (c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f');
         });
         // The mark keeps a hashed id from ever equalling a plain one; the tail comes from the end, so it never shows
         ids.append(plain
@@ -123,12 +191,7 @@ QStringList nameDistinguishers(const QStringList &names, const QStringList &keys
     };
     // The length of each entry's tail, 0 for none
     QList<qsizetype> lengths(count, 0);
-    QHash<QString, QList<qsizetype>> groups;
-    for (qsizetype i = 0; i < count; ++i) {
-        if (!shown.at(i).isEmpty())
-            groups[looks.at(i)].append(i);
-    }
-    for (const QList<qsizetype> &group : std::as_const(groups)) {
+    for (const QList<qsizetype> &group : lookAlikeGroups(shown)) {
         const qsizetype users = usersOf(group).size();
         if (users < 2)
             continue;
@@ -150,15 +213,13 @@ QStringList nameDistinguishers(const QStringList &names, const QStringList &keys
     const auto tailOf = [&](qsizetype i) {
         return lengths.at(i) > 0 ? ids.at(i).right(lengths.at(i)) : QString();
     };
-    // A tail can make a label equal to another one (a user really named "Anna (3f2a)"): those entries get a longer tail, or their first
+    // A tail can make a label look like another one (a user really named "Anna (3f2a)", or "Аnna (3f2a)" with a Cyrillic "А"): those entries get a longer tail, or their first
     for (int round = 0; round < kMaxCollisionRounds; ++round) {
-        QHash<QString, QList<qsizetype>> labels;
-        for (qsizetype i = 0; i < count; ++i) {
-            if (!shown.at(i).isEmpty())
-                labels[label(shown.at(i), tailOf(i))].append(i);
-        }
+        QStringList labels;
+        for (qsizetype i = 0; i < count; ++i)
+            labels.append(shown.at(i).isEmpty() ? QString() : label(shown.at(i), tailOf(i)));
         bool lengthened = false;
-        for (const QList<qsizetype> &group : std::as_const(labels)) {
+        for (const QList<qsizetype> &group : lookAlikeGroups(labels)) {
             if (usersOf(group).size() < 2)
                 continue;
             for (const qsizetype i : group) {

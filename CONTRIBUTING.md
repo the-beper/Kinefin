@@ -81,6 +81,7 @@ The root `CMakeLists.txt` declares the minimum versions. The minimum image check
 | CMake | `cmake_minimum_required`, the minimum of KDE Frameworks itself | None: every job runs a newer CMake |
 | kirigami-addons, qqc2-desktop-style | `ecm_find_qmlmodule` in the root `CMakeLists.txt`: they are runtime QML modules, and a missing one fails the configuration; their oldest version is the one of the minimum image (kirigami-addons 1.11), which builds against it | The minimum image's (`minimum`) |
 | libmpv | Nothing: `pkg_check_modules` finds `mpv` with no version | The minimum image's and the build image's (`minimum`, `check`) |
+| ICU | Nothing: `find_package(ICU)` takes any version | The minimum image's (`minimum`) |
 
 The `appimage` job builds the newest Qt, KDE Frameworks and the rest that Arch ships, so no row above names it.
 

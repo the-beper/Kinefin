@@ -14,7 +14,7 @@ RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         ca-certificates gcc g++ cmake ninja-build pkgconf git ccache zstd gettext python3 locales \
         dbus-daemon dbus-session-bus-common \
-        libmpv-dev libsdl3-dev libssl-dev \
+        libmpv-dev libsdl3-dev libssl-dev libicu-dev \
         qt6-base-dev qt6-base-dev-tools qt6-base-private-dev \
         qt6-declarative-dev qt6-declarative-dev-tools qt6-declarative-private-dev \
         qt6-svg-dev qt6-svg-plugins qt6-websockets-dev \
