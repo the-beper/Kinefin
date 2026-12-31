@@ -4,6 +4,13 @@
 #include "UiHarness.h"
 
 namespace {
+// The point of the drag events: with Qt 6.12 their QPoint constructors warn as deprecated in favour of the QPointF ones, and the minimum Qt, 6.10, keeps QPoint
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+using DragPoint = QPointF;
+#else
+using DragPoint = QPoint;
+#endif
+
 // A press and a release of `key` as the window system sends them, with the scan code of the physical key and the flag of a held key
 void sendKey(QWindow *window, int key, Qt::KeyboardModifiers modifiers, quint32 scanCode,
              const QString &text, bool autoRepeat = false)
@@ -4539,7 +4546,7 @@ class TestUiPlayer : public UiTestCase {
         const auto drop = [&](const QList<QUrl> &urls) {
             QMimeData mime;
             mime.setUrls(urls);
-            const QPoint at(ui.window->width() / 2, ui.window->height() / 3);
+            const DragPoint at(ui.window->width() / 2, ui.window->height() / 3);
             QDragEnterEvent enter(at, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
             QCoreApplication::sendEvent(ui.window, &enter);
             QDropEvent dropped(at, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
@@ -4563,7 +4570,7 @@ class TestUiPlayer : public UiTestCase {
         // A drag that holds no file is not taken
         QMimeData text;
         text.setText(QStringLiteral("not a file"));
-        QDragEnterEvent plain(QPoint(100, 100), Qt::CopyAction, &text, Qt::LeftButton,
+        QDragEnterEvent plain(DragPoint(100, 100), Qt::CopyAction, &text, Qt::LeftButton,
                               Qt::NoModifier);
         QCoreApplication::sendEvent(ui.window, &plain);
         QVERIFY(!plain.isAccepted());

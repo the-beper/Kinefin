@@ -13,6 +13,7 @@
 #include <QLoggingCategory>
 #include <KConfig>
 #include <KConfigGroup>
+#include <kconfig_version.h>
 
 Q_LOGGING_CATEGORY(settingsLog, "kinefin.settings")
 
@@ -215,7 +216,12 @@ bool ClientSettings::store(const SettingDefinition &definition, const QVariant &
         else
             group.writeEntry(key, checked.toString());
         m_config->group(kGeneral).writeEntry(kVersion, kFormatVersion);
+        // sync() is deprecated from KConfig 6.33, which brings syncNow(); the minimum KF6 is older
+#if KCONFIG_VERSION >= QT_VERSION_CHECK(6, 33, 0)
+        saved = m_config->syncNow();
+#else
         saved = m_config->sync();
+#endif
     }
     if (saved)
         m_memory.remove(id);
