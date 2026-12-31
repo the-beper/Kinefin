@@ -87,6 +87,7 @@ struct ItemQuery {
     QString parentId;
     QString includeItemTypes; // comma-separated BaseItemKind tokens
     QString excludeItemTypes;
+    QString imageTypes; // comma-separated ImageType tokens: an item matches when it has one of them
     // comma-separated MediaType tokens: Video, Audio, Photo, Book (a playlist is listed by its own)
     QString mediaTypes;
     QStringList itemIds;

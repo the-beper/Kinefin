@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kinefin contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/BackdropScreensaver.h"
 #include "app/BlurHashImageProvider.h"
 #include "app/ColorSchemeSetting.h"
 #include "app/ConnectionController.h"
@@ -437,6 +438,13 @@ int main(int argc, char *argv[])
     inputFilter.setRemoteInput(&remoteInput);
     inputFilter.setTvLayout(tvLayout);
     qApp->installEventFilter(&inputFilter);
+    // Installed after the input filter, so it sees every event first: the input that ends the screensaver goes no further
+    Kinefin::BackdropScreensaver screensaver(connection.playbackClient(), settings);
+    qApp->installEventFilter(&screensaver);
+    // The keycodes of the socket, the gamepads and other sessions can move the focus with no key event for the filter to see
+    remoteInput.setInputGate([&screensaver](const QString &keycode, bool autoRepeat) {
+        return screensaver.consumesKeycode(keycode, autoRepeat);
+    });
     QObject::connect(&gamepad, &Kinefin::GamepadInput::keycodeRequested, &remoteInput,
                      [&remoteInput](const QString &keycode, bool autoRepeat) {
                          remoteInput.dispatchKeycode(keycode, autoRepeat);
@@ -473,6 +481,7 @@ int main(int argc, char *argv[])
          {QStringLiteral("player"), QVariant::fromValue(&player)},
          {QStringLiteral("syncPlay"), QVariant::fromValue(&syncPlay)},
          {QStringLiteral("themeMedia"), QVariant::fromValue(&themeMedia)},
+         {QStringLiteral("screensaver"), QVariant::fromValue(&screensaver)},
          {QStringLiteral("remoteInput"), QVariant::fromValue(&remoteInput)},
          {QStringLiteral("gamepad"), QVariant::fromValue(&gamepad)},
          {QStringLiteral("startupWindowMode"), windowMode},

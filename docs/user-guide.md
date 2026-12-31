@@ -49,6 +49,7 @@
   - [Work offline](#work-offline)
 - [Cast to another device](#cast-to-another-device)
 - [Search from KRunner](#search-from-krunner)
+- [Screensaver](#screensaver)
 - [Use the keyboard or a gamepad](#use-the-keyboard-or-a-gamepad)
   - [Keyboard](#keyboard)
   - [Gamepad (experimental)](#gamepad-experimental)
@@ -882,6 +883,19 @@ KRunner and the Plasma search fields built on it can find movies, series, episod
 To turn it on, enable the Kinefin plugin in **System Settings**, **Search**, **Plasma Search**. It is off by default.
 
 A query of 3 characters or more is sent to the server after a 300 ms pause. Return opens the item's details page, and **Play** or **Resume** sit on the row. Nothing is sent while Kinefin is closed or signed out, or when the server is on plain HTTP and not on this computer.
+
+## Screensaver
+
+Kinefin can cover its main window with the backdrops of random movies and series from your libraries while nobody uses it. It is off by default.
+
+To turn it on, set **Screensaver** to **Backdrop screensaver** in **Settings**, **General**. **Screensaver Time** is how long Kinefin has to be idle before it starts (3 minutes by default), and **Backdrop Screensaver Interval** is how long each backdrop stays (5 seconds by default). The settings are listed in the [settings reference](settings.md#general-main).
+
+Kinefin counts only input in its own windows (a key, a click, a touch, a pointer move, a wheel turn or a command from a remote or a gamepad), never what you do in other applications. The screensaver covers the whole window, dialogs included, and shows the title of each item. It starts only while you are signed in and online, and never while a video plays: a paused video, a failed one and one playing on a cast device do not hold it back. The time starts again when a video ends or pauses.
+
+The first input ends the screensaver and does nothing else, so a key that would open a menu or move the selection only wakes it up. The rest of that gesture does nothing either: the repeats of a held key, the second click of a double click, the second tap of a double tap and the rest of a wheel turn. It shows only items that have a backdrop. With no such item, or when the server does not answer, nothing shows, and Kinefin asks again after another idle time.
+
+> [!NOTE]
+> The screensaver does not keep the screen on. Set **Screensaver Time** shorter than the time after which your desktop turns the screen off or locks the session, or the desktop acts first and you never see it.
 
 ## Use the keyboard or a gamepad
 

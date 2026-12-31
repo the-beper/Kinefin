@@ -338,7 +338,7 @@ qt_add_resources(kinefin_cast "cast_roots"
 target_link_libraries(kinefin_player PUBLIC kinefin_cast)
 
 # The QML module lives in a static library of its own so that the UI tests can import it like the application does
-foreach(page Main PageMetrics PlayerPage OsdButton OsdBox OsdMetrics ChapterMarks AudioTracksMenu SubtitleTracksMenu SpeedMenu VolumeWheel MiniPlayer PictureInPictureWindow PlaybackInfoOverlay PlaybackText FactBadge ShellHeader ShellNavigation ShellSidebar AboutDialog ShortcutsDialog DialogTitleBar RemoteSessionsDialog SyncPlayDialog MediaInfoDialog CastDialog CastTargetRow HomePage LibraryTile LibraryActions LibraryMenu LibraryPage ResumeItemsPage PersonPage PersonSeriesEpisodesPage MediaCard CardMenu CardRow EpisodeRow ItemDetailsPage SearchPopup QueueDialog FilterDialog FilterChips GenreRailsView GenreRailsPage LibraryContent ItemListRow ItemRowGrid SelectionBar LoginPage ForgotPasswordDialog UserPickerPage UserTile MessageBox ServersPage SettingsPage QuickConnectDialog ProfilePictureDialog ChangePasswordDialog SettingRow UserPreferencesForm UserPreferencesSaveBar FavoritesPage FavoriteCard FavoritesBanners FavoritesSectionPage TopShadow MediaListRow PlaylistsPage PlaylistPage PlaylistDialogs PlaylistShareDialog AddToPlaylistDialog AddToCollectionDialog CollectionDialogs EditMetadataDialog RefreshMetadataDialog IdentifyDialog EditImagesPage RemoteImagesPage ImageTypes EditSubtitlesDialog PageToolbar CornerStrip PageBackButton FadeInOnShow FadeInImage PageTitle PlainToolTip ButtonHold LabelHold PopupPlacement ChoiceBox AutoScroll DownloadsPage DownloadRulesPage DownloadAllDialog RuleDialog SubtitleSearchDialog SavedFiltersDialog UploadSubtitleDialog PlainMenuItem)
+foreach(page Main PageMetrics PlayerPage OsdButton OsdBox OsdMetrics ChapterMarks AudioTracksMenu SubtitleTracksMenu SpeedMenu VolumeWheel MiniPlayer PictureInPictureWindow PlaybackInfoOverlay PlaybackText FactBadge ShellHeader ShellNavigation ShellSidebar AboutDialog ShortcutsDialog DialogTitleBar RemoteSessionsDialog SyncPlayDialog MediaInfoDialog CastDialog CastTargetRow HomePage LibraryTile LibraryActions LibraryMenu LibraryPage ResumeItemsPage PersonPage PersonSeriesEpisodesPage MediaCard CardMenu CardRow EpisodeRow ItemDetailsPage SearchPopup BackdropScreensaver QueueDialog FilterDialog FilterChips GenreRailsView GenreRailsPage LibraryContent ItemListRow ItemRowGrid SelectionBar LoginPage ForgotPasswordDialog UserPickerPage UserTile MessageBox ServersPage SettingsPage QuickConnectDialog ProfilePictureDialog ChangePasswordDialog SettingRow UserPreferencesForm UserPreferencesSaveBar FavoritesPage FavoriteCard FavoritesBanners FavoritesSectionPage TopShadow MediaListRow PlaylistsPage PlaylistPage PlaylistDialogs PlaylistShareDialog AddToPlaylistDialog AddToCollectionDialog CollectionDialogs EditMetadataDialog RefreshMetadataDialog IdentifyDialog EditImagesPage RemoteImagesPage ImageTypes EditSubtitlesDialog PageToolbar CornerStrip PageBackButton FadeInOnShow FadeInImage PageTitle PlainToolTip ButtonHold LabelHold PopupPlacement ChoiceBox AutoScroll DownloadsPage DownloadRulesPage DownloadAllDialog RuleDialog SubtitleSearchDialog SavedFiltersDialog UploadSubtitleDialog PlainMenuItem)
     set_source_files_properties(src/qml/${page}.qml PROPERTIES QT_RESOURCE_ALIAS ${page}.qml)
 endforeach()
 # The images the pages draw themselves, beside the QML files they belong to
@@ -423,6 +423,7 @@ qt_add_qml_module(kinefin_ui
         src/qml/EpisodeRow.qml
         src/qml/ItemDetailsPage.qml
         src/qml/SearchPopup.qml
+        src/qml/BackdropScreensaver.qml
         src/qml/QueueDialog.qml
         src/qml/DownloadsPage.qml
         src/qml/DownloadRulesPage.qml
@@ -461,6 +462,8 @@ qt_add_qml_module(kinefin_ui
         src/qml/icons/critic-fresh.svg
         src/qml/icons/critic-rotten.svg
     SOURCES
+        src/app/BackdropScreensaver.cpp
+        src/app/BackdropScreensaver.h
         src/app/ClientSettingsQml.h
         src/app/ConnectionController.cpp
         src/app/ConnectionController.h
@@ -693,6 +696,7 @@ if(BUILD_TESTING)
     kinefin_add_test(connection_controller SOURCE_DIR I18N LIBS kinefin_ui kinefin_core Qt6::Test Qt6::Gui Qt6::Qml KF6::I18n)
     kinefin_add_test(remote_commands LIBS kinefin_ui kinefin_core Qt6::Test)
     kinefin_add_test(home_rows_model SOURCE_DIR LIBS kinefin_core Qt6::Test Qt6::Network)
+    kinefin_add_test(backdrop_screensaver SOURCE_DIR OFFSCREEN LIBS kinefin_ui kinefin_core Qt6::Test Qt6::Gui Qt6::Quick Qt6::Network)
 
     # The UI tests, one executable per area on the shared harness tests/UiHarness.h (CONTRIBUTING.md, UI tests)
     set(ui_test_libs kinefin_ui kinefin_uiplugin kinefin_integration kinefin_core Qt6::Test Qt6::DBus Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Qml KF6::I18n KF6::I18nQml)

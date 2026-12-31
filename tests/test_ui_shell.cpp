@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Kinefin contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
-// UI tests of the shell: the rail, the drawer, the main menu, the header, tabs, Back and Escape and the search popup
+// UI tests of the shell: the rail, the drawer, the main menu, the header, tabs, Back and Escape, the search popup and the backdrop screensaver
 #include "UiHarness.h"
 
 namespace {
@@ -3885,6 +3885,162 @@ class TestUiShell : public UiTestCase {
         QTRY_VERIFY(ui.currentDetails()->objectName() != QLatin1String("homePage"));
         QTRY_VERIFY(!root->property("tabSwitching").toBool());
         QCOMPARE(row->property("opacity").toDouble(), 1.0);
+    }
+
+    // After the idle time the backdrop screensaver covers the window, an open popup included, with the item's title as plain text. The key that ends it acts on nothing: Escape closes no search popup under it, and "/", which opens one, opens none. A click and a move end it as well, and with the setting off nothing is asked
+    void theBackdropScreensaverCoversTheWindowAndInputEndsItWithoutActing()
+    {
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        ui.server.listingRawBody.insert(
+            QStringLiteral("Items"),
+            envelope(QJsonArray{
+                cardItem(
+                    kMovieId,
+                    {{QStringLiteral("Name"), QStringLiteral("<b>Backdrop</b> Movie")},
+                     {QStringLiteral("BackdropImageTags"), QJsonArray{QStringLiteral("abc123")}}}),
+                cardItem(kSeriesId, {{QStringLiteral("Name"), QStringLiteral("Second")},
+                                     {QStringLiteral("BackdropImageTags"),
+                                      QJsonArray{QStringLiteral("def456")}}})}));
+        auto *check =
+            ui.screensaver.findChild<QTimer *>(QStringLiteral("backdropScreensaverCheckTimer"));
+        QVERIFY(check);
+        check->setInterval(30);
+        ui.screensaver.setIdleLimitForTesting(200);
+        // A long interval keeps the first backdrop and its title on screen for the assertions
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"),
+                                     QStringLiteral("backdropScreensaverInterval"), 60));
+
+        // Off: a few idle times pass and nothing is asked
+        const int before = ui.screensaverRequests();
+        QTest::qWait(600);
+        QCOMPARE(ui.screensaverRequests(), before);
+        QVERIFY(!ui.screensaver.showing());
+
+        // On, with the search popup open: the screensaver comes over it
+        QVERIFY(ui.openSearchPopup());
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("screensaver"),
+                                     QStringLiteral("backdropscreensaver")));
+        QTRY_VERIFY(ui.screensaver.showing());
+        QObject *layer = ui.popup(QStringLiteral("backdropScreensaver"));
+        QVERIFY(layer);
+        QTRY_VERIFY(layer->property("opened").toBool());
+        QCOMPARE(ui.screensaverRequests(), before + 1);
+        QTRY_VERIFY(ui.screensaver.source().path().contains(kMovieId));
+        QQuickItem *title = nullptr;
+        QTRY_VERIFY((title = ui.item(QStringLiteral("backdropScreensaverTitle"))) != nullptr);
+        // The title comes with the picture it names
+        QTRY_COMPARE(title->property("text").toString(), QStringLiteral("<b>Backdrop</b> Movie"));
+        QCOMPARE(title->property("textFormat").toInt(), int(Qt::PlainText));
+        QTRY_VERIFY(ui.server.imageRequests > 0);
+        QVERIFY(ui.searchPopupOpen());
+
+        // Escape ends it and leaves the search popup alone; a second Escape is the popup's
+        ui.screensaver.setIdleLimitForTesting(600000);
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QVERIFY(!ui.screensaver.showing());
+        QTRY_VERIFY(!layer->property("visible").toBool());
+        QTest::qWait(100);
+        QVERIFY(ui.searchPopupOpen());
+        QVERIFY(ui.closeSearchPopup());
+
+        // "/" opens the search when nothing covers the window, and does nothing under the screensaver
+        ui.screensaver.setIdleLimitForTesting(200);
+        QTRY_VERIFY(ui.screensaver.showing());
+        ui.screensaver.setIdleLimitForTesting(600000);
+        QTest::keyClick(ui.window, Qt::Key_Slash, Qt::NoModifier, '/');
+        QVERIFY(!ui.screensaver.showing());
+        QTest::qWait(150);
+        const QObject *search = ui.searchPopup();
+        QVERIFY(search);
+        QVERIFY(!search->property("visible").toBool());
+        QTest::keyClick(ui.window, Qt::Key_Slash, Qt::NoModifier, '/');
+        QTRY_VERIFY(ui.searchPopupOpen());
+        QVERIFY(ui.closeSearchPopup());
+
+        // A click and a move
+        ui.screensaver.setIdleLimitForTesting(200);
+        QTRY_VERIFY(ui.screensaver.showing());
+        ui.screensaver.setIdleLimitForTesting(600000);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, QPoint(12, 12));
+        QVERIFY(!ui.screensaver.showing());
+        ui.screensaver.setIdleLimitForTesting(200);
+        QTRY_VERIFY(ui.screensaver.showing());
+        ui.screensaver.setIdleLimitForTesting(600000);
+        QTest::mouseMove(ui.window, QPoint(60, 70));
+        QVERIFY(!ui.screensaver.showing());
+
+        // Turned off while it shows, it goes
+        ui.screensaver.setIdleLimitForTesting(200);
+        QTRY_VERIFY(ui.screensaver.showing());
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("screensaver"),
+                                     QStringLiteral("none")));
+        QVERIFY(!ui.screensaver.showing());
+        QTRY_VERIFY(!layer->property("visible").toBool());
+    }
+
+    // It never covers a playback that runs, in whatever mode, a message of the player included: a paused one, a failed open and one on a cast device leave it free, and a playback that starts while it shows ends it
+    void theBackdropScreensaverNeverCoversAPlaybackThatRuns()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QVERIFY(openPlayer(ui, stub));
+        ui.server.listingRawBody.insert(
+            QStringLiteral("Items"),
+            envelope(QJsonArray{cardItem(kMovieId, {{QStringLiteral("BackdropImageTags"),
+                                                     QJsonArray{QStringLiteral("abc123")}}})}));
+        auto *check =
+            ui.screensaver.findChild<QTimer *>(QStringLiteral("backdropScreensaverCheckTimer"));
+        QVERIFY(check);
+        check->setInterval(30);
+        ui.screensaver.setIdleLimitForTesting(150);
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("screensaver"),
+                                     QStringLiteral("backdropscreensaver")));
+        const int before = ui.screensaverRequests();
+
+        // Playing: several idle times pass and nothing is asked
+        QTest::qWait(700);
+        QVERIFY(!ui.screensaver.showing());
+        QCOMPARE(ui.screensaverRequests(), before);
+
+        // Paused: it shows; playing again ends it, and it stays away
+        stub.paused = true;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(ui.screensaver.showing());
+        stub.paused = false;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!ui.screensaver.showing());
+        QTest::qWait(500);
+        QVERIFY(!ui.screensaver.showing());
+
+        // Playing on a cast device
+        stub.casting = true;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(ui.screensaver.showing());
+        stub.casting = false;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!ui.screensaver.showing());
+
+        // A message while the video plays on (a subtitle that could not be downloaded) leaves it blocked
+        const int asked = ui.screensaverRequests();
+        stub.errorText = QStringLiteral("The subtitle could not be downloaded");
+        Q_EMIT stub.changed();
+        QTest::qWait(500);
+        QVERIFY(!ui.screensaver.showing());
+        QCOMPARE(ui.screensaverRequests(), asked);
+
+        // A video that failed to open is no playback: the player is not active
+        stub.active = false;
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(ui.screensaver.showing());
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("screensaver"),
+                                     QStringLiteral("none")));
+        QVERIFY(!ui.screensaver.showing());
     }
 };
 
