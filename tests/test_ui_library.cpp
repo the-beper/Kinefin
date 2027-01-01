@@ -64,6 +64,38 @@ QString generatedId(int row)
 {
     return QStringLiteral("%1").arg(row + 1, 32, 16, QLatin1Char('0'));
 }
+
+// One press of a pad key as a remote or a pad sends it, the events it causes let run
+void padPress(RealKeys &keys, const char *keycode)
+{
+    keys.remote.dispatchKeycode(QString::fromLatin1(keycode));
+    QCoreApplication::processEvents();
+}
+
+// Whether `item` is `ancestor` or lies below it
+bool isWithin(const QQuickItem *ancestor, const QQuickItem *item)
+{
+    for (; item; item = item->parentItem()) {
+        if (item == ancestor)
+            return true;
+    }
+    return false;
+}
+
+// The text of a button without its mnemonic
+QString buttonText(const QQuickItem *button)
+{
+    return button->property("text").toString().remove(QLatin1Char('&'));
+}
+
+// Applies the open filter dialog the way the keys of the layout do: Return on the desktop, where the TV layout has its Apply button (Return switches the value there)
+bool applyFilterDialogByKey(Ui &ui)
+{
+    if (ui.tv())
+        return triggerAction(ui, QStringLiteral("filterApplyAction"));
+    QTest::keyClick(ui.window, Qt::Key_Return);
+    return true;
+}
 } // namespace
 
 class TestUiLibrary : public UiTestCase {
@@ -867,8 +899,49 @@ class TestUiLibrary : public UiTestCase {
         QQuickItem *second = ui.item(QStringLiteral("genreRailRow_1"));
         QVERIFY(second);
         QTRY_VERIFY(second->hasActiveFocus());
+        // Up stops at the rail's Show All button, then goes to the rail above
+        QTest::keyClick(ui.window, Qt::Key_Up);
+        QQuickItem *seeAll = nullptr;
+        QTRY_VERIFY((seeAll = ui.item(QStringLiteral("genreRailSeeAll_1"))) != nullptr);
+        QTRY_VERIFY(seeAll->hasActiveFocus());
         QTest::keyClick(ui.window, Qt::Key_Up);
         QTRY_VERIFY(first->hasActiveFocus());
+    }
+
+    // Tab from the stop before the rails of the Genres sub-tab reaches the first rail's Show All, then its cards, and Shift+Tab walks back the same way: the list, which a pad enters, adds no stop of its own. The desktop layout, where a keyboard has Tab
+    void tabAndShiftTabCrossTheFirstGenreRail()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Desktop);
+        ui.server.generatedGenreTotal = 3;
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        settleToolbar(ui);
+        setSubtabSetting(ui, QStringLiteral("movies.genres"), true);
+        QTRY_VERIFY(subtabButton(ui, QStringLiteral("genres")) != nullptr);
+        settleToolbar(ui);
+        QVERIFY(selectSubtab(ui, QStringLiteral("genres")));
+        QQuickItem *railList = nullptr;
+        QQuickItem *first = nullptr;
+        QQuickItem *seeAll = nullptr;
+        QTRY_VERIFY((railList = ui.item(QStringLiteral("genreRailsList"))) != nullptr);
+        QTRY_VERIFY((first = ui.item(QStringLiteral("genreRailRow_0"))) != nullptr);
+        QTRY_VERIFY(listBuilt(first));
+        QTRY_VERIFY((seeAll = ui.item(QStringLiteral("genreRailSeeAll_0"))) != nullptr
+                    && seeAll->isVisible());
+        settleToolbar(ui);
+        // The list has not had the keys yet
+        QQuickItem *before = railList->nextItemInFocusChain(false);
+        QVERIFY(before && before != railList && !railList->isAncestorOf(before));
+        before->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(before->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        QTRY_VERIFY(seeAll->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        QTRY_VERIFY(first->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Backtab, Qt::ShiftModifier);
+        QTRY_VERIFY(seeAll->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Backtab, Qt::ShiftModifier);
+        QTRY_VERIFY(before->hasActiveFocus());
     }
 
     void theFilterDialogOffersTheFacetsOfTheScope()
@@ -1378,7 +1451,7 @@ class TestUiLibrary : public UiTestCase {
 
         // Return applies from the facet list, and nothing was applied before
         QVERIFY(!movies->filtered());
-        QTest::keyClick(ui.window, Qt::Key_Return);
+        QVERIFY(applyFilterDialogByKey(ui));
         QTRY_VERIFY(!dialog->property("opened").toBool());
         QTRY_VERIFY(movies->filtered());
         QCOMPARE(movies->filterState().played, Kinefin::PlayedState::Played);
@@ -1388,7 +1461,7 @@ class TestUiLibrary : public UiTestCase {
         QTRY_VERIFY(facetList->hasActiveFocus());
         QTest::keyClick(ui.window, Qt::Key_Right);
         QTRY_VERIFY(list->hasActiveFocus());
-        QTest::keyClick(ui.window, Qt::Key_Return);
+        QVERIFY(applyFilterDialogByKey(ui));
         QTRY_VERIFY(!dialog->property("opened").toBool());
         QVERIFY(openFilterDialog(ui));
         QTRY_VERIFY(facetList->hasActiveFocus());
@@ -1840,7 +1913,7 @@ class TestUiLibrary : public UiTestCase {
         // Return in the list applies the dialog with the tag
         QTest::keyClick(ui.window, Qt::Key_Down);
         QTRY_VERIFY(tagList->hasActiveFocus());
-        QTest::keyClick(ui.window, Qt::Key_Return);
+        QVERIFY(applyFilterDialogByKey(ui));
         QTRY_VERIFY(!dialog->property("opened").toBool());
         QTRY_COMPARE(movies->filterState().tags, QStringList{QStringLiteral("restored-master")});
         QTRY_COMPARE(lastItemsQuery(ui).queryItemValue(QStringLiteral("tags")),
@@ -2619,8 +2692,11 @@ class TestUiLibrary : public UiTestCase {
         QCOMPARE(
             content->property("item").value<QObject *>()->property("accessibleName").toString(),
             title);
-        // No toolbar row above the page, and no label of the page that repeats the tab's name (the rail has its own)
-        QTRY_VERIFY(page->mapToScene(QPointF(0, 0)).y() <= ui.headerHeight() + 1);
+        // No toolbar row above the page, and no label of the page that repeats the tab's name (the rail has its own); the page row starts below the safe area in the TV layout
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        const qreal safeTop = metrics->property("safeInsetY").toReal();
+        QTRY_VERIFY(page->mapToScene(QPointF(0, 0)).y() <= ui.headerHeight() + safeTop + 1);
         for (const QQuickItem *label : ui.itemsWithText(title)) {
             if (label->isVisible() && !ui.shellHeader()->isAncestorOf(label)
                 && !ui.sidebar()->isAncestorOf(label))
@@ -3334,6 +3410,45 @@ class TestUiLibrary : public UiTestCase {
         }
     }
 
+    // The question of Group Versions starts on Cancel, so that a press of Select closes it and groups nothing
+    void groupVersionsAsksOnCancel()
+    {
+        Ui ui(m_home->path());
+        ui.server.administrator = true;
+        ui.server.generatedItemTotal = 10;
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QVERIFY(ui.clickTab(QStringLiteral("Movies")));
+        QQuickItem *page = nullptr;
+        QTRY_VERIFY((page = ui.currentDetails()) != nullptr
+                    && page->objectName() == QStringLiteral("libraryPage"));
+        auto *movies = ui.controller.movies();
+        QTRY_COMPARE(movies->rowCount(), 10);
+        RealKeys keys(ui);
+        QVERIFY(QMetaObject::invokeMethod(page, "startSelecting"));
+        QTRY_VERIFY(page->property("selecting").toBool());
+        QVERIFY(movies->toggleSelected(0));
+        QVERIFY(movies->toggleSelected(1));
+        QObject *group = page->findChild<QObject *>(QStringLiteral("selectionGroupVersions"));
+        QObject *dialog = page->findChild<QObject *>(QStringLiteral("groupVersionsDialog"));
+        QVERIFY(group && dialog);
+        QTRY_VERIFY(group->property("visible").toBool() && group->property("enabled").toBool());
+        QVERIFY(QMetaObject::invokeMethod(group, "trigger"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        const auto onCancel = [&ui] {
+            const QQuickItem *focus = ui.window->activeFocusItem();
+            return focus && focus->inherits("QQuickAbstractButton")
+                   && buttonText(focus) == QLatin1String("Cancel");
+        };
+        QTRY_VERIFY(onCancel());
+        padPress(keys, "select");
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QTest::qWait(300);
+        QVERIFY(ui.server.versionWrites.isEmpty());
+        QVERIFY(page->property("selecting").toBool());
+        QCOMPARE(movies->selectedCount(), 2);
+    }
+
     // Add to Playlist… in the toolbar's overflow menu opens the picker for the library the page shows; the notification says what went in: nothing new, the first videos of a library whose listing stopped short of its total, nothing from a library with no video, or a failure
     void aLibraryGoesIntoAPlaylistFromItsToolbar()
     {
@@ -3799,6 +3914,397 @@ class TestUiLibrary : public UiTestCase {
         };
         checkList(QStringLiteral("filterOptionsList"));
         checkList(QStringLiteral("filterFacetList"));
+    }
+
+    // The TV layout has a pad and nothing else: Select enters a facet and switches a value, Down past the last value reaches Clear, Apply and Cancel, and Up comes back
+    void theFilterDialogIsOperableWithAPad()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        RealKeys keys(ui);
+        auto *movies = ui.controller.movies();
+        QTRY_VERIFY(movies->filterOptions()->available());
+        QTRY_COMPARE(movies->filterOptions()->legacyStatus(), Kinefin::FilterOptionsModel::Ready);
+        QVERIFY(openFilterDialog(ui));
+        QObject *dialog = ui.popup(QStringLiteral("filterDialog"));
+        QQuickItem *facetList = ui.item(QStringLiteral("filterFacetList"));
+        QQuickItem *list = ui.item(QStringLiteral("filterOptionsList"));
+        QVERIFY(dialog && facetList && list);
+        QTRY_VERIFY(facetList->hasActiveFocus());
+        const auto played = [&] {
+            return dialog->property("draft").toMap().value(QStringLiteral("played")).toString();
+        };
+
+        // Select on a facet goes into its values, and on a value switches it: the dialog stays open and nothing is applied
+        padPress(keys, "select");
+        QTRY_VERIFY(list->hasActiveFocus());
+        padPress(keys, "select");
+        QTRY_COMPARE(played(), QStringLiteral("Played"));
+        QTest::qWait(50);
+        QVERIFY(dialog->property("opened").toBool());
+        QVERIFY(!movies->filtered());
+
+        // Down past the last value leaves the list for a button of the row at the foot, and Up comes back
+        const int rows = list->property("count").toInt();
+        QVERIFY(rows > 0);
+        for (int i = 0; i < rows; ++i)
+            padPress(keys, "down");
+        QQuickItem *button = ui.window->activeFocusItem();
+        QVERIFY(button && button->inherits("QQuickAbstractButton"));
+        padPress(keys, "up");
+        QTRY_COMPARE(padFocus(ui.window), list);
+
+        // Clear, Apply and Cancel are all within reach of the four arrows; the walk tries the list from its first row, as its first Up would leave the last one
+        QVERIFY(list->setProperty("currentIndex", 0));
+        QStringList texts;
+        QQuickItem *apply = nullptr;
+        for (QQuickItem *item : padReach(ui, keys.remote)) {
+            if (!item->inherits("QQuickAbstractButton"))
+                continue;
+            texts << buttonText(item);
+            if (buttonText(item) == QLatin1String("Apply"))
+                apply = item;
+        }
+        QVERIFY2(texts.contains(QStringLiteral("Clear")) && texts.contains(QStringLiteral("Apply"))
+                     && texts.contains(QStringLiteral("Cancel")),
+                 qPrintable(texts.join(QLatin1Char(','))));
+        QVERIFY(apply);
+        apply->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(apply->hasActiveFocus());
+        padPress(keys, "select");
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QTRY_VERIFY(movies->filtered());
+        QCOMPARE(movies->filterState().played, Kinefin::PlayedState::Played);
+    }
+
+    // In the Select mode the bar at the foot is out of the reach of a long list: Menu goes to it, Up comes back, Back leaves the mode; and the mode starts with the keys in the view
+    void aPadReachesTheSelectionBarAndLeavesTheSelectMode()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.server.generatedItemTotal = 200;
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QVERIFY(ui.openLibraryTile(kMovies));
+        QTRY_COMPARE(ui.controller.movies()->status(), Kinefin::LibraryItemsModel::Ready);
+        QTRY_VERIFY(libraryViewBuilt(ui));
+        RealKeys keys(ui);
+        QQuickItem *page = ui.item(QStringLiteral("libraryPage"));
+        QQuickItem *grid = nullptr;
+        QTRY_VERIFY((grid = ui.item(QStringLiteral("libraryGrid"))) != nullptr);
+        QTRY_VERIFY(grid->property("count").toInt() > 0);
+        QTRY_VERIFY(grid->hasActiveFocus());
+
+        // Select Items starts the mode from the overflow menu, which leaves the keys on its button: the view takes them
+        grid->setFocus(false);
+        QTRY_VERIFY(!grid->hasActiveFocus());
+        QObject *select = page->findChild<QObject *>(QStringLiteral("librarySelectAction"));
+        QVERIFY(select);
+        QVERIFY(QMetaObject::invokeMethod(select, "trigger"));
+        QTRY_VERIFY(page->property("selecting").toBool());
+        QTRY_VERIFY(grid->hasActiveFocus());
+        QQuickItem *bar = nullptr;
+        QTRY_VERIFY((bar = Ui::itemIn(page, QStringLiteral("selectionBar"))) != nullptr);
+        QTRY_VERIFY(bar->isVisible());
+
+        // Menu from the first card, with 200 of them under it
+        padPress(keys, "menu");
+        QTRY_VERIFY(isWithin(bar, ui.window->activeFocusItem()));
+        QVERIFY(ui.window->activeFocusItem() != bar);
+        padPress(keys, "up");
+        QTRY_COMPARE(padFocus(ui.window), grid);
+
+        // Back ends the mode and the page stays
+        padPress(keys, "back");
+        QTRY_VERIFY(!page->property("selecting").toBool());
+        QCOMPARE(ui.currentDetails(), page);
+    }
+
+    // The bar hides when the Select mode ends, with the keys on it when Select on Exit Selection Mode or Back on a button of the bar ended the mode: the list takes them back
+    void endingTheSelectModeFromItsBarGivesTheKeysToTheList()
+    {
+        Ui ui(m_home->path());
+        ui.server.generatedItemTotal = 30;
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QVERIFY(ui.openLibraryTile(kMovies));
+        QTRY_COMPARE(ui.controller.movies()->status(), Kinefin::LibraryItemsModel::Ready);
+        QTRY_VERIFY(libraryViewBuilt(ui));
+        RealKeys keys(ui);
+        QQuickItem *page = ui.item(QStringLiteral("libraryPage"));
+        QVERIFY(page);
+        QQuickItem *grid = nullptr;
+        QTRY_VERIFY((grid = ui.item(QStringLiteral("libraryGrid"))) != nullptr);
+        QTRY_VERIFY(grid->property("count").toInt() > 0);
+        for (const char *keycode : {"select", "back"}) {
+            QVERIFY(QMetaObject::invokeMethod(page, "startSelecting"));
+            QTRY_VERIFY(page->property("selecting").toBool());
+            QTRY_VERIFY(grid->hasActiveFocus());
+            QQuickItem *bar = nullptr;
+            QTRY_VERIFY((bar = Ui::itemIn(page, QStringLiteral("selectionBar"))) != nullptr
+                        && bar->isVisible());
+            QQuickItem *exit = Ui::itemIn(page, QStringLiteral("selectionExit"));
+            QVERIFY(exit);
+            exit->forceActiveFocus(Qt::TabFocusReason);
+            QTRY_VERIFY(exit->hasActiveFocus());
+            padPress(keys, keycode);
+            QTRY_VERIFY2(!page->property("selecting").toBool(), keycode);
+            QTRY_VERIFY2(grid->hasActiveFocus(), keycode);
+            QVERIFY(!bar->isVisible());
+        }
+    }
+
+    // A pad has no Home or Page Up: Back on a list that is scrolled returns it to its first row (the toolbar's Return to Top button is out of the reach of the arrows); the library is a root tab here, so Back at the start has nowhere to go
+    void backReturnsAScrolledLibraryToItsTopInTheTvLayout()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.server.generatedItemTotal = 200;
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QVERIFY(ui.openLibraryTile(kMovies));
+        QTRY_COMPARE(ui.controller.movies()->status(), Kinefin::LibraryItemsModel::Ready);
+        QTRY_VERIFY(libraryViewBuilt(ui));
+        RealKeys keys(ui);
+        const QQuickItem *page = ui.item(QStringLiteral("libraryPage"));
+        QQuickItem *content = ui.item(QStringLiteral("libraryContent"));
+        QQuickItem *grid = nullptr;
+        QTRY_VERIFY((grid = ui.item(QStringLiteral("libraryGrid"))) != nullptr);
+        QTRY_VERIFY(grid->property("count").toInt() > 0);
+        QTRY_VERIFY(grid->hasActiveFocus());
+        QVERIFY(content->property("atStart").toBool());
+
+        // Scrolled deep with the keys: the button of the toolbar is enabled and no arrow reaches it
+        for (int i = 0; i < 40; ++i)
+            padPress(keys, "down");
+        QTRY_VERIFY(!content->property("atStart").toBool());
+        padPress(keys, "back");
+        QTRY_VERIFY(content->property("atStart").toBool());
+        QTRY_COMPARE(grid->property("currentIndex").toInt(), 0);
+        QVERIFY(grid->hasActiveFocus());
+        QCOMPARE(ui.currentDetails(), page);
+    }
+
+    // The ring of the focused card shows from the start in the TV layout, which has no pointer to tell that the user is on the keys, and again after a new order; the desktop keeps it hidden until the first key
+    void theLibraryRingShowsFromTheStartInTheTvLayout_data()
+    {
+        QTest::addColumn<bool>("tv");
+        QTest::newRow("tv") << true;
+        QTest::newRow("desktop") << false;
+    }
+
+    void theLibraryRingShowsFromTheStartInTheTvLayout()
+    {
+        QFETCH(bool, tv);
+        Ui ui(m_home->path(),
+              tv ? Kinefin::InterfaceLayout::Tv : Kinefin::InterfaceLayout::Desktop);
+        ui.server.generatedItemTotal = 30;
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QVERIFY(ui.openLibraryTile(kMovies));
+        // A TV has no pointer: the tile was opened by a click, which ends the keyboard-driven state that the layout starts in
+        if (tv)
+            QVERIFY(ui.window->setProperty("keyboardDriven", true));
+        auto *movies = ui.controller.movies();
+        QTRY_COMPARE(movies->status(), Kinefin::LibraryItemsModel::Ready);
+        QTRY_VERIFY(libraryViewBuilt(ui));
+        QQuickItem *content = ui.item(QStringLiteral("libraryContent"));
+        QQuickItem *grid = nullptr;
+        QTRY_VERIFY((grid = ui.item(QStringLiteral("libraryGrid"))) != nullptr);
+        QTRY_VERIFY(grid->hasActiveFocus());
+        const auto currentCard = [&] {
+            return grid->property("currentItem").value<QQuickItem *>();
+        };
+        QTRY_VERIFY(currentCard() != nullptr);
+        QTest::qWait(50);
+        QCOMPARE(content->property("userMoved").toBool(), tv);
+        QCOMPARE(cardRingShown(currentCard()), tv);
+
+        // A new order starts from the first card, which is as it was before: the ring of the TV stays
+        QVERIFY(content->setProperty("userMoved", false));
+        movies->setSortBy(QStringLiteral("Runtime"));
+        QTRY_COMPARE(content->property("userMoved").toBool(), tv);
+        QTRY_COMPARE(movies->status(), Kinefin::LibraryItemsModel::Ready);
+        QTRY_VERIFY(currentCard() != nullptr);
+        QTRY_COMPARE(cardRingShown(currentCard()), tv);
+    }
+
+    // Remove and Clear Filters take their own button away: the keys go to the chip that took its place, and to the page when none is left, where a pad would otherwise be dead
+    void chipsKeepTheKeysForAPad()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        RealKeys keys(ui);
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        auto *movies = ui.controller.movies();
+        const QVariantMap filters{
+            {QStringLiteral("played"), QStringLiteral("Unplayed")},
+            {QStringLiteral("favorites"), true},
+            {QStringLiteral("features"), QStringList{QStringLiteral("Subtitles")}}};
+        movies->setFilterValues(filters);
+        QTRY_VERIFY(shownItem(ui, QStringLiteral("filterChip_2")) != nullptr);
+        QQuickItem *page = ui.item(QStringLiteral("libraryPage"));
+        QVERIFY(page);
+        const auto focusName = [&] {
+            const QQuickItem *focus = ui.window->activeFocusItem();
+            return focus ? focus->objectName() : QString();
+        };
+
+        QQuickItem *remove = nullptr;
+        QTRY_VERIFY((remove = shownItem(ui, QStringLiteral("filterChipRemove_1"))) != nullptr);
+        remove->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(remove->hasActiveFocus());
+        padPress(keys, "select");
+        QTRY_VERIFY(!movies->filterState().favorites);
+        // The chip that took the place of the one removed
+        QTRY_COMPARE(focusName(), QStringLiteral("filterChipRemove_1"));
+        padPress(keys, "select");
+        QTRY_VERIFY(!movies->filterState().features.testFlag(Kinefin::LibraryFeature::Subtitles));
+        QTRY_COMPARE(focusName(), QStringLiteral("filterChipRemove_0"));
+        // The last one: the bar goes, and the page has the keys
+        padPress(keys, "select");
+        QTRY_VERIFY(movies->filterState().isEmpty());
+        QTRY_VERIFY(!ui.item(QStringLiteral("filterChip_0")));
+        QQuickItem *grid = nullptr;
+        QTRY_VERIFY((grid = ui.item(QStringLiteral("libraryGrid"))) != nullptr);
+        QTRY_VERIFY(grid->hasActiveFocus());
+
+        // Clear Filters too
+        movies->setFilterValues(filters);
+        QQuickItem *clear = nullptr;
+        QTRY_VERIFY((clear = shownItem(ui, QStringLiteral("clearFiltersButton"))) != nullptr);
+        clear->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(clear->hasActiveFocus());
+        padPress(keys, "select");
+        QTRY_VERIFY(movies->filterState().isEmpty());
+        QTRY_VERIFY(grid->hasActiveFocus());
+        padPress(keys, "down");
+        QVERIFY(isWithin(page, ui.window->activeFocusItem()));
+    }
+
+    // The Rename and Delete buttons sit inside the rows of the list, which the arrows do not enter: Menu on a row offers both
+    void aPadRenamesAndDeletesASavedFilterFromItsMenu()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        RealKeys keys(ui);
+        auto *movies = ui.controller.movies();
+        QTRY_VERIFY(movies->filterOptions()->available());
+        QVERIFY(openFilterDialog(ui));
+        QVERIFY(toggleOption(ui, QStringLiteral("played"), QStringLiteral("Unplayed")));
+        QQuickItem *button = nullptr;
+        QTRY_VERIFY((button = shownItem(ui, QStringLiteral("filterSavedButton"))) != nullptr);
+        QObject *saved = ui.popup(QStringLiteral("savedFiltersDialog"));
+        QVERIFY(saved);
+        ui.clickCenter(button);
+        QTRY_VERIFY(saved->property("opened").toBool());
+        QQuickItem *name = ui.item(QStringLiteral("savedFilterName"));
+        QQuickItem *save = ui.item(QStringLiteral("savedFilterSave"));
+        QVERIFY(name && save);
+        QVERIFY(name->setProperty("text", QStringLiteral("Unseen")));
+        QTRY_VERIFY(save->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(save, "click"));
+        const auto sets = [&] { return ui.controller.savedFilters(QStringLiteral("movies")); };
+        QTRY_COMPARE(sets().size(), 1);
+        QQuickItem *list = ui.item(QStringLiteral("savedFiltersList"));
+        QTRY_VERIFY(ui.item(QStringLiteral("savedFilter_0")) != nullptr);
+        // The list rebuilds its row once more after the save, a frame later: a menu that hangs from the first row would close with it, so the row counts once it has held still
+        QPointer<QQuickItem> row;
+        int still = 0;
+        QTRY_VERIFY([&] {
+            QQuickItem *now = ui.item(QStringLiteral("savedFilter_0"));
+            still = now && now == row ? still + 1 : 0;
+            row = now;
+            return still >= 4;
+        }());
+        list->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(list->hasActiveFocus());
+
+        // Menu offers Rename: the name turns into a field that holds the keys
+        QObject *menu = ui.popup(QStringLiteral("savedFilterMenu"));
+        QVERIFY(menu);
+        padPress(keys, "menu");
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QObject *rename = ui.popup(QStringLiteral("savedFilterMenuRename"));
+        QVERIFY(rename && QMetaObject::invokeMethod(rename, "click"));
+        QQuickItem *field = nullptr;
+        QTRY_VERIFY((field = shownItem(ui, QStringLiteral("savedFilterRenameField"))) != nullptr);
+        QTRY_VERIFY(field->hasActiveFocus());
+        QVERIFY(field->setProperty("text", QStringLiteral("Seen")));
+        QVERIFY(QMetaObject::invokeMethod(field, "accepted"));
+        QTRY_COMPARE(sets().constFirst().toMap().value(QStringLiteral("name")).toString(),
+                     QStringLiteral("Seen"));
+        QTRY_VERIFY(!shownItem(ui, QStringLiteral("savedFilterRenameField")));
+        QTRY_VERIFY(!menu->property("visible").toBool());
+
+        // And Delete, which offers Undo
+        list->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(list->hasActiveFocus());
+        padPress(keys, "menu");
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QObject *remove = ui.popup(QStringLiteral("savedFilterMenuDelete"));
+        QVERIFY(remove && QMetaObject::invokeMethod(remove, "click"));
+        QTRY_VERIFY(sets().isEmpty());
+        QTRY_VERIFY(shownItem(ui, QStringLiteral("savedFiltersRemoved")) != nullptr);
+    }
+
+    // A control that a write turns off takes the keys with it (a Stop Sharing that is pressed is gone with its row): the dialog gives them back to its first control, which shows its ring from the start in the TV layout
+    void thePlaylistShareDialogKeepsTheKeysForAPad()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        const QString film = QStringLiteral("f3%1").arg(1, 30, 16, QLatin1Char('0'));
+        ui.server.itemsById.insert(
+            film, QJsonDocument(QJsonObject{{QStringLiteral("Id"), film},
+                                            {QStringLiteral("Name"), QStringLiteral("Film")},
+                                            {QStringLiteral("Type"), QStringLiteral("Movie")}})
+                      .toJson(QJsonDocument::Compact));
+        const QString mine = ui.server.seedPlaylist(QStringLiteral("Mine"), {film});
+        const QString editor = QStringLiteral("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2");
+        ui.server.playlistById(mine)->shares.append({editor, false});
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        RealKeys keys(ui);
+        QObject *root = ui.engine.rootObjects().constFirst();
+        QVERIFY(QMetaObject::invokeMethod(
+            root, "openPlaylist", Q_ARG(QVariant, mine),
+            Q_ARG(QVariant, QVariant::fromValue<QObject *>(ui.currentDetails())),
+            Q_ARG(QVariant, QString())));
+        QTRY_VERIFY(ui.currentDetails()->objectName() == QLatin1String("playlistPage"));
+        QObject *share =
+            ui.currentDetails()->findChild<QObject *>(QStringLiteral("sharePlaylistAction"));
+        QVERIFY(share);
+        QTRY_VERIFY(share->property("enabled").toBool());
+        QVERIFY(QMetaObject::invokeMethod(share, "trigger"));
+        QObject *dialog = ui.popup(QStringLiteral("playlistShareDialog"));
+        QTRY_VERIFY(dialog && dialog->property("opened").toBool());
+        QQuickItem *publicBox = nullptr;
+        QTRY_VERIFY((publicBox = ui.item(QStringLiteral("playlistSharePublic"))) != nullptr);
+        QQuickItem *stop = nullptr;
+        QTRY_VERIFY((stop = ui.item(QStringLiteral("playlistShareStop_0"))) && stop->isEnabled());
+        // Its first control has the keys and its ring before any key is pressed
+        QTRY_VERIFY(publicBox->hasActiveFocus());
+        QTRY_VERIFY(publicBox->property("visualFocus").toBool());
+
+        // Select on a switch: the answer comes back, and the keys are with the dialog again
+        padPress(keys, "select");
+        QTRY_VERIFY(ui.server.playlistById(mine)->openAccess);
+        QTRY_VERIFY(publicBox->isEnabled());
+        QTRY_VERIFY(publicBox->hasActiveFocus());
+
+        // Select on Stop Sharing: the rows were built again by the first answer, and the next one is built again without the share
+        QTRY_VERIFY((stop = ui.item(QStringLiteral("playlistShareStop_0"))) && stop->isEnabled());
+        stop->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(stop->hasActiveFocus());
+        padPress(keys, "select");
+        QTRY_VERIFY(ui.server.playlistById(mine)->shares.isEmpty());
+        QTRY_VERIFY(publicBox->isEnabled());
+        QTRY_VERIFY(publicBox->hasActiveFocus());
+        // An arrow moves on from there
+        padPress(keys, "down");
+        QTRY_VERIFY(!publicBox->hasActiveFocus());
+        QVERIFY(ui.window->activeFocusItem() != nullptr);
     }
 };
 

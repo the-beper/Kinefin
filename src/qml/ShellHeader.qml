@@ -43,8 +43,8 @@ Item {
         return signedIn && userId.length > 0 ? connection.users.find(user => user.id === userId) ?? null : null;
     }
 
-    // The height and the margins of the bars of the pages
-    implicitHeight: Math.max(rightCluster.implicitHeight + Kirigami.Units.smallSpacing * 2, Kirigami.Units.gridUnit * 2.5)
+    // The height and the margins of the bars of the pages, and the strip of the window a TV may crop above them, with the buttons below it
+    implicitHeight: Math.max(rightCluster.implicitHeight + Kirigami.Units.smallSpacing * 2, Kirigami.Units.gridUnit * 2.5) + PageMetrics.safeInsetY
 
     // Whether the server has Quick Connect on is asked when the session starts, so that the menu's entry is there at its first opening, and again each time the menu opens
     onSignedInChanged: {
@@ -107,8 +107,9 @@ Item {
         visible: settingsPage?.objectName === "settingsPage" && settingsPage.narrow && settingsPage.entryOpen
         z: 2
         anchors.left: parent.left
-        anchors.leftMargin: Kirigami.Units.largeSpacing
+        anchors.leftMargin: Kirigami.Units.largeSpacing + PageMetrics.safeInsetX
         anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: PageMetrics.safeInsetY / 2
         text: KI18n.i18nc("@action:button", "Back")
         icon.name: Application.layoutDirection === Qt.RightToLeft ? "go-next" : "go-previous"
         display: QQC2.AbstractButton.IconOnly
@@ -127,8 +128,9 @@ Item {
 
         anchors {
             right: parent.right
-            rightMargin: Kirigami.Units.largeSpacing
+            rightMargin: Kirigami.Units.largeSpacing + PageMetrics.safeInsetX
             verticalCenter: parent.verticalCenter
+            verticalCenterOffset: PageMetrics.safeInsetY / 2
         }
         spacing: Kirigami.Units.smallSpacing
 

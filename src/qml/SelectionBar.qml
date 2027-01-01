@@ -188,6 +188,8 @@ Controls.ToolBar {
 
         title: KI18n.i18n("Group Versions")
         standardButtons: Kirigami.Dialog.Cancel
+        // The question starts on its safe answer: a remote's Select must not group
+        onOpened: Qt.callLater(() => standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((bar.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
         customFooterActions: [
             Kirigami.Action {
                 objectName: "groupVersionsConfirm"

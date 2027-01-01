@@ -66,6 +66,9 @@ Kirigami.PromptDialog {
         type: Kirigami.MessageType.Information
         text: KI18n.i18n("These automatic downloads are paused: switch them on in the list of Automatic Downloads")
     }
+    // The keys start on the radio button of the kind the dialog shows
+    onOpened: Qt.callLater(() => (selectedKind === "season" && seasonAvailable ? ruleKindSeason : selectedKind === "newEpisodes" ? ruleKindNewEpisodes : ruleKindNextN).forceActiveFocus((form.host?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.OtherFocusReason))
+
     // A click breaks a radio button's own binding: the handler keeps them in step with the kind, also across reopenings
     onSelectedKindChanged: {
         ruleKindNextN.checked = selectedKind === "nextN";
@@ -74,6 +77,8 @@ Kirigami.PromptDialog {
     }
 
     Kirigami.FormLayout {
+        id: form
+        readonly property var host: Window.window
         Layout.fillWidth: true
 
         Controls.RadioButton {

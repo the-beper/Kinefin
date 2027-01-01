@@ -81,6 +81,21 @@ Kirigami.ScrollablePage {
             downloads.setSeriesRuleEnabled(rule.seriesId, false);
     }
 
+    // The row of a rule as the model holds it now, null once the rule is gone
+    function ruleOf(seriesId) {
+        for (let i = 0; i < ruleModel.count; ++i) {
+            if (ruleModel.get(i).seriesId === seriesId)
+                return ruleModel.get(i);
+        }
+        return null;
+    }
+
+    // The menu of the current row, at the row, for the keys: the pad has no way into the switch and the buttons of a row
+    function openRuleMenu(item, seriesId) {
+        ruleMenu.seriesId = seriesId;
+        ruleMenu.popup(item, Kirigami.Units.largeSpacing, item.height);
+    }
+
     function editRule(row) {
         ruleDialog.seriesId = row.seriesId;
         ruleDialog.seriesName = row.seriesName;
@@ -97,6 +112,55 @@ Kirigami.ScrollablePage {
         target: page.downloads
         function onRulesRevisionChanged() {
             page.syncRules();
+            // A rule that changed under an open menu leaves it stale
+            ruleMenu.close();
+        }
+    }
+
+    // The entries are the controls of a row, for the rule the menu was opened for
+    Controls.Menu {
+        id: ruleMenu
+        objectName: "downloadRuleMenu"
+
+        // A menu under a row stays out of the strips of the window a TV may crop; the desktop keeps the style's (0), which keeps the menu inside the window
+        leftMargin: PageMetrics.tv ? PageMetrics.safeInsetX : 0
+        rightMargin: PageMetrics.tv ? PageMetrics.safeInsetX : 0
+        topMargin: PageMetrics.tv ? PageMetrics.safeInsetY : 0
+        bottomMargin: PageMetrics.tv ? PageMetrics.safeInsetY : 0
+
+        property string seriesId
+        readonly property var rule: {
+            void page.downloads.rulesRevision;
+            return seriesId.length > 0 ? page.ruleOf(seriesId) : null;
+        }
+
+        Controls.MenuItem {
+            objectName: "downloadRuleMenuToggle"
+            readonly property bool running: ruleMenu.rule?.active ?? true
+            text: running ? KI18n.i18n("Pause") : KI18n.i18n("Resume")
+            icon.name: running ? "media-playback-pause" : "media-playback-start"
+            onTriggered: {
+                if (ruleMenu.rule)
+                    page.downloads.setSeriesRuleEnabled(ruleMenu.seriesId, !ruleMenu.rule.active);
+            }
+        }
+        Controls.MenuItem {
+            objectName: "downloadRuleMenuEdit"
+            text: KI18n.i18n("Edit Automatic Downloads…")
+            icon.name: "document-edit"
+            onTriggered: {
+                if (ruleMenu.rule)
+                    page.editRule(ruleMenu.rule);
+            }
+        }
+        Controls.MenuItem {
+            objectName: "downloadRuleMenuStop"
+            text: KI18n.i18n("Stop Automatic Downloads")
+            icon.name: "edit-delete-remove"
+            onTriggered: {
+                if (ruleMenu.rule)
+                    page.stopRule(ruleMenu.rule);
+            }
         }
     }
 
@@ -132,8 +196,12 @@ Kirigami.ScrollablePage {
         model: ruleModel
         activeFocusOnTab: true
         keyNavigationEnabled: true
-        // No row is current until the keyboard picks one: the list must not open with a full highlight
-        currentIndex: -1
+        // No row is current until the keyboard picks one: the list must not open with a full highlight. In the TV layout the first is current at once, as its ring shows from the start
+        currentIndex: PageMetrics.tv ? 0 : -1
+        onCountChanged: {
+            if (PageMetrics.tv && count > 0 && currentIndex < 0)
+                currentIndex = 0;
+        }
         Accessible.role: Accessible.List
         Accessible.name: page.title
 
@@ -148,6 +216,18 @@ Kirigami.ScrollablePage {
         Keys.onDeletePressed: {
             if (list.currentIndex >= 0)
                 page.stopRule(ruleModel.get(list.currentIndex));
+        }
+        Keys.onMenuPressed: openCurrentMenu()
+        Keys.onPressed: event => {
+            if (event.modifiers === Qt.ShiftModifier && event.key === Qt.Key_F10) {
+                openCurrentMenu();
+                event.accepted = true;
+            }
+        }
+        function openCurrentMenu() {
+            const item = list.currentItem as Controls.ItemDelegate;
+            if (item && list.currentIndex >= 0)
+                page.openRuleMenu(item, ruleModel.get(list.currentIndex).seriesId);
         }
 
         delegate: Controls.ItemDelegate {
@@ -168,6 +248,21 @@ Kirigami.ScrollablePage {
             // The style's row background reads this hint, not Kirigami.Theme.useAlternateBackgroundColor, and the row's index
             Kirigami.StyleHints.useAlternateBackgroundColor: true
             hoverEnabled: false
+            // The row's background reaches the edges, its content stays inside the safe area of a TV, which is wider than the style's padding
+            Binding {
+                target: row
+                property: "leftPadding"
+                value: PageMetrics.safeInsetX
+                when: PageMetrics.tv
+                restoreMode: Binding.RestoreBindingOrValue
+            }
+            Binding {
+                target: row
+                property: "rightPadding"
+                value: PageMetrics.safeInsetX
+                when: PageMetrics.tv
+                restoreMode: Binding.RestoreBindingOrValue
+            }
             Accessible.name: row.shownName
             Accessible.description: page.ruleSummary(row.kind, row.count, row.seasonNumber, row.active)
 

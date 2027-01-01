@@ -92,6 +92,9 @@ Kirigami.ScrollablePage {
                 return;
             }
         }
+        // Nothing to choose yet (loading, empty, no match): the page holds the keys, not the control the page was opened from
+        if (!page.shell?.focusIsIn(page))
+            page.forceActiveFocus();
     }
 
     // The scan ended: the first row takes the keys unless the user went elsewhere meanwhile (a row already focused)
@@ -276,12 +279,18 @@ Kirigami.ScrollablePage {
                     }
 
                     Controls.Button {
+                        id: seeAllButton
                         objectName: "favoritesSeeAll_" + row.type
                         visible: items.total > page.rowLimit
                         text: KI18n.i18n("Show All")
                         icon.name: "go-next"
                         Accessible.name: KI18n.i18n("Show All in %1", row.title)
                         onClicked: page.shell.openFavoritesSection(row.type, row.title, page)
+                        // Up keeps the geometry move to what lies above the row
+                        Keys.onDownPressed: event => {
+                            cardRow.focusList(Qt.TabFocusReason);
+                            event.accepted = true;
+                        }
                     }
                 }
 
@@ -292,6 +301,7 @@ Kirigami.ScrollablePage {
                     cardHeight: row.cardHeight
                     accessibleName: row.title
                     pageFlickable: page.flickable
+                    headerButton: seeAllButton
 
                     delegate: FavoriteCard {
                         width: row.cardWidth

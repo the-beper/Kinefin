@@ -26,8 +26,9 @@ Kirigami.Dialog {
     property bool confirmingRemove: false
     // The question disables the two buttons: the keyboard goes to the question, and back to Remove Picture… after the answer
     onConfirmingRemoveChanged: {
+        confirmFocusTries = 0;
         if (confirmingRemove)
-            removeConfirm.forceActiveFocus(Qt.TabFocusReason);
+            focusConfirm();
         else if (removePictureButton.visible && opened)
             removePictureButton.forceActiveFocus(Qt.TabFocusReason);
     }
@@ -39,6 +40,41 @@ Kirigami.Dialog {
             pictureWrite = "upload";
         else
             pictureError = KI18n.i18n("Choose a JPEG, PNG, or WebP image of at most 20 MiB");
+    }
+
+    // The box is no control and its buttons lie inside it, where a pad never looks: Cancel takes the focus. The action bar of the box builds its buttons a frame after the box shows, so the focus waits a few frames for Cancel, then takes the last control of the box (the overflow button when Cancel went into its menu)
+    function focusConfirm() {
+        if (!confirmingRemove)
+            return;
+        const reason = (content.host?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.OtherFocusReason;
+        let last = null;
+        let item = removeConfirm.nextItemInFocusChain();
+        for (let step = 0; item && step < 8; ++step, item = item.nextItemInFocusChain()) {
+            if ((item as T.AbstractButton)?.action === cancelConfirmAction) {
+                confirmFocusTries = 0;
+                item.forceActiveFocus(reason);
+                return;
+            }
+            let inside = false;
+            for (let ancestor = item; ancestor && !inside; ancestor = ancestor.parent)
+                inside = ancestor === removeConfirm;
+            if (!inside)
+                break;
+            last = item;
+        }
+        if (confirmFocusTries++ < 30) {
+            confirmFocusTimer.restart();
+            return;
+        }
+        confirmFocusTries = 0;
+        (last ?? removeConfirm).forceActiveFocus(reason);
+    }
+
+    property int confirmFocusTries: 0
+    Timer {
+        id: confirmFocusTimer
+        interval: 16
+        onTriggered: dialog.focusConfirm()
     }
 
     function removePicture() {
@@ -69,10 +105,17 @@ Kirigami.Dialog {
         confirmingRemove = false;
         pictureError = "";
     }
+    onOpened: choosePictureButton.forceActiveFocus((content.host?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason)
     onBusyChanged: {
         const closeButton = standardButton(Kirigami.Dialog.Close);
         if (closeButton)
             closeButton.enabled = !busy;
+        // The buttons were disabled with the write, and the one that had the focus took it along (after a removal Remove Picture… is gone as well)
+        if (!busy)
+            Qt.callLater(() => {
+                if (dialog.opened)
+                    choosePictureButton.forceActiveFocus(Qt.TabFocusReason);
+            });
     }
 
     Connections {
@@ -96,6 +139,8 @@ Kirigami.Dialog {
 
     // The padding of a PromptDialog's content
     Kirigami.Padding {
+        id: content
+        readonly property var host: Window.window
         padding: Kirigami.Units.largeSpacing
         bottomPadding: (dialog.footer as T.Control)?.padding === 0 ? Kirigami.Units.largeSpacing : 0
 
@@ -137,6 +182,7 @@ Kirigami.Dialog {
                 spacing: Kirigami.Units.smallSpacing
 
                 QQC2.Button {
+                    id: choosePictureButton
                     objectName: "profileChoosePicture"
                     Layout.fillWidth: true
                     text: KI18n.i18n("Choose Picture…")
@@ -174,6 +220,7 @@ Kirigami.Dialog {
                         onTriggered: dialog.removePicture()
                     },
                     Kirigami.Action {
+                        id: cancelConfirmAction
                         objectName: "cancelRemovePicture"
                         text: KI18n.i18nc("@action:button", "Cancel")
                         icon.name: "dialog-cancel"

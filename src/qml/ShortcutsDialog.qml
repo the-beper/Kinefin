@@ -58,13 +58,13 @@ Kirigami.Dialog {
         ["Subtitle", KI18n.i18nc("@item:intable shortcut action", "Open the Subtitles Menu")],
         ["M", KI18n.i18nc("@item:intable shortcut action", "Mute or Unmute")],
         ["+", KI18n.i18nc("@item:intable shortcut action", "Volume Up")],
-        ["Up", KI18n.i18nc("@item:intable shortcut action", "Volume Up")],
+        ["Up", KI18n.i18nc("@item:intable shortcut action", "Volume Up, or Scroll Playback Info")],
         ["-", KI18n.i18nc("@item:intable shortcut action", "Volume Down")],
-        ["Down", KI18n.i18nc("@item:intable shortcut action", "Volume Down")],
+        ["Down", KI18n.i18nc("@item:intable shortcut action", "Volume Down, or Scroll Playback Info")],
         ["F", KI18n.i18nc("@item:intable shortcut action", "Toggle Full Screen")],
         ["F11", KI18n.i18nc("@item:intable shortcut action", "Toggle Full Screen")],
         ["Escape", KI18n.i18nc("@item:intable shortcut action", "Cancel Up Next, Leave Full Screen, or Go Back")],
-        ["Return", KI18n.i18nc("@item:intable shortcut action", "Play the Up Next Item Now")],
+        ["Return", KI18n.i18nc("@item:intable shortcut action", "Skip the Segment, or Play the Up Next Item Now")],
         ["Left", KI18n.i18ncp("@item:intable shortcut action", "Skip Back %1 Second", "Skip Back %1 Seconds", dialog.skipBackSeconds)],
         ["J", KI18n.i18ncp("@item:intable shortcut action", "Skip Back %1 Second", "Skip Back %1 Seconds", dialog.skipBackSeconds)],
         ["Rewind", KI18n.i18ncp("@item:intable shortcut action", "Skip Back %1 Second", "Skip Back %1 Seconds", dialog.skipBackSeconds)],
@@ -75,8 +75,8 @@ Kirigami.Dialog {
         ["Shift+Right", KI18n.i18nc("@item:intable shortcut action", "Skip Forward 1 Minute")],
         ["Home", KI18n.i18nc("@item:intable shortcut action", "Go to the Start")],
         ["0–9", KI18n.i18nc("@item:intable shortcut action", "Go to 0% to 90%")],
-        ["PgDown", KI18n.i18nc("@item:intable shortcut action", "Previous Chapter")],
-        ["PgUp", KI18n.i18nc("@item:intable shortcut action", "Next Chapter")],
+        ["PgDown", KI18n.i18nc("@item:intable shortcut action", "Previous Chapter, or Scroll Playback Info")],
+        ["PgUp", KI18n.i18nc("@item:intable shortcut action", "Next Chapter, or Scroll Playback Info")],
         ["Shift+P", KI18n.i18nc("@item:intable shortcut action", "Previous Item")],
         ["Shift+N", KI18n.i18nc("@item:intable shortcut action", "Next Item")],
         ["<", KI18n.i18nc("@item:intable shortcut action", "Decrease Playback Speed")],
@@ -115,7 +115,7 @@ Kirigami.Dialog {
     ]
     readonly property var gamepadPlayerRows: [
         [KI18n.i18nc("@item:intable game controller button", "D-pad or Left Stick"), KI18n.i18nc("@item:intable game controller control", "Skip or Change the Volume")],
-        [faceLabels[0], KI18n.i18nc("@item:intable game controller control", "Play or Pause, or Start Up Next")],
+        [faceLabels[0], KI18n.i18nc("@item:intable game controller control", "Play or Pause, Skip the Segment, or Start Up Next")],
         [faceLabels[1], KI18n.i18nc("@item:intable shortcut action", "Cancel Up Next, Leave Full Screen, or Go Back")],
         [faceLabels[2], KI18n.i18nc("@item:intable shortcut action", "Open the Player Menu")],
         [faceLabels[3], KI18n.i18nc("@item:intable shortcut action", "Play or Pause")],
@@ -154,9 +154,66 @@ Kirigami.Dialog {
         onCloseRequested: dialog.close()
     }
 
+    // The arrows of a remote or a pad scroll the rows: the content is the only control but the close button, and it takes the focus while the dialog opens
+    onOpened: content.forceActiveFocus((content.host?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason)
+
     // The dialog only sizes itself from an Item's implicitHeight; a layout alone gives a collapsed dialog
     Item {
+        id: content
+
+        objectName: "shortcutsContent"
+        readonly property var host: Window.window
+        activeFocusOnTab: true
         implicitHeight: column.implicitHeight + dialog.contentMargin * 2
+        Accessible.role: Accessible.Pane
+        Accessible.name: dialog.title
+
+        // The view the dialog puts its content in
+        readonly property Flickable scroller: {
+            for (let item = parent; item; item = item.parent) {
+                const view = item as Flickable;
+                if (view)
+                    return view;
+            }
+            return null;
+        }
+        // False when the view cannot scroll further, so that the key goes on to the focus move, which takes Up to the close button
+        function scrollBy(step: real): bool {
+            const view = scroller;
+            if (!view)
+                return false;
+            const top = view.originY - view.topMargin;
+            const bottom = Math.max(top, view.originY + view.contentHeight + view.bottomMargin - view.height);
+            const target = Math.max(top, Math.min(bottom, view.contentY + step));
+            if (target === view.contentY)
+                return false;
+            view.contentY = target;
+            return true;
+        }
+        Keys.onUpPressed: event => event.accepted = scrollBy(-Kirigami.Units.gridUnit * 3)
+        Keys.onDownPressed: event => event.accepted = scrollBy(Kirigami.Units.gridUnit * 3)
+        Keys.onPressed: event => {
+            // A key handler accepts by default: Escape and the rest go on to the dialog
+            event.accepted = false;
+            if (event.key === Qt.Key_PageUp)
+                event.accepted = scrollBy(-(scroller?.height ?? 0) * 0.9);
+            else if (event.key === Qt.Key_PageDown)
+                event.accepted = scrollBy((scroller?.height ?? 0) * 0.9);
+        }
+
+        // On the view rather than the rows, so that it stays in sight while they scroll; it shows only to the keyboard, as the focus frame of a control does
+        Rectangle {
+            objectName: "shortcutsFocusRing"
+            parent: content.scroller
+            anchors.fill: parent
+            z: 1
+            visible: content.activeFocus && (content.host?.keyboardDriven ?? true)
+            color: "transparent"
+            radius: Kirigami.Units.smallSpacing
+            border.width: 2
+            border.color: Kirigami.Theme.focusColor
+            Accessible.ignored: true
+        }
 
         ColumnLayout {
             id: column

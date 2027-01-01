@@ -304,6 +304,8 @@ Home shows these rows:
 | Favorites         | Up to 24 of your favorite movies and series in random order, a new pick at each load. **Show All** opens the Favorites tab |
 | Recently Added    | One row per movie or series library. **Show All** opens that library, newest first                                         |
 
+With the arrow keys or a pad, Up from a card in a row with a **Show All** button moves to that button, and Down from the button returns to the cards.
+
 Progress, watched marks and favorites that change on the server, because you played something on another device or stopped playing here, show on the cards, the rows and the open details page about a second later, without a reload. While something plays in Kinefin the update waits until it stops. After the connection to the server was down for half a minute or more, Home and the page in front read their data again when it is back.
 
 Below the rows, under **Libraries**, is one tile per library. A tile of a movie or TV library opens its tab with that library selected, and a collections tile opens a library page.
@@ -574,7 +576,7 @@ The queue is an ordered list of up to 500 movies, episodes and videos, each at m
 
 To add to it, use **Play Next** (top of the queue) or **Add to Queue** (end) on a card or a details page. On a season, series or collection they add the playable episodes or children: a season from its first unplayed episode, a series from its Next Up episode.
 
-**Queue** at the foot of the rail (a row of the drawer in a Compact window) opens the queue in a dialog over the page in front. Its buttons are **Resume Queue**, **Undo** and **Clear Queue**, which empties the queue at once: **Undo** brings it back. Playing and opening an item close the dialog first. In the list:
+**Queue** at the foot of the rail (a row of the drawer in a Compact window) opens the queue in a dialog over the page in front. Its buttons are **Resume Queue**, **Undo** and **Clear Queue**, which empties the queue at once: **Undo** brings it back. Playing and opening an item close the dialog first. When the queue could not be restored, a box over the list says so and a **Retry** button joins the others. In the list:
 
 | Key                | Action               |
 | ------------------ | -------------------- |
@@ -604,7 +606,7 @@ The top line starts with **Back** (leaves the player, playback continues in the 
 
 The bottom panel has the timeline with a thumbnail preview while you drag, **Pause** or **Resume** between **Previous** and **Next** (when there is one), a speaker button whose volume slider opens beside it, with the level at its end, **Audio**, **Subtitles**, **Playback Speed**, **Full Screen Mode** and **More Actions**. An item with chapters adds **Previous Chapter** and **Next Chapter** between those and **Pause**, and a wide window adds **Skip Back** and **Skip Forward** right beside **Pause**, each named with its length, such as **Skip Back 10 Seconds**, and drawn with the number for 5, 10, 15, 20, 25 and 30 seconds. A pair is hidden where the panel would leave no room for the volume slider, the chapter buttons before the skips, and at the least widths **Playback Speed** goes after them; its speeds stay in **More Actions**. The time at the left of the timeline is the current position. The one at the right toggles total and remaining time. A box above the timeline shows the time under the pointer, and the chapter there when the item has chapters; it also shows while you drag. A faint copy of the handle marks where a click would seek. **Ends at** shows the clock time the item ends at the current speed. **Skip Intro**, **Skip Recap** or **Skip Outro** appears during a segment the server knows, and the timeline marks each of them as a grey band; the box above the timeline names the segment under the pointer.
 
-A right click on the video, the Menu key or Shift+F10 open a context menu with the main actions: **Pause** or **Resume**, **Previous**, **Next**, **Audio**, **Subtitles**, **Full Screen Mode**, **Show Mini Player** and **More Actions**. A double click on the video toggles full screen. A single click pauses or resumes, unless **Click Video to Play/Pause** in **Settings**, **General** is off. The mouse wheel anywhere over the player changes the volume by 5. The volume stops at 100%; with **Allow Volume Above 100%** on in **Settings**, **Audio** (see the [settings reference](settings.md#audio-audio)), the slider, the keys, the wheel and a gamepad reach 200% on this computer. While you cast, the maximum stays 100%, and remote control from another Jellyfin client and MPRIS controls of the desktop stay within 0 to 100%.
+A right click on the video, the Menu key or Shift+F10 open a context menu with the main actions: **Pause** or **Resume**, **Previous**, **Next**, **Audio**, **Subtitles**, **Full Screen Mode**, **Show Mini Player** and **More Actions**. While a video plays from the server the menu also has **Cast…**, after a device failed **Continue Here**, and while you cast **Stop Casting**. A double click on the video toggles full screen. A single click pauses or resumes, unless **Click Video to Play/Pause** in **Settings**, **General** is off. The mouse wheel anywhere over the player changes the volume by 5. The volume stops at 100%; with **Allow Volume Above 100%** on in **Settings**, **Audio** (see the [settings reference](settings.md#audio-audio)), the slider, the keys, the wheel and a gamepad reach 200% on this computer. While you cast, the maximum stays 100%, and remote control from another Jellyfin client and MPRIS controls of the desktop stay within 0 to 100%.
 
 With **Cinema Mode** on in **Settings**, **Video** (the default), a new playback started from the beginning first plays the intros the server offers, such as a studio ident or trailers of other movies. That takes an intros plugin on the server; without one nothing plays before the video. The second line of the top bar reads "Intro", or "Intro 1 of 2" when there are several, and **Next** skips to the next intro or to the video. A queue plays intros only when it starts at its first item, and a resume, **Next** and **Previous**, a repeat, a cast device and a SyncPlay group play none.
 
@@ -625,14 +627,14 @@ While the volume slider is closed, the volume keys and the wheel show the new le
 | Pause, Media Pause      | Pause, never resume                                                            |
 | Subtitle                | Open the **Subtitles** menu                                                    |
 | M                       | Mute or unmute                                                                 |
-| Up, Down or +, -        | Volume up, down                                                                |
+| Up, Down or +, -        | Volume up, down; with Playback Info open and its rows overflowing, scroll it   |
 | F, F11                  | Toggle full screen                                                             |
 | Left, Right or J, L     | Skip back, forward by the web client's skip lengths                            |
 | Rewind, Fast Forward    | Skip back, forward by the same lengths                                         |
 | Shift+Left, Shift+Right | Skip back, forward 1 minute                                                    |
 | Home                    | Go to the start                                                                |
 | 0 to 9                  | Go to 0% to 90% of the item, from the top row or the keypad                    |
-| PgDown, PgUp            | Previous, next chapter                                                         |
+| PgDown, PgUp            | Previous, next chapter; with Playback Info open and overflowing, scroll it     |
 | Shift+P, Shift+N        | Previous, next item                                                            |
 | <, >                    | Playback speed one step down, up; Shift with the comma and period keys too     |
 | I, O                    | Set the clip start, end                                                        |
@@ -642,7 +644,7 @@ While the volume slider is closed, the volume keys and the wheel show the new le
 | Ctrl+-, Ctrl++          | Audio earlier, later by 0.1 second; Ctrl+0 removes the audio delay             |
 | Z, X or G, H            | Subtitles earlier, later by 0.1 second; with Shift, by 0.5 second              |
 | Escape                  | Close the open popup, cancel Up Next, leave full screen, then leave the player |
-| Return                  | Play the Up Next item now                                                      |
+| Return                  | Press the Skip button that shows, else play the Up Next item now               |
 
 **More Actions** holds the rest:
 
@@ -820,7 +822,7 @@ The Downloads page has an active section and a completed one, each a grid of car
 | Paused or failed               | **Resume** or **Retry**, **Delete Download…** |
 | Downloaded or exported         | **Play**, **Export…**, **Delete Download…**   |
 
-The buttons show icons only, and their names are the tooltips. **Cancel Download** acts at once, and **Delete Download…** asks first. A click on a completed card plays it. With the keyboard, each section's grid is one Tab stop and the buttons of its cards come after it. The arrows move between the cards. Down from the last row goes to the first row of the next section, in the same column, and Up from the first row goes back to the last row of the previous one. Return plays a downloaded card and Delete asks to delete it. The footer shows the number of downloads (or "No downloads"), the speed of the running ones together, the storage used, the free space on the disk that holds the downloads and the number of changes waiting to sync.
+The buttons show icons only, and their names are the tooltips. **Cancel Download** acts at once, and **Delete Download…** asks first. A click on a completed card plays it. With the keyboard, each section's grid is one Tab stop and the buttons of its cards come after it. The arrows move between the cards. Down from the last row goes to the first row of the next section, in the same column, and Up from the first row goes back to the last row of the previous one. Return plays a downloaded card and opens the menu of any other card. Delete asks to delete the card's download. The Menu key or Shift+F10 opens that menu on any card, with the actions of its buttons (**Play**, **Pause**, **Resume** or **Retry**, **Export…**, **Cancel Download**, **Delete Download…**); a gamepad or a remote has no other way to them. The footer shows the number of downloads (or "No downloads"), the speed of the running ones together, the storage used, the free space on the disk that holds the downloads and the number of changes waiting to sync.
 
 While downloads run, Plasma's notifications and Kinefin's entry in the task manager show the queue as one entry: the item being downloaded, how many items and how much of their size are done, the speed and how many failed. Downloads that only automatic rules started have no entry there. When the queue has nothing left to download, a notification says how many downloads finished, or which failed and why, and **Show Downloads** opens the tab; downloads that only automatic rules started get that notification only when one failed. A pause or a lost connection also ends the entry, and the next download that starts opens a new one. While the Kinefin window is in front, it shows that message itself instead of a desktop notification, and shows nothing while the Downloads tab is open. Pause and cancel stay in the Downloads tab. Closing Kinefin stops the downloads; they continue the next time it starts.
 
@@ -838,7 +840,7 @@ Each series can have one rule. To set it, open the series or one of its seasons 
 
 New episodes are looked for at sign-in, every 6 hours and when the server reports a library change. A rule skips an episode you watched offline until the server has its watched mark. **Stop Automatic Downloads**, on the series page, removes the rule.
 
-All the rules are on one page: **Automatic Downloads** in the toolbar of the **Downloads** tab, or the **Automatic Downloads** link in **Settings**, **Downloads**. Each row shows the series and its rule. The switch pauses the rule or turns it back on; a paused rule downloads nothing. A rule for new episodes takes up from the moment you switch it on, so what was added meanwhile is not fetched; the other rules download the episodes that are unwatched at that time. **Edit Automatic Downloads…** opens the rule dialog, and **Stop Automatic Downloads** (or Delete on the current row) removes the rule, with an **Undo** in the notification that follows (the rule comes back as it was, except that a rule for new episodes takes up from that moment).
+All the rules are on one page: **Automatic Downloads** in the toolbar of the **Downloads** tab, or the **Automatic Downloads** link in **Settings**, **Downloads**. Each row shows the series and its rule. The switch pauses the rule or turns it back on; a paused rule downloads nothing. A rule for new episodes takes up from the moment you switch it on, so what was added meanwhile is not fetched; the other rules download the episodes that are unwatched at that time. **Edit Automatic Downloads…** opens the rule dialog, and **Stop Automatic Downloads** (or Delete on the current row) removes the rule, with an **Undo** in the notification that follows (the rule comes back as it was, except that a rule for new episodes takes up from that moment). The Menu key or Shift+F10 on a row opens a menu with **Pause** or **Resume**, **Edit Automatic Downloads…** and **Stop Automatic Downloads**.
 
 ### Export to a folder
 
@@ -937,19 +939,28 @@ Return and Enter press a focused button as Space does, where the focused item do
 
 Kinefin reads SDL3 gamepads and shows no notice when one connects or leaves. The D-pad moves the focus by position on screen; the left stick scrolls without moving it. In the full player both act as the arrow keys: left and right skip, up and down change the volume. Button names follow the pad: the dialog shows A, B, X, Y or Cross, Circle, Square, Triangle.
 
-| Button              | Browsing                 | In the player                                 |
-| ------------------- | ------------------------ | --------------------------------------------- |
-| D-pad               | Move the focus           | Skip or change the volume                     |
-| Left stick          | Scroll                   | Skip or change the volume                     |
-| South (A, Cross)    | Open or activate         | Play or pause, or start Up Next               |
-| East (B, Circle)    | Go back                  | Cancel Up Next, leave full screen, or go back |
-| West (X, Square)    | Open the item menu       | Open the player menu                          |
-| North (Y, Triangle) | Play or pause            | Play or pause                                 |
-| Start               | Open the main menu       | Toggle full screen                            |
-| Select              | Expand the player        | Expand the player                             |
-| Shoulder buttons    | Previous or next entry   | Previous or next item                         |
-| Triggers            | Previous or next chapter | Previous or next chapter                      |
-| Right stick         | Volume up or down        | Volume up or down                             |
+| Button              | Browsing                 | In the player                                          |
+| ------------------- | ------------------------ | ------------------------------------------------------ |
+| D-pad               | Move the focus           | Skip or change the volume                              |
+| Left stick          | Scroll                   | Skip or change the volume                              |
+| South (A, Cross)    | Open or activate         | Play or pause, press the Skip button, or start Up Next |
+| East (B, Circle)    | Go back                  | Cancel Up Next, leave full screen, or go back          |
+| West (X, Square)    | Open the item menu       | Open the player menu                                   |
+| North (Y, Triangle) | Play or pause            | Play or pause                                          |
+| Start               | Open the main menu       | Toggle full screen                                     |
+| Select              | Expand the player        | Expand the player                                     |
+| Shoulder buttons    | Previous or next entry   | Previous or next item                                  |
+| Triggers            | Previous or next chapter | Previous or next chapter                               |
+| Right stick         | Volume up or down        | Volume up or down                                      |
+
+West (the Menu key of a keyboard or a remote) opens the menu of the focused item in any layout, on a download card, an automatic download, a saved filter and a queue entry among others. Some places take more:
+
+| Place                                                      | Key           | Action                                                                              |
+| ---------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------- |
+| **Settings**, **User**, **Order of the libraries**         | Right on a row | Moves to its **Move Up** and **Move Down** buttons                                  |
+| **Keyboard Shortcuts**, **Media Info**, **Playback Info**  | Up, Down      | Scroll the content                                                                  |
+| A multi-line text field                                    | Up, Down, Left | Leave the field from the first line, the last line or the start of the text         |
+| A confirmation, such as **Delete Image**, **Replace Image**, **Remove from Playlist** or **Group Versions** | none | The focus starts on **Cancel** |
 
 The pad only works while a Kinefin window has focus: Kinefin closes it when its last window loses focus, so the desktop or Plasma Bigscreen can use the pad in the meantime, and reopens it when a window regains focus. To turn gamepad input off, switch off **Gamepad (Experimental)** in **Settings**, **General**, or set `sdlEnabled=false` in the `[main]` group of `kinefin.conf` while Kinefin is closed; Kinefin then never opens an input device. The mapping is fixed: buttons cannot be remapped. [Where Kinefin keeps its files](#where-kinefin-keeps-its-files) has the folder.
 
@@ -974,8 +985,9 @@ In the TV layout the arrow keys of a keyboard or a remote move the focus by posi
 | Change | In the TV layout |
 | --- | --- |
 | Defaults | **Interface Scale** is 150%, **Interface Density** is Comfortable and **Screensaver** is Backdrop screensaver. A setting you never changed follows the layout of each start. A value you choose is kept in every layout, except that choosing the TV value while the TV layout runs makes the setting follow the layout again |
-| Safe area | A TV may crop the edge of the picture, so the content of pages, the rail, the player's bars and its queue, and the mini player stay 5% of the window's width away from the sides. Pages start 5% of the window's height below the top and end as far above the bottom, and the video fills the window. The rail gives up part of that room above and below when its labels would otherwise not fit, as on a 1080p screen at 150% Interface Scale. The room is at least one grid unit, and at most 5 grid units at the sides and 3 at the top and the bottom. Dialogs and some pages do not follow the safe area yet |
-| Focus | The focus ring shows from the start, before you press a key, and a click or a touch still hides it |
+| Safe area | A TV may crop the edge of the picture, so the content of pages, the rail, the player's bars and its queue, and the mini player stay 5% of the window's width away from the sides. Pages start 5% of the window's height below the top and end as far above the bottom, and the video fills the window. The rail gives up part of that room above and below when its labels would otherwise not fit, as on a 1080p screen at 150% Interface Scale. The room is at least one grid unit, and at most 5 grid units at the sides and 3 at the top and the bottom. The menus of cards, libraries and playlist rows, choice lists, the compact drawer, the bar of an offline window, the sign-in pages and the downloads pages follow it too, and so do the dialogs **Filters**, **Queue**, **SyncPlay**, **Remote Sessions**, **Media Info**, **Edit Metadata**, **Edit Subtitles** and the playlist sharing dialog |
+| Focus | The focus ring shows from the start, before you press a key, and a click or a touch still hides it. The focused entry of the rail has a thicker ring |
+| Pad keys | A pad has no Tab, Ctrl or Page keys, so some actions have a twin (the [gamepad section](#gamepad-experimental) lists those of every layout). In a password field the Menu key shows or hides what you typed. While you select items in a library, Menu moves to the selection bar and Back leaves the selection; Back on a scrolled library returns it to the top. In **Filters**, Select enters a facet and switches a value; it does not apply the dialog, so move to **Apply** and press it |
 | Cards | The focused card grows a little more than on the desktop, to 107% instead of 106% |
 | Picture-in-picture | The player has no **Picture-in-Picture** button. Leaving the player still docks the video in the [mini player](#keep-watching-while-you-browse) |
 

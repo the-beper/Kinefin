@@ -164,6 +164,8 @@ Kirigami.Dialog {
             Keys.onReturnPressed: if (currentIndex >= 0) dialog.applySet(dialog.sets[currentIndex].name)
             Keys.onEnterPressed: if (currentIndex >= 0) dialog.applySet(dialog.sets[currentIndex].name)
             Keys.onDeletePressed: if (currentIndex >= 0) dialog.remove(dialog.sets[currentIndex].name)
+            // The twin of F2 and Delete for a pad, whose keys do not enter the row's buttons
+            Keys.onMenuPressed: if (currentIndex >= 0 && currentItem) rowMenu.openForRow(currentItem, dialog.sets[currentIndex].name)
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_F2 && currentIndex >= 0) {
                     dialog.askRename(dialog.sets[currentIndex].name);
@@ -253,6 +255,35 @@ Kirigami.Dialog {
                         }
                     }
                 }
+            }
+        }
+
+        // Rename and Delete of the current row, from the Menu key
+        Controls.Menu {
+            id: rowMenu
+            objectName: "savedFilterMenu"
+
+            // The name of the set the menu was opened for: the rows move while it shows
+            property string setName: ""
+
+            function openForRow(row: Item, name: string): void {
+                setName = name;
+                placement.openFor(row);
+            }
+            PopupPlacement { id: placement; popup: rowMenu }
+
+            Controls.MenuItem {
+                objectName: "savedFilterMenuRename"
+                text: KI18n.i18nc("@action:button", "Rename Saved Filters…")
+                icon.name: "edit-rename"
+                // After the menu has closed and given the keys back to the list, which the field then takes
+                onTriggered: Qt.callLater(() => dialog.askRename(rowMenu.setName))
+            }
+            Controls.MenuItem {
+                objectName: "savedFilterMenuDelete"
+                text: KI18n.i18nc("@action:button", "Delete Saved Filters")
+                icon.name: "edit-delete"
+                onTriggered: Qt.callLater(() => dialog.remove(rowMenu.setName))
             }
         }
 

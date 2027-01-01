@@ -586,8 +586,11 @@ class TestUiNavigation : public UiTestCase {
             QTRY_COMPARE(list->property("currentIndex").toInt(), 0);
             QCOMPARE(focusedRow(), firstRow);
         }
-        // Up from the first row goes back to the tiles above it
+        // Up from the first row stops at its Show All button, then goes back to the tiles above it
         QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY(ui.window->activeFocusItem());
+        if (ui.window->activeFocusItem()->objectName().startsWith(QLatin1String("homeRowSeeAll_")))
+            QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
         QTRY_VERIFY2(ui.window->activeFocusItem()
                          && ui.window->activeFocusItem()->objectName().startsWith(
                              QLatin1String("libraryCard_")),
@@ -656,8 +659,15 @@ class TestUiNavigation : public UiTestCase {
                     ->property("contentY")
                     .toReal()
                 > 0);
-        // Up goes back, and Down from the last row stays where it is: the library tiles are above the rows
+        // Up goes back (a row with a Show All takes the first Up on that button), and Down from the last row stays where it is: the library tiles are above the rows
         QTest::keyClick(ui.window, Qt::Key_Up);
+        QTRY_VERIFY([&] {
+            const QQuickItem *focus = ui.window->activeFocusItem();
+            return lists.at(lists.size() - 2)->hasActiveFocus()
+                   || (focus && focus->objectName().startsWith(QLatin1String("homeRowSeeAll_")));
+        }());
+        if (!lists.at(lists.size() - 2)->hasActiveFocus())
+            QTest::keyClick(ui.window, Qt::Key_Up);
         QTRY_VERIFY(lists.at(lists.size() - 2)->hasActiveFocus());
         QTest::keyClick(ui.window, Qt::Key_Down);
         QTRY_VERIFY2(lists.constLast()->hasActiveFocus(),
@@ -856,6 +866,7 @@ class TestUiNavigation : public UiTestCase {
     void enteringALibrarySelectsNothing()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "the focus ring shows from the start in the TV layout");
         ui.server.generatedItemTotal = 30;
         QVERIFY(ui.load());
         QVERIFY(buildState(ui, QStringLiteral("library")));
@@ -995,6 +1006,7 @@ class TestUiNavigation : public UiTestCase {
     void tabbingBackIntoTheLibraryGridShowsTheCurrentCard()
     {
         Ui ui(m_home->path());
+        SKIP_IN_TV_LAYOUT(ui, "the focus ring shows from the start in the TV layout");
         ui.server.generatedItemTotal = 30;
         QVERIFY(ui.load());
         QVERIFY(buildState(ui, QStringLiteral("library")));
@@ -1792,6 +1804,57 @@ class TestUiNavigation : public UiTestCase {
         QVERIFY(dialog->property("opened").toBool());
     }
 
+    // The buttons at the foot of a dialog are the rows of the button box's own list, whose current row never follows the focus: a pad's arrow goes to the next button at its first press, with its ring, from the button the list holds as current too
+    void aPadArrowMovesBetweenTheFooterButtonsAtTheFirstPress()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("home")));
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "confirmRemoveDownload",
+                                          Q_ARG(QVariant, QStringLiteral("none"))));
+        QObject *dialog = ui.popup(QStringLiteral("removeDownloadDialog"));
+        QVERIFY(dialog);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        // The question gives a button of its footer the focus once it has opened
+        QTRY_VERIFY(ui.window->activeFocusItem()
+                    && ui.window->activeFocusItem()->inherits("QQuickAbstractButton"));
+        QQuickItem *content = ui.window->activeFocusItem()->parentItem();
+        QQuickItem *view = content ? content->parentItem() : nullptr;
+        QVERIFY(view && view->inherits("QQuickItemView") && view->parentItem()
+                && view->parentItem()->inherits("QQuickDialogButtonBox"));
+        // The buttons from left to right, each with its row in the list
+        struct Place {
+            qreal x;
+            int row;
+            QQuickItem *button;
+        };
+        QList<Place> places;
+        for (int row = 0; row < view->property("count").toInt(); ++row) {
+            QQuickItem *button = nullptr;
+            QVERIFY(QMetaObject::invokeMethod(view, "itemAtIndex",
+                                              Q_RETURN_ARG(QQuickItem *, button), Q_ARG(int, row)));
+            if (button && button->isVisible())
+                places.append(Place{button->mapToScene(QPointF(0, 0)).x(), row, button});
+        }
+        std::sort(places.begin(), places.end(),
+                  [](const Place &a, const Place &b) { return a.x < b.x; });
+        QCOMPARE(places.size(), 2);
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        // Each press starts on the list's current row: the case where the list would take the arrow for itself
+        const auto pressFrom = [&](const Place &from, const char *keycode) {
+            view->setProperty("currentIndex", from.row);
+            from.button->forceActiveFocus(Qt::TabFocusReason);
+            input.dispatchKeycode(QString::fromLatin1(keycode));
+            QCoreApplication::processEvents();
+            return ui.window->activeFocusItem();
+        };
+        QCOMPARE(pressFrom(places.at(0), "right"), places.at(1).button);
+        QVERIFY(places.at(1).button->property("visualFocus").toBool());
+        QCOMPARE(pressFrom(places.at(1), "left"), places.at(0).button);
+        QVERIFY(places.at(0).button->property("visualFocus").toBool());
+    }
+
     void noPadFocusOnAHiddenPage()
     {
         Ui ui(m_home->path());
@@ -2210,6 +2273,151 @@ class TestUiNavigation : public UiTestCase {
         QTRY_VERIFY(cardRaised(second));
         QTRY_VERIFY(qAbs(second->property("raiseScale").toReal() - raise) < 1e-6);
         QVERIFY(cardInsideItsClip(second));
+    }
+
+    void aFocusTooltipDoesNotHoldBackTheRemote_data()
+    {
+        QTest::addColumn<QString>("control");
+        QTest::newRow("the avatar of the rail") << "sidebarUserButton";
+        QTest::newRow("the back button of the page") << "pageBackButton";
+    }
+
+    // A tooltip shows on the focus ring of an icon-only control and never takes the keyboard: the Back of a remote still leaves the page, as it does with no tooltip up
+    void aFocusTooltipDoesNotHoldBackTheRemote()
+    {
+        QFETCH(QString, control);
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("details")));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QVERIFY(ui.pointerLeaves());
+        QQuickItem *page = ui.currentDetails();
+        QVERIFY(page);
+        QQuickItem *button = control == QLatin1String("pageBackButton") ? Ui::itemIn(page, control)
+                                                                        : ui.item(control);
+        QVERIFY(button);
+        QTRY_VERIFY(button->isVisible());
+        button->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(button->hasActiveFocus());
+        QTRY_VERIFY(ui.anyPopupVisible());
+        QVERIFY(!ui.keyPopupOpen());
+        const int depth = ui.stackDepth();
+        RealKeys::click(ui.window, Qt::Key_Back);
+        QTRY_COMPARE(ui.stackDepth(), depth - 1);
+        QTest::qWait(300);
+        QCOMPARE(ui.stackDepth(), depth - 1);
+    }
+
+    // Start opens the main menu while a focus tooltip shows, and stays out of the way of a menu that holds the keys
+    void aFocusTooltipDoesNotHoldBackTheMainMenuKey()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("details")));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QVERIFY(ui.pointerLeaves());
+        QQuickItem *button = ui.item(QStringLiteral("sidebarUserButton"));
+        QVERIFY(button);
+        QTRY_VERIFY(button->isVisible());
+        button->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(ui.anyPopupVisible());
+        QVERIFY(!ui.keyPopupOpen());
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("mainmenu")));
+        QObject *menu = ui.popup(QStringLiteral("mainMenu"));
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_VERIFY(ui.keyPopupOpen());
+        // The menu holds the keys: Start leaves it as it is
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("mainmenu")));
+        QTest::qWait(300);
+        QVERIFY(menu->property("opened").toBool());
+        QVERIFY(Ui::closeMenu(menu));
+    }
+
+    // The shoulder buttons switch the section behind the page, never under a dialog that holds the keys
+    void shoulderButtonsLeaveASectionAloneUnderADialog()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("home")));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QVERIFY(ui.pointerLeaves());
+        const QString section = ui.window->property("currentSection").toString();
+        QObject *dialog = ui.popup(QStringLiteral("shortcutsDialog"));
+        QVERIFY(dialog);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QTRY_VERIFY(ui.keyPopupOpen());
+        for (const char *name : {"nexttab", "previoustab"})
+            QVERIFY(keys.remote.dispatchKeycode(QLatin1String(name)));
+        QTest::qWait(400);
+        QCOMPARE(ui.window->property("currentSection").toString(), section);
+        QVERIFY(dialog->property("opened").toBool());
+        // With the dialog gone the shoulder button switches the section again
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("nexttab")));
+        QTRY_VERIFY(ui.window->property("currentSection").toString() != section);
+    }
+
+    // The Back of a remote leaves the Select mode of a library page first, as Escape does, and only then the page
+    void remoteBackLeavesTheSelectModeFirst()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.server.generatedItemTotal = 10;
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QVERIFY(ui.pointerLeaves());
+        QQuickItem *page = nullptr;
+        QTRY_VERIFY((page = ui.currentDetails()) != nullptr
+                    && page->objectName() == QStringLiteral("libraryPage"));
+        const int depth = ui.stackDepth();
+        QVERIFY(QMetaObject::invokeMethod(page, "startSelecting"));
+        QTRY_VERIFY(page->property("selecting").toBool());
+        RealKeys::click(ui.window, Qt::Key_Back);
+        QTRY_VERIFY(!page->property("selecting").toBool());
+        QTest::qWait(300);
+        QCOMPARE(ui.stackDepth(), depth);
+        QCOMPARE(ui.currentDetails(), page);
+    }
+
+    // The cover of a Connect holds the keys while it shows, so that a remote reaches its Cancel; it hands them back to the page when it goes
+    void theConnectCoverCancelsWithTheKeysOnly()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("servers")));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QTcpServer silent;
+        QVERIFY(silent.listen(QHostAddress::LocalHost));
+        ui.item(QStringLiteral("serverHostField"))
+            ->setProperty("text", QStringLiteral("127.0.0.1"));
+        ui.item(QStringLiteral("serverPortField"))
+            ->setProperty("text", QString::number(silent.serverPort()));
+        QQuickItem *connect = ui.item(QStringLiteral("connectNewServerButton"));
+        QTRY_VERIFY(connect->isEnabled());
+        ui.clickCenter(connect);
+        QQuickItem *cancel = ui.item(QStringLiteral("startupCoverCancel"));
+        QVERIFY(cancel);
+        QTRY_VERIFY(cancel->isVisible());
+        QCOMPARE(ui.controller.state(), ConnectionController::Connecting);
+        // The cover gives way to the page after 8 s by design, which a loaded runner can spend before this point: the deadline starts again
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "showConnectCover"));
+        QTRY_COMPARE(ui.item(QStringLiteral("startupCover"))->opacity(), 1.0);
+        QTRY_VERIFY(cancel->hasActiveFocus());
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QTRY_COMPARE(ui.controller.state(), ConnectionController::Idle);
+        QTRY_VERIFY(!ui.window->property("startupVisible").toBool());
+        // The page under the cover has the keys again
+        QQuickItem *servers = ui.item(QStringLiteral("serversPage"));
+        QVERIFY(servers);
+        QTRY_VERIFY(servers->isAncestorOf(ui.window->activeFocusItem()));
     }
 };
 

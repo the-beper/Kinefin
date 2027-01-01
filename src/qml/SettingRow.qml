@@ -183,6 +183,17 @@ Loader {
             label: row.label
             text: row.value
             onEditingFinished: row.model.value = text
+            // The window's Escape shortcut takes Back before the key reaches the area, which does not claim the override: the delegate keeps its text area private, so it is found as the one child of the content with a placeholder
+            Component.onCompleted: {
+                const area = contentItem.children.find(child => child.placeholderText !== undefined);
+                area?.Keys.shortcutOverride.connect(event => event.accepted = PageMetrics.tv && event.key === Qt.Key_Escape);
+            }
+            // The area keeps every arrow of a remote and ignores Escape: Back (a synthesised Escape) leaves the field for the control below or the list before it instead of the page
+            Keys.onEscapePressed: event => {
+                const focus = Window.window?.activeFocusItem;
+                const towardList = Application.layoutDirection === Qt.RightToLeft ? Qt.Key_Right : Qt.Key_Left;
+                event.accepted = !!focus && (Spatial.move(focus, Qt.Key_Down) || Spatial.move(focus, towardList));
+            }
         }
     }
 }

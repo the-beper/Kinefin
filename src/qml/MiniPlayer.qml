@@ -212,7 +212,11 @@ Item {
             icon.name: "window-close"
             text: KI18n.i18nc("@action:button stops playback and closes the mini player", "Close Mini Player")
             background: OsdBox { control: closeButton }
-            onActivated: mini.shell.stopPlayback()
+            onActivated: {
+                mini.shell.stopPlayback();
+                // The dock is disabled with the mode, which takes the focus off its button: the page behind takes it, so the next arrow has a target
+                Qt.callLater(mini.shell.focusCurrentPage);
+            }
         }
 
         // Pause, the bar of how much is played and the title in one row, in a box that takes as little of the picture as it can

@@ -44,8 +44,11 @@ QtObject {
 
     // The height the popup has when nothing cuts it, the style's own sum (reading the popup's implicit height would loop with the cut below)
     readonly property real fullHeight: Math.max(popup.implicitBackgroundHeight + popup.topInset + popup.bottomInset, popup.contentHeight + popup.topPadding + popup.bottomPadding)
-    readonly property real roomAbove: controlAt.y
-    readonly property real roomBelow: control && window ? window.height - controlAt.y - control.height : 0
+    // The strips of the window a TV may crop (0 outside the TV layout): a popup stays out of them
+    readonly property real edgeX: PageMetrics.safeInsetX
+    readonly property real edgeY: PageMetrics.safeInsetY
+    readonly property real roomAbove: controlAt.y - edgeY
+    readonly property real roomBelow: control && window ? window.height - edgeY - controlAt.y - control.height : 0
     readonly property bool opensUp: {
         const fitsAbove = roomAbove >= fullHeight;
         const fitsBelow = roomBelow >= fullHeight;
@@ -60,9 +63,9 @@ QtObject {
         if (!beside || !control || !window)
             return false;
         const width = popup.width;
-        return controlAt.x + control.width + besideGap + width <= window.width || controlAt.x - besideGap - width >= 0;
+        return controlAt.x + control.width + besideGap + width <= window.width - edgeX || controlAt.x - besideGap - width >= edgeX;
     }
-    readonly property real shownHeight: Math.min(fullHeight, Math.max(0, besideFits ? (window?.height ?? 0) : opensUp ? roomAbove : roomBelow))
+    readonly property real shownHeight: Math.min(fullHeight, Math.max(0, besideFits ? Math.max(0, (window?.height ?? 0) - 2 * edgeY) : opensUp ? roomAbove : roomBelow))
     readonly property bool cut: ready && shownHeight < fullHeight
 
     // In the window, as the scene counts: the popup's left edge, with the start edges aligned (the left ones, the right ones when mirrored) unless that leaves the window
@@ -75,19 +78,19 @@ QtObject {
             const gap = placement.besideGap;
             const trailing = rtl ? placement.controlAt.x - gap - width : placement.controlAt.x + placement.control.width + gap;
             const leading = rtl ? placement.controlAt.x + placement.control.width + gap : placement.controlAt.x - gap - width;
-            const left = trailing >= 0 && trailing + width <= placement.window.width ? trailing : leading;
-            return Math.max(0, Math.min(left, placement.window.width - width));
+            const left = trailing >= placement.edgeX && trailing + width <= placement.window.width - placement.edgeX ? trailing : leading;
+            return Math.max(placement.edgeX, Math.min(left, placement.window.width - placement.edgeX - width));
         }
         const leftAligned = placement.controlAt.x;
         const rightAligned = placement.controlAt.x + placement.control.width - width;
         let left = rtl ? rightAligned : leftAligned;
-        if (left < 0 || left + width > placement.window.width)
+        if (left < placement.edgeX || left + width > placement.window.width - placement.edgeX)
             left = rtl ? leftAligned : rightAligned;
-        return Math.max(0, Math.min(left, placement.window.width - width));
+        return Math.max(placement.edgeX, Math.min(left, placement.window.width - placement.edgeX - width));
     }
     readonly property real sceneY: {
         if (besideFits)
-            return Math.max(0, Math.min(controlAt.y + (control?.height ?? 0) - popup.height, (window?.height ?? 0) - popup.height));
+            return Math.max(edgeY, Math.min(controlAt.y + (control?.height ?? 0) - popup.height, (window?.height ?? 0) - edgeY - popup.height));
         return opensUp ? controlAt.y - popup.height : controlAt.y + (control?.height ?? 0);
     }
 

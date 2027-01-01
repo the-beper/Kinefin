@@ -37,7 +37,7 @@ Kirigami.Dialog {
     title: KI18n.i18nc("@title:window", "Remote Sessions")
     preferredWidth: Kirigami.Units.gridUnit * 30
     maximumWidth: Kirigami.Units.gridUnit * 34
-    maximumHeight: absoluteMaximumHeight - Kirigami.Units.gridUnit * 4
+    maximumHeight: PageMetrics.tv ? Math.min(absoluteMaximumHeight - Kirigami.Units.gridUnit * 4, PageMetrics.windowHeight - 2 * PageMetrics.safeInsetY) : absoluteMaximumHeight - Kirigami.Units.gridUnit * 4
     customFooterActions: [
         // This computer's own session, which the rows leave out, for an administrator: who watches along on it. Anyone else could only add themselves, which the server refuses on their own session
         Kirigami.Action {

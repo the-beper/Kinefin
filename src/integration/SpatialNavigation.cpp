@@ -183,9 +183,11 @@ void collect(Walk &walk, QQuickItem *item, QRectF clip, bool inFlickable)
     if (item != walk.root && item->objectName() == QLatin1String("miniPlayer"))
         walk.occluders.append(item);
 
+    // The view of a dialog's buttons is no target, and its buttons are entered like those of any container
+    const bool buttonBoxContent = isButtonBoxView(item);
     qsizetype slot = -1;
-    if (item != walk.root && item->isEnabled() && item->activeFocusOnTab() && item->width() >= 1
-        && item->height() >= 1) {
+    if (item != walk.root && !buttonBoxContent && item->isEnabled() && item->activeFocusOnTab()
+        && item->width() >= 1 && item->height() >= 1) {
         QRectF rect = sceneRect(item);
         bool eligible = inFlickable || clip.intersects(rect);
         if (eligible && walk.focusChain.contains(item)) {
@@ -214,7 +216,8 @@ void collect(Walk &walk, QQuickItem *item, QRectF clip, bool inFlickable)
         }
     }
 
-    const QQuickItem *content = isItemView(item) ? itemProperty(item, "contentItem") : nullptr;
+    const QQuickItem *content =
+        isItemView(item) && !buttonBoxContent ? itemProperty(item, "contentItem") : nullptr;
     for (QQuickItem *child : item->childItems()) {
         if (child != content) {
             collect(walk, child, clipBelow, inFlickableBelow);
@@ -462,6 +465,12 @@ bool isItemView(const QObject *item)
     return item && item->inherits("QQuickItemView");
 }
 
+bool isButtonBoxView(const QQuickItem *item)
+{
+    return isItemView(item) && item->parentItem()
+           && item->parentItem()->inherits("QQuickDialogButtonBox");
+}
+
 bool isScrollContainer(const QObject *item)
 {
     // A ListView or GridView is a Flickable too, but it moves its own current item with the arrows
@@ -473,6 +482,25 @@ bool isScrollContainer(const QObject *item)
 bool isSingleLineField(const QObject *item)
 {
     return item && item->inherits("QQuickTextInput");
+}
+
+bool textEditAtEdge(QQuickItem *item, NavDirection direction)
+{
+    if (!item || !item->inherits("QQuickTextEdit"))
+        return false;
+    const int cursor = item->property("cursorPosition").toInt();
+    if (direction == NavDirection::Left)
+        return cursor == 0;
+    if (direction != NavDirection::Up && direction != NavDirection::Down)
+        return false;
+    // The cursor's line is the first or the last one when its top is that of the text's first or last position
+    QRectF edge;
+    const int position = direction == NavDirection::Up ? 0 : item->property("length").toInt();
+    if (!QMetaObject::invokeMethod(item, "positionToRectangle", Q_RETURN_ARG(QRectF, edge),
+                                   Q_ARG(int, position)))
+        return false;
+    const QRectF current = item->property("cursorRectangle").toRectF();
+    return std::abs(current.y() - edge.y()) < 1.0;
 }
 
 QQuickItem *valueControlOf(QQuickItem *focus)

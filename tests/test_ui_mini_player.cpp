@@ -497,13 +497,20 @@ class TestUiMiniPlayer : public UiTestCase {
         QVERIFY(margin > 0);
         // 35 % of the window width, between 12 and 20 grid units, 16:9
         const qreal wanted = std::round(std::min(std::max(width * 0.35, unit * 12), unit * 20));
+        // The corner of the safe area in the TV layout, of the window on the desktop
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
         const auto docked = [&] {
+            const qreal insetX = metrics->property("safeInsetX").toReal();
+            const qreal insetY = metrics->property("safeInsetY").toReal();
+            if (ui.tv() && (insetX <= 0 || insetY <= 0))
+                return false;
             const QRectF rect = sceneRect(mini);
-            const bool corner = rightToLeft ? qAbs(rect.left() - margin) <= 1
-                                            : qAbs(rect.right() - (width - margin)) <= 1;
+            const bool corner = rightToLeft ? qAbs(rect.left() - (insetX + margin)) <= 1
+                                            : qAbs(rect.right() - (width - insetX - margin)) <= 1;
             return corner && qAbs(rect.width() - wanted) <= 1
                    && qAbs(rect.height() - wanted * 9 / 16) <= 1
-                   && qAbs(rect.bottom() - (ui.window->height() - margin)) <= 1;
+                   && qAbs(rect.bottom() - (ui.window->height() - insetY - margin)) <= 1;
         };
         QTRY_VERIFY2(docked(), qPrintable(QStringLiteral("%1 %2 %3 %4")
                                               .arg(sceneRect(mini).x())
@@ -2648,6 +2655,37 @@ class TestUiMiniPlayer : public UiTestCase {
         ui.window->close();
         QTRY_VERIFY(stub.calls.contains(QStringLiteral("stop")));
         QTRY_VERIFY(pipGuard.isNull());
+    }
+
+    // Close Mini Player, pressed with the pad's Select, disables the dock with the mode: the focus goes to the page behind, so the next arrow has a target
+    void tvClosingTheMiniPlayerKeepsPadFocus()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QQuickItem *mini = openMiniPlayer(ui, stub);
+        QVERIFY(mini);
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QQuickItem *close = ui.item(QStringLiteral("miniPlayerCloseButton"));
+        QVERIFY(close);
+        close->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(close->hasActiveFocus());
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_COMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("none"));
+        QTRY_VERIFY(!mini->isVisible());
+        QQuickItem *page = ui.currentDetails();
+        QVERIFY(page);
+        QTRY_VERIFY(ui.window->activeFocusItem()
+                    && (ui.window->activeFocusItem() == page
+                        || page->isAncestorOf(ui.window->activeFocusItem())));
+        // The arrows still move the focus
+        QVERIFY(padFocus(ui.window));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QVERIFY(padFocus(ui.window));
     }
 };
 

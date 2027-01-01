@@ -26,10 +26,14 @@ bool moveFocusSpatially(QQuickItem *focus, NavDirection direction);
 void revealItem(QQuickItem *item);
 
 bool isItemView(const QObject *item);
+// The item view a dialog's button box lays its buttons out in: each button is a target of its own, and the view's current row never follows the focus
+bool isButtonBoxView(const QQuickItem *item);
 // A scroll view or a plain flickable: the keys would only scroll it
 bool isScrollContainer(const QObject *item);
 // A single-line text field (a TextField or a TextInput), as opposed to a text area
 bool isSingleLineField(const QObject *item);
+// True when the item is a multi-line text field whose cursor sits where the arrow has nowhere to go in the text: Up on the first line, Down on the last one, Left at the start. The arrow then leaves the field as it does a single-line one
+bool textEditAtEdge(QQuickItem *item, NavDirection direction);
 // The closed combo box or the spin box the focus belongs to (the control itself, or the text input of an editable one); null for anything else, and for a combo box whose popup is open
 QQuickItem *valueControlOf(QQuickItem *focus);
 // True when the item is a combo box, false for a spin box

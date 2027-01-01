@@ -38,6 +38,13 @@ ColumnLayout {
             form.forceActiveFocus();
     }
 
+    // Save and Discard turn disabled once they did their work and take the focus with them: it goes to the form unless a control that can hold it still has it
+    function keepFocus() {
+        const focus = Window.window?.activeFocusItem;
+        if (!focus || focus === Window.window.contentItem || !focus.enabled || !focus.visible || !focus.activeFocusOnTab)
+            focusPrimary();
+    }
+
     function isMalformed(key) {
         return prefs.malformedFields.indexOf(key) >= 0;
     }
@@ -105,6 +112,23 @@ ColumnLayout {
             prefs.discardDraft();
     }
 
+    // Owned by the form, so that nothing runs once a Discard or a leave has taken the form away
+    Timer {
+        id: keepFocusTimer
+        interval: 0
+        onTriggered: form.keepFocus()
+    }
+    Timer {
+        id: focusPageTimer
+        interval: 0
+        onTriggered: form.shell?.focusCurrentPage()
+    }
+    Timer {
+        id: leaveFocusTimer
+        interval: 0
+        onTriggered: leaveDialog.standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((form.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason)
+    }
+
     Connections {
         target: form.prefs
         function onSaved() {
@@ -113,6 +137,12 @@ ColumnLayout {
             form.pendingLeave = null;
             if (leave)
                 leave();
+            else
+                keepFocusTimer.restart();
+        }
+        function onDraftChanged() {
+            if (!form.prefs.dirty)
+                keepFocusTimer.restart();
         }
         function onStateChanged() {
             const state = form.prefs.state;
@@ -120,7 +150,7 @@ ColumnLayout {
                 form.pendingLeave = null;
             const blocked = !form.prefs.editable;
             if (form.wasBlocked && !blocked)
-                Qt.callLater(() => form.shell?.focusCurrentPage());
+                focusPageTimer.restart();
             form.wasBlocked = blocked;
         }
     }
@@ -499,6 +529,10 @@ ColumnLayout {
                     enabled: !form.isMalformed("OrderedViews")
                     Accessible.role: Accessible.ListItem
                     Accessible.name: KI18n.i18n("%1, %2 of %3", text, index + 1, form.prefs.orderedViews.length)
+                    // The two buttons end the row, which a right-to-left layout mirrors: the arrow toward its end reaches them, the other one comes back
+                    readonly property int keyToButtons: Application.layoutDirection === Qt.RightToLeft ? Qt.Key_Left : Qt.Key_Right
+                    readonly property int keyToRow: Application.layoutDirection === Qt.RightToLeft ? Qt.Key_Right : Qt.Key_Left
+                    // Ctrl+Up and Ctrl+Down need a keyboard: the arrow toward the two buttons reaches them, which a pad presses
                     Keys.onPressed: event => {
                         if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_Up) {
                             form.moveLibrary(index, -1);
@@ -506,6 +540,12 @@ ColumnLayout {
                         } else if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_Down) {
                             form.moveLibrary(index, 1);
                             event.accepted = true;
+                        } else if (event.key === orderRow.keyToButtons) {
+                            const target = moveUpButton.enabled ? moveUpButton : moveDownButton;
+                            if (target.enabled) {
+                                target.forceActiveFocus(Qt.TabFocusReason);
+                                event.accepted = true;
+                            }
                         }
                     }
 
@@ -519,14 +559,22 @@ ColumnLayout {
                             text: orderRow.text
                         }
                         Controls.ToolButton {
+                            id: moveUpButton
                             objectName: "prefMoveUp_" + orderRow.index
-                            focusPolicy: Qt.NoFocus
+                            // Tab and the pad reach it, a click does not take the focus from the row
+                            focusPolicy: Qt.TabFocus
+                            Keys.onPressed: event => {
+                                if (event.key === orderRow.keyToRow) {
+                                    orderRow.forceActiveFocus(Qt.BacktabFocusReason);
+                                    event.accepted = true;
+                                }
+                            }
                             text: KI18n.i18nc("@action:button", "Move Up")
                             icon.name: "arrow-up"
                             display: Controls.AbstractButton.IconOnly
                             Accessible.name: KI18n.i18nc("@action:button %1 is a library name", "Move %1 up", orderRow.text)
                             Controls.ToolTip.text: KI18n.i18nc("@info:tooltip", "Move up")
-                            Controls.ToolTip.visible: hovered || upHold.held
+                            Controls.ToolTip.visible: hovered || visualFocus || upHold.held
                             Controls.ToolTip.delay: upHold.held ? 0 : Kirigami.Units.toolTipDelay
                             enabled: orderRow.index > 0
                             onClicked: form.moveLibrary(orderRow.index, -1)
@@ -536,14 +584,22 @@ ColumnLayout {
                             }
                         }
                         Controls.ToolButton {
+                            id: moveDownButton
                             objectName: "prefMoveDown_" + orderRow.index
-                            focusPolicy: Qt.NoFocus
+                            // Tab and the pad reach it, a click does not take the focus from the row
+                            focusPolicy: Qt.TabFocus
+                            Keys.onPressed: event => {
+                                if (event.key === orderRow.keyToRow) {
+                                    orderRow.forceActiveFocus(Qt.BacktabFocusReason);
+                                    event.accepted = true;
+                                }
+                            }
                             text: KI18n.i18nc("@action:button", "Move Down")
                             icon.name: "arrow-down"
                             display: Controls.AbstractButton.IconOnly
                             Accessible.name: KI18n.i18nc("@action:button %1 is a library name", "Move %1 down", orderRow.text)
                             Controls.ToolTip.text: KI18n.i18nc("@info:tooltip", "Move down")
-                            Controls.ToolTip.visible: hovered || downHold.held
+                            Controls.ToolTip.visible: hovered || visualFocus || downHold.held
                             Controls.ToolTip.delay: downHold.held ? 0 : Kirigami.Units.toolTipDelay
                             enabled: orderRow.index < form.prefs.orderedViews.length - 1
                             onClicked: form.moveLibrary(orderRow.index, 1)
@@ -671,6 +727,8 @@ ColumnLayout {
         title: KI18n.i18nc("@title:window", "Save Changes?")
         subtitle: KI18n.i18n("The changes to your preferences are not saved")
         standardButtons: Kirigami.Dialog.Cancel
+        // The question starts on the answer that loses nothing: a remote's Select must not discard
+        onOpened: leaveFocusTimer.restart()
         customFooterActions: [
             Kirigami.Action {
                 text: KI18n.i18nc("@action:button", "Discard")

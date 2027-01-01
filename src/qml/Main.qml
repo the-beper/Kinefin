@@ -56,9 +56,9 @@ Kirigami.ApplicationWindow {
     readonly property bool offline: connection.state === ConnectionController.Offline
     // The modes in pixels: Compact below the width where the sidebar's rail leaves a page as wide as the smallest window (the sidebar gives way to the header and its drawer), Wide from 36 grid units; tests derive their window sizes from these
     readonly property int compactLimit: Math.ceil(shellSidebar.labelledWidth + minimumWidth)
-    // The smallest window: the Compact header with its navigation button fits, the pages keep room to show something, and every entry of the compact rail and every row of the drawer shows, so neither scrolls
-    minimumWidth: Kirigami.Units.gridUnit * 24
-    minimumHeight: Kirigami.Units.gridUnit * 30
+    // The smallest window: the Compact header with its navigation button fits, the pages keep room to show something, and every entry of the compact rail and every row of the drawer shows, so neither scrolls; the TV layout adds room for its safe area, across for the player's bars and down for the drawer, which keep inside it
+    minimumWidth: Kirigami.Units.gridUnit * 24 + (PageMetrics.tv ? Kirigami.Units.gridUnit * 3 : 0)
+    minimumHeight: Kirigami.Units.gridUnit * 30 + (PageMetrics.tv ? Kirigami.Units.gridUnit * 3 : 0)
     readonly property int wideLimit: Kirigami.Units.gridUnit * 36
     // The widest a block of reading content (item header, queue rows) gets before it is centred: the pages read it from here so they agree
     readonly property real readingWidth: Kirigami.Units.gridUnit * 70
@@ -174,11 +174,10 @@ Kirigami.ApplicationWindow {
         navigation: navigation
     }
 
-    // Holds the View colour set, whose background the window takes in the TV layout
+    // Holds the View colour set, whose background the window takes in the TV layout. Not hidden, though it draws nothing: the desktop style never gives a hidden item's theme its colours, and the window stayed black whatever the scheme
     Item {
         id: viewColors
 
-        visible: false
         Kirigami.Theme.colorSet: Kirigami.Theme.View
         Kirigami.Theme.inherit: false
     }
@@ -309,8 +308,11 @@ Kirigami.ApplicationWindow {
     // The cover hides the Servers page and its Cancel while a Connect is under way: it carries its own, or a silent host would hold the user until the cover's deadline
     property bool connectCover: false
     onStartupVisibleChanged: {
-        if (!startupVisible)
+        if (!startupVisible && connectCover) {
             connectCover = false;
+            // The Cancel that had the keyboard is gone: the page under the cover takes it back
+            Qt.callLater(focusCurrentPage);
+        }
     }
     // A Connect from the Servers page shows the cover again, by the same rules as at startup; nothing happens unless the connection is under way. It is there at once, not faded in: a session that opens fast would show Home through it, then the cover, then Home again
     property bool coverFades: true
@@ -325,6 +327,8 @@ Kirigami.ApplicationWindow {
         coverFades = true;
         startupMinimumTimer.restart();
         startupDeadlineTimer.restart();
+        // The page under the cover keeps no key: Cancel is the one control of the cover, so a remote reaches it
+        Qt.callLater(() => coverCancel.forceActiveFocus(keyboardDriven ? Qt.TabFocusReason : Qt.OtherFocusReason));
     }
     Timer {
         id: startupMinimumTimer
@@ -402,6 +406,7 @@ Kirigami.ApplicationWindow {
                 Accessible.name: KI18n.i18n("Preparing Kinefin…")
             }
             QQC2.Button {
+                id: coverCancel
                 objectName: "startupCoverCancel"
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: window.connectCover
@@ -497,23 +502,37 @@ Kirigami.ApplicationWindow {
         shell: window
     }
 
-    // What a remote control asks for besides the keys it sends: the player commands reach the player in every mode, the full page or the mini player
-    function popupOpen() {
+    // Whether any popup shows, a tooltip included: QML cannot tell its popup item from a menu's
+    function popupVisible() {
         for (const item of window.overlay?.children ?? []) {
-            // A visible tooltip counts as a popup too: QML cannot tell its popup item from a menu's, so a middle click or a remote Back while a tooltip shows does nothing
             if (item.visible && String(item).startsWith("QQuickPopupItem"))
                 return true;
         }
         return false;
     }
+    // Whether a popup that takes the keyboard shows (a menu, a dialog, the drawer, Search): a tooltip never takes the focus, and a focus ring on a button shows one, so it must not hold back a remote's Back or Start
+    function popupOpen() {
+        for (const item of window.overlay?.children ?? []) {
+            if (item.visible && String(item).startsWith("QQuickPopupItem") && (item.focus || item.activeFocus || focusIsIn(item)))
+                return true;
+        }
+        return false;
+    }
+    // What a remote control asks for besides the keys it sends: the player commands reach the player in every mode, the full page or the mini player
     function remoteAction(name) {
         switch (name) {
         case "back":
             // A popup closes on a real Escape through a shortcut, which a synthesised key never reaches: an open popup keeps the page under it as it is
             if (autoScroll.active)
                 autoScroll.stop();
-            else if (!popupOpen())
-                escapeBack();
+            else if (!popupOpen()) {
+                // A list in the Select mode leaves it first, as the page's own Escape does
+                const page = pageStack.currentItem;
+                if (page?.selecting)
+                    page.stopSelecting();
+                else
+                    escapeBack();
+            }
             break;
         case "home":
             goHome();
@@ -522,7 +541,7 @@ Kirigami.ApplicationWindow {
         case "nexttab":
             if (playbackMode === "full")
                 playerAction(name === "previoustab" ? "previous" : "next");
-            else
+            else if (!popupOpen())
                 navigation.switchRelativeTab(name === "previoustab" ? -1 : 1);
             break;
         case "previouschapter":
@@ -2717,6 +2736,8 @@ Kirigami.ApplicationWindow {
         title: KI18n.i18n("Delete Download")
         preferredWidth: Kirigami.Units.gridUnit * 26
         standardButtons: Kirigami.Dialog.Cancel
+        // Cancel is the default: the footer is enabled once the dialog has opened
+        onOpened: Qt.callLater(() => removeDownloadDialog.standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus(window.keyboardDriven ? Qt.TabFocusReason : Qt.PopupFocusReason))
         customFooterActions: [
             Kirigami.Action {
                 objectName: "removeDownloadConfirm"

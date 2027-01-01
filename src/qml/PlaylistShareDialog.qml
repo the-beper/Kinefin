@@ -18,7 +18,7 @@ Kirigami.Dialog {
 
     title: KI18n.i18nc("@title:window", "Share Playlist")
     preferredWidth: Kirigami.Units.gridUnit * 26
-    maximumHeight: absoluteMaximumHeight - Kirigami.Units.gridUnit * 4
+    maximumHeight: PageMetrics.tv ? Math.min(absoluteMaximumHeight - Kirigami.Units.gridUnit * 4, PageMetrics.windowHeight - 2 * PageMetrics.safeInsetY) : absoluteMaximumHeight - Kirigami.Units.gridUnit * 4
     standardButtons: Kirigami.Dialog.Close
     padding: 0
 
@@ -27,19 +27,49 @@ Kirigami.Dialog {
         onCloseRequested: dialog.close()
     }
 
+    // The controls are off while a write or a read is out, which takes the focus from the one that was pressed (and the rows come back built again after a Stop Sharing): when the dialog is ready again and nothing that takes keys holds the focus, it goes back to the first control, as at the opening. A dialog opened while the sharing still loads waits for it
+    property bool focusWaiting: false
+    // The wait is for the opening: the focus goes to the first control whatever holds it now
+    property bool focusAtOpening: false
+    function focusFirst() {
+        const focused = content.host?.activeFocusItem;
+        const take = focusAtOpening || !(focused?.activeFocusOnTab ?? false);
+        focusWaiting = false;
+        focusAtOpening = false;
+        if (opened && take)
+            publicBox.forceActiveFocus((content.host?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason);
+    }
+
     onAboutToShow: sharing.loadUsers()
-    onOpened: publicBox.forceActiveFocus(Qt.PopupFocusReason)
+    onOpened: {
+        focusAtOpening = true;
+        if (busy)
+            focusWaiting = true;
+        else
+            focusFirst();
+    }
+    onClosed: {
+        focusWaiting = false;
+        focusAtOpening = false;
+    }
 
     // A click flips a switch at once: once the change is answered (or refused) the switch shows what the server holds again
     Connections {
         target: dialog.sharing
         function onChanged() {
-            if (!dialog.sharing.writing)
-                publicBox.checked = Qt.binding(() => dialog.sharing.openAccess);
+            if (dialog.sharing.writing) {
+                dialog.focusWaiting = true;
+                return;
+            }
+            publicBox.checked = Qt.binding(() => dialog.sharing.openAccess);
+            if (dialog.focusWaiting && !dialog.busy)
+                Qt.callLater(dialog.focusFirst);
         }
     }
 
     ColumnLayout {
+        id: content
+        readonly property var host: Window.window
         spacing: 0
 
         ColumnLayout {

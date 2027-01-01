@@ -19,6 +19,9 @@ Kirigami.ScrollablePage {
     Kirigami.Theme.inherit: false
     // The lone menu button stands in the top corner over the page, signed out and in a session alike: the content starts below it
     topPadding: Kirigami.Units.gridUnit * 2
+    // The tiles wrap inside the safe area of a TV
+    leftPadding: Math.max(padding, PageMetrics.safeInsetX)
+    rightPadding: Math.max(padding, PageMetrics.safeInsetX)
 
     required property ConnectionController connection
     // A session that opens on this page (the user was just chosen) is not the session of a picker opened from the avatar: the tiles keep the layout they had, with no caption
@@ -211,6 +214,8 @@ Kirigami.ScrollablePage {
                 }
             }
         ]
+        // Cancel takes the keys, so that a press of Select never signs out or removes
+        onOpened: Qt.callLater(() => standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((page.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.OtherFocusReason))
         onClosed: page.focusPrimary()
 
         // The subtitle would render the user name as rich text: the name goes into a plain-text label
@@ -241,6 +246,8 @@ Kirigami.ScrollablePage {
                 }
             }
         ]
+        // Cancel takes the keys, so that a press of Select never signs out or removes
+        onOpened: Qt.callLater(() => standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((page.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.OtherFocusReason))
         onClosed: page.focusPrimary()
 
         // The subtitle would render the user name as rich text: the name goes into a plain-text label

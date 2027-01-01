@@ -304,12 +304,18 @@ Kirigami.ScrollablePage {
                     }
 
                     Controls.Button {
+                        id: seeAllButton
                         objectName: "homeRowSeeAll_" + row.index
                         visible: row.hasSeeAll && row.status === HomeRowsModel.Ready
                         text: KI18n.i18n("Show All")
                         icon.name: "go-next"
                         Accessible.name: KI18n.i18n("Show All in %1", row.title)
                         onClicked: row.seeAll()
+                        Keys.onUpPressed: event => event.accepted = event.isAutoRepeat || Spatial.move(seeAllButton, Qt.Key_Up)
+                        Keys.onDownPressed: event => {
+                            cardRow.focusList(Qt.TabFocusReason);
+                            event.accepted = true;
+                        }
                     }
                 }
 
@@ -334,6 +340,7 @@ Kirigami.ScrollablePage {
                     cardHeight: row.cardHeight
                     accessibleName: row.title
                     pageFlickable: page.flickable
+                    headerButton: seeAllButton
 
                     delegate: MediaCard {
                         required property int seasonNumber

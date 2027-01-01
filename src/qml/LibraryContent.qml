@@ -26,8 +26,8 @@ Item {
 
     // Set once the content is built: a change of `listModel` before that is only its first binding (an onChanged handler fires for it), which must not scroll away from a position the page restores
     property bool ready: false
-    // A card is current from the start so Return and the arrows have a place to go, but its highlight waits for the first move of the user: entering a section selects nothing
-    property bool userMoved: false
+    // A card is current from the start so Return and the arrows have a place to go, but its highlight waits for the first move of the user: entering a section selects nothing. A TV has no pointer to tell that the user is on the keys, so its ring shows from the start
+    property bool userMoved: PageMetrics.tv
     property bool settingCurrent: false
     Component.onCompleted: {
         ready = true;
@@ -35,6 +35,10 @@ Item {
     }
 
     signal clearRequested
+    // Back and Menu of a pad, which has no other way to the Select mode's bar, to Return to Top and out of the Select mode
+    signal selectionBarRequested
+    signal selectionExitRequested
+    signal returnToTopRequested
     // A selection already at its cap refused one more item
     signal selectionCapped
 
@@ -144,7 +148,7 @@ Item {
         settingCurrent = true;
         view.currentIndex = 0;
         settingCurrent = false;
-        userMoved = false;
+        userMoved = PageMetrics.tv;
         view.positionViewAtBeginning();
         view.contentY = view.originY - view.topMargin;
     }
@@ -215,6 +219,23 @@ Item {
     function openCurrentMenu() {
         if (view?.currentItem?.enabled)
             view.currentItem.openMenu(0, view.currentItem.height);
+    }
+    // In the TV layout Menu in the Select mode leaves the view for the bar at the foot (a view keeps Up and Down while it has rows to move over, so a long list would never let a pad reach it); the card menu is for the other modes
+    function handleMenu() {
+        userMoved = true;
+        if (selecting && PageMetrics.tv)
+            selectionBarRequested();
+        else
+            openCurrentMenu();
+    }
+    // Back (an Escape that a synthesized key sends to the view): the Select mode ends first, then in the TV layout a list that is scrolled returns to its first row, as a TV app does; anything else is the page's
+    function handleEscape(event) {
+        if (selecting)
+            selectionExitRequested();
+        else if (PageMetrics.tv && !atStart)
+            returnToTopRequested();
+        else
+            event.accepted = false;
     }
     function handleKey(event) {
         if (event.modifiers === Qt.ShiftModifier && event.key === Qt.Key_F10) {
@@ -304,7 +325,8 @@ Item {
             Keys.onReturnPressed: { content.userMoved = true; content.openCurrent(); }
             Keys.onEnterPressed: { content.userMoved = true; content.openCurrent(); }
             Keys.onSpacePressed: { content.userMoved = true; content.openCurrent(); }
-            Keys.onMenuPressed: { content.userMoved = true; content.openCurrentMenu(); }
+            Keys.onMenuPressed: content.handleMenu()
+            Keys.onEscapePressed: event => content.handleEscape(event)
             Keys.onPressed: event => { content.userMoved = true; content.handleKey(event); }
 
             delegate: MediaCard {
@@ -376,7 +398,8 @@ Item {
             Keys.onReturnPressed: { content.userMoved = true; content.openCurrent(); }
             Keys.onEnterPressed: { content.userMoved = true; content.openCurrent(); }
             Keys.onSpacePressed: { content.userMoved = true; content.openCurrent(); }
-            Keys.onMenuPressed: { content.userMoved = true; content.openCurrentMenu(); }
+            Keys.onMenuPressed: content.handleMenu()
+            Keys.onEscapePressed: event => content.handleEscape(event)
             Keys.onPressed: event => { content.userMoved = true; content.handleKey(event); }
 
             delegate: ItemListRow {

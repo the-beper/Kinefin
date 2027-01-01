@@ -71,6 +71,33 @@ bool openSignInOfSavedAccount(Ui &ui, const QString &name)
     ui.clickCenter(tile);
     return ui.reach(ConnectionController::NeedsLogin, QStringLiteral("loginPage"));
 }
+// The focus item as a failure message names it
+QString signInFocusText(const Ui &ui)
+{
+    const QQuickItem *focus = ui.window->activeFocusItem();
+    return focus ? Ui::describe(focus) : QStringLiteral("no focus item");
+}
+
+// On the desktop the Menu key is a password field's own (its context menu): the password stays hidden, and Esc closes that menu, which gives the field its focus back
+bool menuKeyKeepsThePasswordHidden(Ui &ui, QQuickItem *field)
+{
+    RealKeys::click(ui.window, Qt::Key_Menu);
+    if (field->property("showPassword").toBool())
+        return false;
+    if (!field->hasActiveFocus())
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+    return qWaitForScaled([field] { return field->hasActiveFocus(); }, 5000)
+           && !field->property("showPassword").toBool();
+}
+
+// The item of a popup that holds all of it, footer included
+QQuickItem *signInPopupRoot(const QObject *dialog)
+{
+    auto *root = dialog->property("contentItem").value<QQuickItem *>();
+    while (root && root->parentItem() && !root->parentItem()->inherits("QQuickOverlay"))
+        root = root->parentItem();
+    return root;
+}
 } // namespace
 
 class TestUiSignIn : public UiTestCase {
@@ -2785,6 +2812,355 @@ class TestUiSignIn : public UiTestCase {
         QVERIFY(!ui.origin->get().isEmpty());
         ui.controller.cancel();
         QTRY_VERIFY(ui.origin->get().isEmpty());
+    }
+
+    // Use Quick Connect hides the form it was pressed in: the wait takes the focus on its Cancel, and Cancel gives it back to the form
+    void tvQuickConnectTakesTheFocusAndGivesItBack()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        RealKeys keys(ui);
+        ui.controller.connectTo(address(ui.server));
+        QVERIFY(ui.reach(ConnectionController::NeedsLogin, QStringLiteral("loginPage")));
+        QTRY_VERIFY(ui.controller.quickConnectAvailable());
+        QQuickItem *quick = ui.item(QStringLiteral("useQuickConnectButton"));
+        QTRY_VERIFY(quick && quick->isVisible() && quick->isEnabled());
+        quick->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QTRY_COMPARE(ui.controller.state(), ConnectionController::QuickConnectPending);
+        QQuickItem *cancel = ui.item(QStringLiteral("loginQuickCancelButton"));
+        QVERIFY(cancel);
+        QTRY_VERIFY2(cancel->hasActiveFocus(), qPrintable(signInFocusText(ui)));
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QTRY_COMPARE(ui.controller.state(), ConnectionController::NeedsLogin);
+        QTRY_VERIFY2(
+            ui.window->activeFocusItem()
+                && (ui.window->activeFocusItem()->objectName() == QLatin1String("usernameField")
+                    || ui.window->activeFocusItem()->objectName()
+                           == QLatin1String("passwordField")),
+            qPrintable(signInFocusText(ui)));
+    }
+
+    // The fields turn disabled while a sign-in runs and take the focus along: a refused sign-in puts it back in the form
+    void tvFailedSignInGivesTheFocusBackToTheForm()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        RealKeys keys(ui);
+        ui.server.denyLogin = true;
+        ui.controller.connectTo(address(ui.server));
+        QVERIFY(ui.reach(ConnectionController::NeedsLogin, QStringLiteral("loginPage")));
+        QQuickItem *username = ui.item(QStringLiteral("usernameField"));
+        QQuickItem *password = ui.item(QStringLiteral("passwordField"));
+        QVERIFY(username && password);
+        username->setProperty("text", QStringLiteral("demo"));
+        password->setProperty("text", QStringLiteral("wrong"));
+        password->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(!ui.controller.errorText().isEmpty());
+        QTRY_COMPARE(ui.controller.state(), ConnectionController::NeedsLogin);
+        QTRY_VERIFY2(password->hasActiveFocus(), qPrintable(signInFocusText(ui)));
+    }
+
+    // The reveal button of a password field takes no arrow of a pad: in the TV layout the Menu key shows and hides the password, on the desktop it leaves the password hidden
+    void theMenuKeyRevealsThePasswordInTheTvLayoutOnly()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        RealKeys keys(ui);
+        ui.controller.connectTo(address(ui.server));
+        QVERIFY(ui.reach(ConnectionController::NeedsLogin, QStringLiteral("loginPage")));
+        QQuickItem *password = ui.item(QStringLiteral("passwordField"));
+        QVERIFY(password);
+        password->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(password->hasActiveFocus());
+        QVERIFY(!password->property("showPassword").toBool());
+        if (!ui.tv()) {
+            QVERIFY2(menuKeyKeepsThePasswordHidden(ui, password), qPrintable(signInFocusText(ui)));
+            return;
+        }
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(password->property("showPassword").toBool());
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(!password->property("showPassword").toBool());
+        QVERIFY(password->hasActiveFocus());
+    }
+
+    // Test stays enabled while its test runs, so that the focus on it is not lost, and a second press starts nothing
+    void tvTestButtonKeepsTheFocusWhileTesting()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(saveServerAndShowServers(ui));
+        RealKeys keys(ui);
+        QQuickItem *entry = ui.item(QStringLiteral("savedServerEntry"));
+        QVERIFY(entry);
+        QQuickItem *test = Ui::itemIn(entry, QStringLiteral("testSavedServerButton"));
+        QQuickItem *busy = Ui::itemIn(entry, QStringLiteral("testSavedServerButtonBusy"));
+        QVERIFY(test && busy);
+        QTRY_VERIFY(test->width() > 0);
+        ui.server.holdPublicInfo = true;
+        const int before = ui.server.publicInfoRequests;
+        test->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(busy->isVisible());
+        QVERIFY(test->isEnabled());
+        QVERIFY(test->hasActiveFocus());
+        // The spinner turns before the request reaches the server: the count is read once the first one has
+        QTRY_COMPARE(ui.server.publicInfoRequests, before + 1);
+        const int requests = ui.server.publicInfoRequests;
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QTest::qWait(200);
+        QCOMPARE(ui.server.publicInfoRequests, requests);
+        QVERIFY(test->hasActiveFocus());
+    }
+
+    // Select on Connect starts the connection under the cover, whose own Cancel takes the keys (theConnectCoverCancelsWithTheKeysOnly of the navigation tests answers it)
+    void tvSelectOnConnectShowsTheConnectCover()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(buildState(ui, QStringLiteral("servers")));
+        RealKeys keys(ui);
+        // A host that takes the connection and never answers keeps the attempts going
+        QTcpServer silent;
+        QVERIFY(silent.listen(QHostAddress::LocalHost));
+        ui.item(QStringLiteral("serverHostField"))
+            ->setProperty("text", QStringLiteral("127.0.0.1"));
+        ui.item(QStringLiteral("serverPortField"))
+            ->setProperty("text", QString::number(silent.serverPort()));
+        QQuickItem *connect = ui.item(QStringLiteral("connectNewServerButton"));
+        QTRY_VERIFY(connect->isEnabled());
+        connect->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QTRY_COMPARE(ui.controller.state(), ConnectionController::Connecting);
+        QQuickItem *cancel = ui.item(QStringLiteral("startupCoverCancel"));
+        QVERIFY(cancel);
+        QTRY_VERIFY(cancel->isVisible());
+        // The cover gives way to the page after 8 s by design, which a loaded runner can spend before this point: the deadline starts again
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "showConnectCover"));
+        QTRY_COMPARE(ui.item(QStringLiteral("startupCover"))->opacity(), 1.0);
+        QTRY_VERIFY2(cancel->hasActiveFocus(), qPrintable(signInFocusText(ui)));
+        // The attempt ends before the silent host goes
+        ui.controller.cancel();
+        QTRY_COMPARE(ui.controller.state(), ConnectionController::Idle);
+    }
+
+    // The question of Remove starts on Cancel, so that Select does not remove, and closing it leaves the focus in the page
+    void tvRemoveServerAsksOnCancelAndReturnsTheFocus()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(saveServerAndShowServers(ui));
+        RealKeys keys(ui);
+        QQuickItem *page = ui.item(QStringLiteral("serversPage"));
+        QVERIFY(page);
+        QVERIFY(ui.clickButton(QStringLiteral("Remove…")));
+        const auto onCancel = [&ui] {
+            const QQuickItem *focus = ui.window->activeFocusItem();
+            return focus && focus->inherits("QQuickAbstractButton")
+                   && focus->property("text").toString() == QLatin1String("Cancel");
+        };
+        QTRY_VERIFY2(onCancel(), qPrintable(signInFocusText(ui)));
+        QVERIFY(!page->isAncestorOf(ui.window->activeFocusItem()));
+        // The keys drive the TV layout from the start: the button Select presses shows its focus ring
+        QVERIFY2(ui.window->activeFocusItem()->property("visualFocus").toBool(),
+                 qPrintable(signInFocusText(ui)));
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY2(ui.window->activeFocusItem()
+                         && page->isAncestorOf(ui.window->activeFocusItem()),
+                     qPrintable(signInFocusText(ui)));
+        // Nothing was removed
+        QCOMPARE(ui.controller.servers().size(), 1);
+    }
+
+    // A failure or the end of a step takes the field the dialog had the focus in: the dialog puts it where the next answer is
+    void forgotPasswordGivesTheFocusBackAfterAnAnswer()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        ui.controller.connectTo(address(ui.server));
+        QVERIFY(ui.reach(ConnectionController::NeedsLogin, QStringLiteral("loginPage")));
+        QObject *dialog = ui.popup(QStringLiteral("forgotPasswordDialog"));
+        QVERIFY(dialog);
+        QVERIFY(
+            QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QString, QStringLiteral("demo"))));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QQuickItem *name = ui.item(QStringLiteral("forgotPasswordUserField"));
+        QVERIFY(name);
+        QTRY_VERIFY(name->hasActiveFocus());
+        // The request disables the field, which takes the focus along; the failure gives it back
+        QVERIFY(dialog->setProperty("busy", true));
+        QTRY_VERIFY(!name->isEnabled());
+        QTRY_VERIFY(!name->hasActiveFocus());
+        Q_EMIT ui.controller.passwordResetStartFailed(0);
+        QTRY_VERIFY(name->hasActiveFocus());
+        // The last step has no field: the focus goes to the button that fits, Sign In for one user
+        QVERIFY(dialog->setProperty("busy", true));
+        Q_EMIT ui.controller.passwordResetPinRedeemed({QStringLiteral("demo")},
+                                                      {QStringLiteral("demo")});
+        QTRY_COMPARE(dialog->property("step").toString(), QStringLiteral("done"));
+        QQuickItem *signIn = nullptr;
+        QTRY_VERIFY((signIn = footerButtonOf(ui, QStringLiteral("forgotPasswordDialog"),
+                                             QStringLiteral("forgotPasswordSignIn")))
+                    && signIn->isVisible());
+        QTRY_VERIFY2(signIn->hasActiveFocus(), qPrintable(signInFocusText(ui)));
+    }
+
+    // Remove Picture… asks in a box of the dialog: the pad lands on a button of the question (Cancel), not on the box, and after a write ends the focus comes back to a control of the dialog
+    void tvPictureDialogKeepsTheFocusOnAControl()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
+        QTRY_COMPARE(ui.savedUsers().size(), 1);
+        RealKeys keys(ui);
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "openUsers"));
+        QTRY_VERIFY(ui.item(QStringLiteral("userPickerPage")) != nullptr);
+        QObject *dialog = ui.popup(QStringLiteral("profilePictureDialog"));
+        QVERIFY(dialog);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+        QVERIFY(qWaitForScaled([dialog] { return dialog->property("opened").toBool(); }));
+        QQuickItem *choose = ui.item(QStringLiteral("profileChoosePicture"));
+        QQuickItem *remove = ui.item(QStringLiteral("profileRemovePicture"));
+        QQuickItem *question = ui.item(QStringLiteral("profileRemoveConfirm"));
+        QObject *confirm = ui.popup(QStringLiteral("confirmRemovePicture"));
+        QVERIFY(choose && remove && question && confirm);
+        // The first control has the focus when the dialog opens
+        QTRY_VERIFY2(choose->hasActiveFocus(), qPrintable(signInFocusText(ui)));
+        QTRY_VERIFY(remove->isVisible());
+        const auto onAButtonOfTheQuestion = [&] {
+            const QQuickItem *focus = ui.window->activeFocusItem();
+            return focus && focus != question && question->isAncestorOf(focus);
+        };
+        for (int round = 0; round < 2; ++round) {
+            remove->forceActiveFocus(Qt::TabFocusReason);
+            QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+            QTRY_VERIFY(question->isVisible());
+            QTRY_VERIFY2(onAButtonOfTheQuestion(), qPrintable(signInFocusText(ui)));
+            if (round == 0) {
+                // Select there is Cancel: the question goes, the focus is back on the Remove Picture button
+                QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+                QTRY_VERIFY(!question->isVisible());
+                QTRY_VERIFY(remove->hasActiveFocus());
+                QVERIFY(ui.server.userImageWrites.isEmpty());
+            }
+        }
+        QVERIFY(QMetaObject::invokeMethod(confirm, "trigger"));
+        QTRY_COMPARE(ui.server.userImageWrites.size(), 1);
+        QTRY_VERIFY(!remove->isVisible());
+        // The write ended with every button disabled during it: the focus is on a control of the dialog again, and Down leaves it
+        QTRY_VERIFY2(choose->hasActiveFocus(), qPrintable(signInFocusText(ui)));
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY2(ui.window->activeFocusItem() && ui.window->activeFocusItem() != choose
+                         && signInPopupRoot(dialog)->isAncestorOf(ui.window->activeFocusItem()),
+                     qPrintable(signInFocusText(ui)));
+    }
+
+    // The tiles of the picker wrap inside the safe area, and the questions of Sign Out and Remove start on Cancel, so that a press of Select does neither
+    void tvUserPickerStaysInsideTheSafeAreaAndAsksOnCancel()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1000, 640));
+        QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
+        QTRY_COMPARE(ui.savedUsers().size(), 1);
+        RealKeys keys(ui);
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "openUsers"));
+        const QQuickItem *grid = nullptr;
+        QTRY_VERIFY((grid = ui.item(QStringLiteral("userPickerGrid"))) != nullptr);
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        const qreal inset = metrics->property("safeInsetX").toReal();
+        QTRY_VERIFY(inset > 0);
+        QTRY_VERIFY2(sceneRect(grid).left() >= inset - 0.5
+                         && sceneRect(grid).right() <= ui.window->width() - inset + 0.5,
+                     qPrintable(Ui::describe(grid)));
+        for (const QString &name :
+             {QStringLiteral("signOutDialog"), QStringLiteral("removeUserDialog")}) {
+            QObject *dialog = ui.popup(name);
+            QVERIFY2(dialog, qPrintable(name));
+            QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+            QTRY_VERIFY(dialog->property("opened").toBool());
+            QTRY_VERIFY2(ui.window->activeFocusItem()
+                             && ui.window->activeFocusItem()->inherits("QQuickAbstractButton")
+                             && ui.window->activeFocusItem()->property("text").toString()
+                                    == QLatin1String("Cancel"),
+                         qPrintable(name + QLatin1Char(' ') + signInFocusText(ui)));
+            QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+            QTRY_VERIFY(!dialog->property("opened").toBool());
+        }
+        QCOMPARE(ui.savedUsers().size(), 1);
+    }
+
+    // The three fields of Change Password take the Menu key as the sign-in page's password field does
+    void theMenuKeyRevealsThePasswordsOfChangePasswordInTheTvLayoutOnly()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QTRY_COMPARE(ui.savedUsers().size(), 1);
+        RealKeys keys(ui);
+        QQuickItem *tile = openSessionUsersPage(ui);
+        QVERIFY(tile);
+        QVERIFY(chooseFromTileMenu(ui, tile, QStringLiteral("userMenuChangePassword")));
+        QVERIFY(openedDialog(ui, QStringLiteral("changePasswordDialog")));
+        for (const QString &name :
+             {QStringLiteral("profileCurrentPassword"), QStringLiteral("profileNewPassword"),
+              QStringLiteral("profileConfirmPassword")}) {
+            QQuickItem *field = ui.item(name);
+            QVERIFY2(field, qPrintable(name));
+            if (!field->isVisible())
+                continue;
+            field->forceActiveFocus(Qt::TabFocusReason);
+            QTRY_VERIFY2(field->hasActiveFocus(), qPrintable(name));
+            QVERIFY(!field->property("showPassword").toBool());
+            if (!ui.tv()) {
+                QVERIFY2(menuKeyKeepsThePasswordHidden(ui, field),
+                         qPrintable(name + QLatin1Char(' ') + signInFocusText(ui)));
+                continue;
+            }
+            QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("menu")));
+            QTRY_VERIFY2(field->property("showPassword").toBool(), qPrintable(name));
+            QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("menu")));
+            QTRY_VERIFY2(!field->property("showPassword").toBool(), qPrintable(name));
+        }
+    }
+
+    // The TV may crop the sides of the window: the two columns of the Servers page and the sign-in form keep inside the safe area, also in a narrow window
+    void tvSignInPagesKeepInsideTheSafeArea()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1000, 640));
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QTRY_VERIFY(metrics->property("safeInsetX").toInt() > 0);
+        const auto insideAcross = [&](const QQuickItem *item) {
+            const qreal inset = metrics->property("safeInsetX").toReal();
+            const QRectF rect = sceneRect(item);
+            return rect.left() >= inset - 0.5 && rect.right() <= ui.window->width() - inset + 0.5;
+        };
+        QVERIFY(buildState(ui, QStringLiteral("servers")));
+        for (const QString &name :
+             {QStringLiteral("addServerColumn"), QStringLiteral("savedServersColumn")}) {
+            QQuickItem *column = ui.item(name);
+            QVERIFY(column);
+            QTRY_VERIFY2(insideAcross(column),
+                         qPrintable(name + QLatin1Char(' ') + Ui::describe(column)));
+        }
+        QVERIFY(buildState(ui, QStringLiteral("login")));
+        QVERIFY(ui.opensWindowOfWidth(ui.window->minimumWidth(), 640));
+        QQuickItem *username = nullptr;
+        QTRY_VERIFY((username = ui.item(QStringLiteral("usernameField"))) != nullptr);
+        QTRY_VERIFY2(insideAcross(username), qPrintable(Ui::describe(username)));
     }
 };
 

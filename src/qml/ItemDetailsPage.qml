@@ -444,6 +444,7 @@ Kirigami.ScrollablePage {
         downloads: page.connection.downloads
         containerId: page.details.itemId
         series: page.details.type === "Series"
+        onClosed: page.restoreFocus()
         onQueued: (count, expected) => {
             if (count < expected)
                 page.shell.showPassiveNotification(KI18n.i18n("Only %1 of %2 downloads could be queued", count, expected), "long", KI18n.i18n("Show Downloads"), () => page.shell.openDownloads());
@@ -469,6 +470,7 @@ Kirigami.ScrollablePage {
         storedSeason: page.seriesRule.seasonNumber ?? -1
         currentCount: page.seriesRule.count ?? 3
         paused: page.seriesRule.enabled === false
+        onClosed: page.restoreFocus()
     }
     readonly property Kirigami.Action favoriteAction: Kirigami.Action {
         objectName: "toggleFavoriteAction"
@@ -554,6 +556,47 @@ Kirigami.ScrollablePage {
             return;
         playFocusPending = true;
         list.forceActiveFocus(Qt.TabFocusReason);
+    }
+    // A dialog opened from the overflow menu leaves nothing to give the focus back to, the menu's entry being gone: the page takes it, unless another popup comes next (a dialog that replaces this one)
+    function restoreFocus() {
+        Qt.callLater(() => {
+            if (page.isCurrentPage && !page.shell?.popupOpen())
+                page.focusPrimary();
+        });
+    }
+    // The button of the toolbar's overflow menu, which its layout builds for the actions that do not fit and marks with the overflow icon
+    function overflowButton(item) {
+        for (const child of item.children) {
+            if (child.visible && child.menu !== undefined && child.action?.icon.name === "overflow-menu")
+                return child;
+            const inner = page.overflowButton(child);
+            if (inner)
+                return inner;
+        }
+        return null;
+    }
+    // The Menu key of a pad or a remote opens the overflow menu as a click on its button does, and the focus goes back where it was when the menu closes with no other popup open; false when the page has no overflow menu to open
+    function openOverflowMenu() {
+        const button = page.header ? page.overflowButton(page.header) : null;
+        const menu = button?.menu;
+        if (!menu || menu.visible)
+            return false;
+        const origin = Window.activeFocusItem;
+        const restore = () => {
+            menu.closed.disconnect(restore);
+            Qt.callLater(() => {
+                const now = Window.activeFocusItem;
+                if (origin?.visible && (!now || now === button || now === Window.contentItem) && !page.shell?.popupOpen())
+                    origin.forceActiveFocus(Qt.TabFocusReason);
+            });
+        };
+        menu.closed.connect(restore);
+        button.checked = true;
+        button.toggled();
+        return true;
+    }
+    Keys.onMenuPressed: event => {
+        event.accepted = page.openOverflowMenu();
     }
     function focusPendingPlay() {
         if (!playFocusPending || !isCurrentPage)
@@ -1137,6 +1180,7 @@ Kirigami.ScrollablePage {
         connection: page.connection
         details: page.details
         shell: page.shell
+        onClosed: page.restoreFocus()
     }
 
     IdentifyDialog {
@@ -1148,6 +1192,7 @@ Kirigami.ScrollablePage {
         itemYear: page.details.year
         shell: page.shell
         onMatchApplied: page.details.reload()
+        onClosed: page.restoreFocus()
     }
 
     EditSubtitlesDialog {
@@ -1155,6 +1200,8 @@ Kirigami.ScrollablePage {
         connection: page.connection
         details: page.details
         shell: page.shell
+        onClosed: page.restoreFocus()
+        onPromptClosed: page.restoreFocus()
     }
 
     Kirigami.PromptDialog {
@@ -1169,6 +1216,9 @@ Kirigami.ScrollablePage {
 
         title: KI18n.i18n("Delete Media")
         standardButtons: Kirigami.Dialog.Cancel
+        // Cancel is the default: the footer is enabled once the dialog has opened
+        onOpened: Qt.callLater(() => deleteDialog.standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((page.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
+        onClosed: page.restoreFocus()
         customFooterActions: [
             Kirigami.Action {
                 text: KI18n.i18n("Delete")
@@ -1197,6 +1247,9 @@ Kirigami.ScrollablePage {
 
         title: KI18n.i18n("Split Versions")
         standardButtons: Kirigami.Dialog.Cancel
+        // Cancel is the default: the footer is enabled once the dialog has opened
+        onOpened: Qt.callLater(() => splitVersionsDialog.standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((page.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
+        onClosed: page.restoreFocus()
         customFooterActions: [
             Kirigami.Action {
                 objectName: "splitVersionsConfirm"
@@ -1260,6 +1313,7 @@ Kirigami.ScrollablePage {
                     objectName: "mediaInfoDialog"
                     sources: page.details.mediaSources
                     window: page.shell
+                    onClosed: page.restoreFocus()
                 }
                 onLoaded: {
                     page.mediaInfoDialog = item;

@@ -112,14 +112,13 @@ Kirigami.Dialog {
             text: KI18n.i18n("This subtitle is added to “%1” on the server, for everyone who watches it", dialog.itemName)
         }
 
+        // One column: Down from the field reaches the check box
         GridLayout {
             Layout.fillWidth: true
-            columns: 2
-            columnSpacing: Kirigami.Units.largeSpacing
+            columns: 1
             rowSpacing: Kirigami.Units.smallSpacing
 
             Controls.Label {
-                Layout.columnSpan: 2
                 text: KI18n.i18nc("@label:textbox", "Language:")
             }
             Controls.TextField {

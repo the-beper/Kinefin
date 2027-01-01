@@ -117,7 +117,7 @@ Kirigami.Dialog {
                 visible: dialog.asksCurrent
                 text: KI18n.i18nc("@label:textbox", "Current password:")
             }
-            Kirigami.PasswordField {
+            PasswordField {
                 id: currentField
                 objectName: "profileCurrentPassword"
                 Layout.fillWidth: true
@@ -133,7 +133,7 @@ Kirigami.Dialog {
                 Layout.topMargin: Kirigami.Units.smallSpacing
                 text: KI18n.i18nc("@label:textbox", "New password:")
             }
-            Kirigami.PasswordField {
+            PasswordField {
                 id: newField
                 objectName: "profileNewPassword"
                 Layout.fillWidth: true
@@ -148,7 +148,7 @@ Kirigami.Dialog {
                 Layout.topMargin: Kirigami.Units.smallSpacing
                 text: KI18n.i18nc("@label:textbox", "Confirm new password:")
             }
-            Kirigami.PasswordField {
+            PasswordField {
                 id: confirmField
                 objectName: "profileConfirmPassword"
                 Layout.fillWidth: true

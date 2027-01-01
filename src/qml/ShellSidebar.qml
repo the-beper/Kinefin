@@ -521,10 +521,11 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: Kirigami.Units.cornerRadius
-                color: tab.down || tab.opened ? Qt.alpha(Kirigami.Theme.highlightColor, 0.3)
+                // Seen from the sofa, the focused entry is a thicker ring on a stronger tint, whether or not it is the current section
+                color: tab.down || tab.opened || (PageMetrics.tv && tab.visualFocus) ? Qt.alpha(Kirigami.Theme.highlightColor, 0.3)
                     : tab.marked ? Qt.alpha(Kirigami.Theme.highlightColor, 0.18)
                     : tab.hovered ? Qt.alpha(Kirigami.Theme.highlightColor, 0.12) : "transparent"
-                border.width: tab.visualFocus ? 1 : 0
+                border.width: tab.visualFocus ? (PageMetrics.tv ? Math.max(2, Math.round(Kirigami.Units.smallSpacing / 2)) : 1) : 0
                 border.color: Kirigami.Theme.highlightColor
             }
             Rectangle {
@@ -897,11 +898,13 @@ Item {
             when: !root.drawerAllowed || root.shell.playbackPageShowing
             value: 0
         }
-        width: Math.min(root.drawerWidth, root.shell.width - Kirigami.Units.gridUnit * 2)
+        width: Math.min(root.drawerWidth + PageMetrics.safeInsetX, root.shell.width - Kirigami.Units.gridUnit * 2)
         height: parent ? parent.height : root.shell.height
-        // The rail's own margins at the top and the foot
-        topPadding: Kirigami.Units.smallSpacing
-        bottomPadding: Kirigami.Units.smallSpacing
+        // The rail's own margins at the top and the foot, and the strips of the window a TV may crop (the leading one is the side the drawer comes from)
+        leftPadding: root.mirrored ? 0 : PageMetrics.safeInsetX
+        rightPadding: root.mirrored ? PageMetrics.safeInsetX : 0
+        topPadding: Kirigami.Units.smallSpacing + PageMetrics.safeInsetY
+        bottomPadding: Kirigami.Units.smallSpacing + PageMetrics.safeInsetY
 
         onAboutToShow: chosen = false
         onAboutToHide: root.headerBar?.dismissDrawerMenu()

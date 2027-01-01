@@ -26,6 +26,13 @@ Rectangle {
     // The size of the player and of the video in pixels, kept out of the sections so a resize changes one label and rebuilds no rows
     readonly property string sizesText: overlay.buildSizes(overlay.info, overlay.playerSize)
     signal closeRequested()
+    // The page's arrows scroll the rows while they overflow, since the pad cannot focus the area: the page keeps the keys, and Up and Down would step the volume
+    readonly property bool scrollable: flick.scrollable
+    readonly property real lineStep: flick.lineStep
+    readonly property real pageStep: flick.height - flick.lineStep
+    function scrollBy(distance) {
+        flick.scrollBy(distance);
+    }
 
     implicitHeight: flick.contentHeight + Kirigami.Units.largeSpacing * 2
     height: Math.max(0, Math.min(implicitHeight, maximumHeight))
@@ -148,6 +155,7 @@ Rectangle {
     }
     Flickable {
         id: flick
+        objectName: "playbackInfoFlickable"
         anchors.fill: parent
         anchors.margins: Kirigami.Units.largeSpacing
         contentWidth: width

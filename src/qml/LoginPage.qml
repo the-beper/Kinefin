@@ -18,6 +18,9 @@ Kirigami.ScrollablePage {
     Kirigami.Theme.inherit: false
     // The lone menu button stands in the top corner over the page: the content starts below it
     topPadding: Kirigami.Units.gridUnit * 2
+    // A TV may crop the sides of the window: the columns stay inside the safe area (nothing is added on the desktop)
+    leftPadding: Math.max(padding, PageMetrics.safeInsetX)
+    rightPadding: Math.max(padding, PageMetrics.safeInsetX)
 
     required property ConnectionController connection
 
@@ -48,11 +51,21 @@ Kirigami.ScrollablePage {
 
     title: KI18n.i18n("Sign In")
 
-    // The keyboard starts in the sign-in form: the password when the user is known from the picker, else the username. Quick Connect has no field to take
+    // The keyboard starts in the sign-in form: the password when the user is known from the picker, else the username. Quick Connect has no field: the wait takes Cancel
     function focusPrimary() {
-        if (!page.quick)
+        if (page.quick)
+            quickCancel.forceActiveFocus(Qt.TabFocusReason);
+        else
             (username.text.length > 0 ? password : username).forceActiveFocus(Qt.TabFocusReason);
     }
+
+    // The control that had the focus hides (Quick Connect takes the form's place, Cancel gives it back) or turns disabled (a sign-in runs): the focus goes to the main control of what shows now
+    function refocus() {
+        if (page.isCurrentPage && !page.signingIn && !page.quickOpening)
+            page.focusPrimary();
+    }
+    onQuickChanged: Qt.callLater(page.refocus)
+    onSigningInChanged: Qt.callLater(page.refocus)
 
     // A reset of one user's password ends here: the PIN is that user's password now
     function signInWithPin(name, pin) {
@@ -354,7 +367,7 @@ Kirigami.ScrollablePage {
                         visible: !form.labelsFit
                         text: passwordLabel.text
                     }
-                    Kirigami.PasswordField {
+                    PasswordField {
                         id: password
                         objectName: "passwordField"
                         Layout.fillWidth: true
@@ -480,6 +493,8 @@ Kirigami.ScrollablePage {
                     }
                 }
                 Controls.Button {
+                    id: quickCancel
+                    objectName: "loginQuickCancelButton"
                     Layout.alignment: Qt.AlignHCenter
                     text: KI18n.i18n("Cancel")
                     onClicked: page.connection.cancelQuickConnect()

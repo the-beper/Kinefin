@@ -261,6 +261,65 @@ class TestUiQueueRemote : public UiTestCase {
         QVERIFY(!ui.item(QStringLiteral("syncPlayJoining"))->isVisible());
     }
 
+    // The name field keeps the sideways keys for its cursor: at the end of the text, the one toward the button goes to Create Group
+    void padGoesFromTheGroupNameToCreateGroup()
+    {
+        Ui ui(m_home->path());
+        ui.server.syncPlayListBody = QByteArrayLiteral("[]");
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("home")));
+        ui.window->setProperty("keyboardDriven", true);
+        QVERIFY(openSyncPlayDialog(ui));
+        QQuickItem *field = nullptr;
+        QTRY_VERIFY((field = ui.item(QStringLiteral("syncPlayNameField"))) != nullptr
+                    && field->hasActiveFocus());
+        QQuickItem *create = ui.item(QStringLiteral("syncPlayCreateButton"));
+        QVERIFY(create);
+        QVERIFY(field->setProperty("text", QStringLiteral("Movie night")));
+        QTRY_VERIFY(create->isEnabled());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        // In the middle of the text the key moves the cursor
+        QVERIFY(field->setProperty("cursorPosition", 3));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("right")));
+        QCoreApplication::processEvents();
+        QVERIFY(field->hasActiveFocus());
+        QCOMPARE(field->property("cursorPosition").toInt(), 4);
+        // At the end it has nowhere to go in the field
+        QVERIFY(field->setProperty("cursorPosition", field->property("length").toInt()));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("right")));
+        QTRY_VERIFY(create->hasActiveFocus());
+        // The button is no more than a detour: nothing was created
+        QCOMPARE(syncPlayRequests(ui, QStringLiteral("New")), 0);
+    }
+
+    // In the TV layout a dialog at its tallest leaves the strip a TV may crop free above and below it
+    void theQueueAndSyncPlayDialogsStayInsideTheSafeAreaOfATv()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("home")));
+        QVERIFY(ui.opensWindowOfWidth(2560, 1440));
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QTRY_COMPARE(metrics->property("windowHeight").toReal(), 1440.0);
+        const qreal inset = metrics->property("safeInsetY").toReal();
+        QVERIFY(inset > 0);
+        const auto insideTheSafeArea = [&](QObject *dialog) {
+            const qreal y = dialog->property("y").toReal();
+            const qreal height = dialog->property("height").toReal();
+            return dialog->property("maximumHeight").toReal() <= 1440 - 2 * inset + 0.5
+                   && y >= inset - 0.5 && y + height <= 1440 - inset + 0.5;
+        };
+        QObject *queue = ui.openQueueDialog();
+        QVERIFY(queue);
+        QTRY_VERIFY(insideTheSafeArea(queue));
+        QVERIFY(Ui::closeMenu(queue));
+        QObject *syncPlay = openSyncPlayDialog(ui);
+        QVERIFY(syncPlay);
+        QTRY_VERIFY(insideTheSafeArea(syncPlay));
+    }
+
     void theSyncPlayEntryFollowsTheUsersPolicy()
     {
         Ui ui(m_home->path());
@@ -2122,6 +2181,50 @@ class TestUiQueueRemote : public UiTestCase {
         QCOMPARE(chosen.at(0).at(1).toString(), QStringLiteral("Kodi"));
     }
 
+    // With no device listed the arrows leave the list: Down for the buttons of the footer, Up for the title bar
+    void padLeavesAnEmptyCastList()
+    {
+        PlayerStub stub;
+        CastStub cast;
+        // The search ends at once with nothing found
+        cast.searchStarts = false;
+        stub.cast = &cast;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QObject *root = ui.engine.rootObjects().constFirst();
+        QVERIFY(root->setProperty("player", QVariant::fromValue<QObject *>(&stub)));
+        QObject *dialog = ui.popup(QStringLiteral("castDialog"));
+        QVERIFY(dialog);
+        QVERIFY(QMetaObject::invokeMethod(root, "castCurrent"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QQuickItem *list = nullptr;
+        QTRY_VERIFY((list = ui.item(QStringLiteral("castTargets"))) != nullptr
+                    && list->hasActiveFocus());
+        QCOMPARE(list->property("count").toInt(), 0);
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY(!list->hasActiveFocus());
+        QQuickItem *focus = ui.window->activeFocusItem();
+        QVERIFY(focus && focus->inherits("QQuickAbstractButton"));
+        list->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(list->hasActiveFocus());
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY(!list->hasActiveFocus());
+        QVERIFY(ui.window->activeFocusItem());
+        QCOMPARE(ui.window->activeFocusItem()->objectName(), QStringLiteral("dialogCloseButton"));
+        // Every control of the dialog is reached
+        list->forceActiveFocus(Qt::TabFocusReason);
+        const QList<QQuickItem *> reached = padReach(ui, input);
+        const QStringList names = namesOf(reached);
+        QVERIFY2(names.contains(QStringLiteral("dialogCloseButton")),
+                 qPrintable(names.join(QLatin1Char(' '))));
+        QVERIFY2(reachedFooterButton(reached, QStringLiteral("Cancel")),
+                 qPrintable(names.join(QLatin1Char(' '))));
+    }
+
     void playOnWithAnItemPlaysItThereAndNotesARefusal()
     {
         PlayerStub stub;
@@ -2258,6 +2361,15 @@ class TestUiQueueRemote : public UiTestCase {
         QTRY_VERIFY(ui.showsText(QStringLiteral("Could not restore the queue"), false));
         QVERIFY(!ui.showsText(QStringLiteral("The queue is empty")));
         QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        // The pad has no Tab: Retry is a stop of its own, outside the list
+        QQuickItem *queueList = nullptr;
+        QTRY_VERIFY((queueList = ui.item(QStringLiteral("queueList"))) != nullptr
+                    && queueList->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        const QList<QQuickItem *> reached = padReach(ui, input);
+        QVERIFY2(reachedFooterButton(reached, QStringLiteral("Retry")),
+                 qPrintable(namesOf(reached).join(QLatin1Char(' '))));
         ui.server.listingStatus.clear();
         QQuickItem *retry = nullptr;
         QTRY_VERIFY([&] {
@@ -2637,6 +2749,57 @@ class TestUiQueueRemote : public UiTestCase {
                  QStringLiteral("No playlists"));
     }
 
+    // Remove from Playlist, reached with the Menu button of a remote, asks first: the question starts on Cancel with its ring, so Select keeps the entry, and the list has the keys back
+    void aPadSelectOnTheRemoveFromPlaylistQuestionKeepsTheEntry()
+    {
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QStringList films;
+        for (int i = 1; i <= 2; ++i) {
+            const QString id = QStringLiteral("f3%1").arg(i, 30, 16, QLatin1Char('0'));
+            ui.server.itemsById.insert(
+                id, QJsonDocument(
+                        QJsonObject{{QStringLiteral("Id"), id},
+                                    {QStringLiteral("Name"), QStringLiteral("Film %1").arg(i)},
+                                    {QStringLiteral("Type"), QStringLiteral("Movie")}})
+                        .toJson(QJsonDocument::Compact));
+            films.append(id);
+        }
+        const QString evening = ui.server.seedPlaylist(QStringLiteral("Evening"), films);
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QVERIFY(QMetaObject::invokeMethod(ui.engine.rootObjects().constFirst(), "openPlaylists"));
+        QTRY_VERIFY(ui.item(QStringLiteral("mediaCard_") + evening) != nullptr);
+        ui.clickCenter(ui.item(QStringLiteral("mediaCard_") + evening));
+        QTRY_VERIFY(ui.item(QStringLiteral("playlistRow_1")) != nullptr);
+        QQuickItem *page = ui.currentDetails();
+        QCOMPARE(page->objectName(), QStringLiteral("playlistPage"));
+        QTRY_COMPARE(page->property("loading").toBool(), false);
+        QQuickItem *list = ui.item(QStringLiteral("playlistEntries"));
+        QVERIFY(list);
+        QVERIFY(QMetaObject::invokeMethod(page, "focusPrimary"));
+        QTRY_VERIFY(list->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QObject *menu = ui.popup(QStringLiteral("playlistMenu"));
+        QObject *remove = ui.popup(QStringLiteral("playlistMenuRemove"));
+        QVERIFY(menu && remove);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_VERIFY(remove->property("visible").toBool() && remove->property("enabled").toBool());
+        QVERIFY(QMetaObject::invokeMethod(remove, "click"));
+        QObject *dialog = ui.popup(QStringLiteral("removePlaylistEntryDialog"));
+        QTRY_VERIFY(dialog && dialog->property("opened").toBool());
+        QTRY_VERIFY2(focusOnCancelWithRing(ui),
+                     qPrintable(ui.window->activeFocusItem()
+                                    ? Ui::describe(ui.window->activeFocusItem())
+                                    : QStringLiteral("no focus")));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QTRY_VERIFY(list->hasActiveFocus());
+        QCOMPARE(ui.server.playlistItemIds(evening), films);
+    }
+
     void playlistsAreEditedFromTheKeysTheMenuAndTheirDialogs()
     {
         Ui ui(m_home->path());
@@ -2773,6 +2936,11 @@ class TestUiQueueRemote : public UiTestCase {
         QObject *deleteDialog = ui.popup(QStringLiteral("deletePlaylistDialog"));
         QTRY_VERIFY(deleteDialog && deleteDialog->property("opened").toBool());
         QVERIFY(ui.server.playlistById(evening));
+        // The question starts on Cancel, so that a press of Select deletes nothing; the keys were used last, so its ring shows
+        QTRY_VERIFY2(focusOnCancelWithRing(ui),
+                     qPrintable(ui.window->activeFocusItem()
+                                    ? Ui::describe(ui.window->activeFocusItem())
+                                    : QStringLiteral("no focus")));
         QVERIFY(QMetaObject::invokeMethod(deleteDialog, "confirm"));
         QTRY_VERIFY(ui.server.playlistById(evening) == nullptr);
         QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("playlistsPage"));

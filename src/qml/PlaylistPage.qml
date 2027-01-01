@@ -191,6 +191,8 @@ Kirigami.ScrollablePage {
 
         title: KI18n.i18n("Remove from Playlist")
         standardButtons: Kirigami.Dialog.Cancel
+        // Cancel is the default: the footer is enabled once the dialog has opened
+        onOpened: Qt.callLater(() => removeDialog.standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((page.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
         customFooterActions: [
             Kirigami.Action {
                 objectName: "removePlaylistEntryConfirm"
@@ -288,6 +290,12 @@ Kirigami.ScrollablePage {
     Controls.Menu {
         id: rowMenu
         objectName: "playlistMenu"
+
+        // A menu at the pointer stays out of the strips of the window a TV may crop; the desktop keeps the style's (0), which keeps the menu inside the window
+        leftMargin: PageMetrics.tv ? PageMetrics.safeInsetX : 0
+        rightMargin: PageMetrics.tv ? PageMetrics.safeInsetX : 0
+        topMargin: PageMetrics.tv ? PageMetrics.safeInsetY : 0
+        bottomMargin: PageMetrics.tv ? PageMetrics.safeInsetY : 0
 
         property int row: -1
         property string itemId: ""

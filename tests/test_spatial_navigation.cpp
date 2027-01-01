@@ -10,6 +10,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QtTest/QtTest>
+#include <algorithm>
 #include <memory>
 
 using Kinefin::findSpatialTarget;
@@ -560,7 +561,7 @@ ApplicationWindow {
     Page {
         anchors.fill: parent
         TextField { objectName: "field"; x: 10; y: 10; width: 200; height: 32; text: "abc" }
-        TextArea { objectName: "area"; x: 10; y: 60; width: 200; height: 60; text: "abc" }
+        TextArea { objectName: "area"; x: 10; y: 60; width: 200; height: 60; text: "abc\ndef\nghi" }
         Button { objectName: "below"; x: 10; y: 150; width: 100; height: 30 }
     }
 })"));
@@ -570,7 +571,8 @@ ApplicationWindow {
         QCOMPARE(scene.focused(), QStringLiteral("field"));
         QVERIFY(scene.press("down"));
         QCOMPARE(scene.focused(), QStringLiteral("area"));
-        // A text area keeps every arrow
+        // A text area keeps its arrows while the cursor has room that way: here it is in the middle line, away from the start
+        scene.item("area")->setProperty("cursorPosition", 5);
         for (const char *keycode : {"down", "up", "left", "right"}) {
             QVERIFY(scene.press(keycode));
             QCOMPARE(scene.focused(), QStringLiteral("area"));
@@ -578,6 +580,103 @@ ApplicationWindow {
         // Select in a field is the field's own: no stray space
         QVERIFY(scene.press("select"));
         QVERIFY(!scene.item("area")->property("text").toString().contains(QLatin1Char(' ')));
+    }
+
+    void aTextAreaLeavesAtItsEdges()
+    {
+        Scene scene;
+        QVERIFY(scene.load(R"(
+ApplicationWindow {
+    width: 400; height: 300; visible: true
+    Page {
+        anchors.fill: parent
+        TextField { objectName: "above"; x: 120; y: 10; width: 200; height: 32 }
+        TextArea { objectName: "area"; x: 120; y: 60; width: 200; height: 80; text: "abc\ndef" }
+        Button { objectName: "below"; x: 120; y: 170; width: 100; height: 30 }
+        Button { objectName: "before"; x: 10; y: 80; width: 100; height: 30 }
+    }
+})"));
+        QQuickItem *area = scene.item("area");
+        QVERIFY(scene.focus("area"));
+        // A held arrow stays in the text at its edge: only a fresh press leaves
+        area->setProperty("cursorPosition", 0);
+        for (const char *keycode : {"up", "left"}) {
+            QVERIFY(scene.press(keycode, true));
+            QCOMPARE(scene.focused(), QStringLiteral("area"));
+        }
+        area->setProperty("cursorPosition", 6);
+        QVERIFY(scene.press("down", true));
+        QCOMPARE(scene.focused(), QStringLiteral("area"));
+        // Up on the first line and Left at the start leave; Down on it stays in the text
+        area->setProperty("cursorPosition", 0);
+        QVERIFY(scene.press("down"));
+        QCOMPARE(scene.focused(), QStringLiteral("area"));
+        QCOMPARE(area->property("cursorPosition").toInt(), 4);
+        area->setProperty("cursorPosition", 0);
+        QVERIFY(scene.press("up"));
+        QCOMPARE(scene.focused(), QStringLiteral("above"));
+        QVERIFY(scene.focus("area"));
+        area->setProperty("cursorPosition", 0);
+        QVERIFY(scene.press("left"));
+        QCOMPARE(scene.focused(), QStringLiteral("before"));
+        // Down on the last line leaves, Up on it stays
+        QVERIFY(scene.focus("area"));
+        area->setProperty("cursorPosition", 6);
+        QVERIFY(scene.press("up"));
+        QCOMPARE(scene.focused(), QStringLiteral("area"));
+        QCOMPARE(area->property("cursorPosition").toInt(), 2);
+        area->setProperty("cursorPosition", 6);
+        QVERIFY(scene.press("down"));
+        QCOMPARE(scene.focused(), QStringLiteral("below"));
+    }
+
+    // The buttons of a dialog's footer are the rows of the button box's list, whose current row never follows the focus: an arrow moves to the next button by its place at the first press, from the current row too, and the list never takes it
+    void theFooterButtonsOfADialogMoveByTheirPlace()
+    {
+        Scene scene;
+        QVERIFY(scene.load(R"(
+ApplicationWindow {
+    width: 400; height: 300; visible: true
+    Dialog {
+        parent: Overlay.overlay
+        x: 10; y: 10; width: 380; height: 200
+        closePolicy: Popup.NoAutoClose; visible: true
+        footer: DialogButtonBox {
+            Button { objectName: "a"; text: "A" }
+            Button { objectName: "b"; text: "B" }
+            Button { objectName: "c"; text: "C" }
+        }
+    }
+})"));
+        QList<QQuickItem *> buttons{scene.item("a"), scene.item("b"), scene.item("c")};
+        QVERIFY(!buttons.contains(nullptr));
+        QTRY_VERIFY(std::ranges::all_of(buttons, [](const QQuickItem *button) {
+            return button->isVisible() && button->width() > 0;
+        }));
+        // Left to right, which is their order as rows of the list too
+        std::ranges::sort(buttons, {}, [](const QQuickItem *button) {
+            return button->mapToScene(QPointF(0, 0)).x();
+        });
+        QQuickItem *content = buttons.first()->parentItem();
+        QQuickItem *view = content ? content->parentItem() : nullptr;
+        QVERIFY(view && view->inherits("QQuickItemView"));
+        // Each press starts on the list's current row: the case where the list would take the arrow for itself
+        const auto pressFrom = [&](int place, const char *keycode) {
+            view->setProperty("currentIndex", place);
+            buttons.at(place)->forceActiveFocus(Qt::TabFocusReason);
+            scene.press(keycode);
+            return scene.window->activeFocusItem();
+        };
+        QCOMPARE(pressFrom(0, "right"), buttons.at(1));
+        QVERIFY(buttons.at(1)->property("visualFocus").toBool());
+        QCOMPARE(pressFrom(1, "left"), buttons.at(0));
+        QVERIFY(buttons.at(0)->property("visualFocus").toBool());
+        // With nothing that way the focus stays where it is, and the list keeps its row
+        view->setProperty("currentIndex", 0);
+        buttons.at(2)->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(scene.press("right"));
+        QCOMPARE(scene.window->activeFocusItem(), buttons.at(2));
+        QCOMPARE(view->property("currentIndex").toInt(), 0);
     }
 
     void aFocusedScrollViewEntersItsFirstBlock()

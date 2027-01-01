@@ -131,6 +131,8 @@ Kirigami.ScrollablePage {
 
         title: KI18n.i18n("Replace Image")
         standardButtons: Kirigami.Dialog.Cancel
+        // Cancel is the default: the footer is enabled once the dialog has opened
+        onOpened: Qt.callLater(() => replaceDialog.standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((page.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
         customFooterActions: [
             Kirigami.Action {
                 objectName: "confirmReplaceImage"

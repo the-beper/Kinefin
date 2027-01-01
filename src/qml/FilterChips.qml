@@ -28,7 +28,22 @@ Flow {
     visible: list !== null && (dialog.chips.length > 0 || resolving)
     spacing: Kirigami.Units.smallSpacing
 
+    // A remove button or Clear Filters that was pressed is gone with its chip (the chips are built again from the new filters, and the bar hides with the last one): a user on the keys gets the focus back on the chip that took its place, else on the page, where it would otherwise stay with nothing and a pad would be dead
+    function refocus(removedIndex) {
+        if (!(Window.window?.keyboardDriven ?? false))
+            return;
+        Qt.callLater(() => {
+            const chip = removedIndex >= 0 && bar.visible ? chips.itemAt(Math.min(removedIndex, chips.count - 1)) : null;
+            // The first stop of the chip is its remove button
+            if (chip)
+                chip.nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason);
+            else
+                Window.window?.pageStack?.currentItem?.focusPrimary?.();
+        });
+    }
+
     Repeater {
+        id: chips
         model: bar.dialog.chips
 
         delegate: Rectangle {
@@ -74,7 +89,11 @@ Flow {
                     Controls.ToolTip.text: text
                     Controls.ToolTip.visible: hovered || visualFocus || removeHold.held
                     Controls.ToolTip.delay: removeHold.held ? 0 : Kirigami.Units.toolTipDelay
-                    onClicked: bar.dialog.removeChip(chip.modelData)
+                    onClicked: {
+                        const at = chip.index;
+                        bar.dialog.removeChip(chip.modelData);
+                        bar.refocus(at);
+                    }
 
                     ButtonHold {
                         id: removeHold
@@ -97,6 +116,9 @@ Flow {
         flat: true
         icon.name: "edit-clear-all"
         text: KI18n.i18n("Clear Filters")
-        onClicked: bar.list.clearFilters()
+        onClicked: {
+            bar.list.clearFilters();
+            bar.refocus(-1);
+        }
     }
 }

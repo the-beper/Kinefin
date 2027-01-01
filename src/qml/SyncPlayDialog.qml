@@ -30,7 +30,8 @@ Kirigami.Dialog {
     title: KI18n.i18nc("@title:window", "SyncPlay")
     preferredWidth: Kirigami.Units.gridUnit * 28
     maximumWidth: Kirigami.Units.gridUnit * 34
-    maximumHeight: absoluteMaximumHeight - Kirigami.Units.gridUnit * 4
+    // Centred, so the room left above and below it is at least the safe area of a TV
+    maximumHeight: PageMetrics.tv ? Math.min(absoluteMaximumHeight - Kirigami.Units.gridUnit * 4, PageMetrics.windowHeight - 2 * PageMetrics.safeInsetY) : absoluteMaximumHeight - Kirigami.Units.gridUnit * 4
     customFooterActions: [
         Kirigami.Action {
             objectName: "syncPlayFollowAction"
@@ -531,6 +532,14 @@ Kirigami.Dialog {
                     placeholderText: KI18n.i18n("Enter a group name")
                     Accessible.name: KI18n.i18n("Name of the new group")
                     onAccepted: createButton.clicked()
+                    // A single-line field keeps the sideways keys for its cursor: at the end of the text, the one toward the button moves the focus to it
+                    Keys.onPressed: event => {
+                        const towardButton = Application.layoutDirection === Qt.RightToLeft ? Qt.Key_Left : Qt.Key_Right;
+                        if (event.key === towardButton && event.modifiers === Qt.NoModifier && cursorPosition === length && createButton.enabled) {
+                            createButton.forceActiveFocus(Qt.TabFocusReason);
+                            event.accepted = true;
+                        }
+                    }
                 }
                 QQC2.Button {
                     id: createButton

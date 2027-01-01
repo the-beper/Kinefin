@@ -1148,6 +1148,57 @@ class TestUiDownloads : public UiTestCase {
         QTRY_VERIFY(seasonMenu->property("visible").toBool());
     }
 
+    // The dialogs of a series start on a control a pad can move on from: Download All on its check box once the episodes are read (its Download button is off until then), Automatic Downloads on the radio button of its kind. The control shows its focus ring from the start only when the keys drive the window, as they do from the start in the TV layout
+    void theDownloadAllAndRuleDialogsTakeTheFocus()
+    {
+        Ui ui(m_home->path());
+        ui.serveShow();
+        QJsonObject episode = fixtureObject(QStringLiteral("episode_item"));
+        episode.insert(QStringLiteral("Id"), QStringLiteral("%1").arg(1, 32, 16, QLatin1Char('d')));
+        episode.insert(QStringLiteral("Name"), QStringLiteral("Episode 1"));
+        episode.insert(QStringLiteral("CanDownload"), true);
+        episode.insert(QStringLiteral("UserData"), QJsonObject{{QStringLiteral("Played"), false}});
+        ui.server.listingRawBody.insert(
+            QStringLiteral("Items"),
+            QJsonDocument(QJsonObject{{QStringLiteral("Items"), QJsonArray{episode}},
+                                      {QStringLiteral("TotalRecordCount"), 1}})
+                .toJson(QJsonDocument::Compact));
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        QQuickItem *series = openDetails(ui, kSeriesId);
+        QVERIFY(series);
+        const auto focusName = [&ui] {
+            const QQuickItem *focus = ui.window->activeFocusItem();
+            return focus ? focus->objectName() : QString();
+        };
+        // Signing in with the pointer took the keys off the window: each layout sets them as its user would have them
+        const bool keyboardDriven = ui.tv();
+        ui.window->setProperty("keyboardDriven", keyboardDriven);
+        const auto focusRing = [&ui] {
+            const QQuickItem *focus = ui.window->activeFocusItem();
+            return focus && focus->property("visualFocus").toBool();
+        };
+
+        QObject *all = series->findChild<QObject *>(QStringLiteral("downloadAllAction"));
+        QObject *allDialog = series->findChild<QObject *>(QStringLiteral("downloadAllDialog"));
+        QVERIFY(all && allDialog);
+        QVERIFY(QMetaObject::invokeMethod(all, "trigger"));
+        QTRY_VERIFY(allDialog->property("opened").toBool());
+        QTRY_VERIFY(allDialog->property("ready").toBool());
+        QTRY_COMPARE(focusName(), QStringLiteral("downloadAllUnwatchedOnly"));
+        QCOMPARE(focusRing(), keyboardDriven);
+        QVERIFY(QMetaObject::invokeMethod(allDialog, "close"));
+        QTRY_VERIFY(!allDialog->property("opened").toBool());
+
+        QObject *rule = series->findChild<QObject *>(QStringLiteral("automaticDownloadsAction"));
+        QObject *ruleDialog = series->findChild<QObject *>(QStringLiteral("ruleDialog"));
+        QVERIFY(rule && ruleDialog);
+        QVERIFY(QMetaObject::invokeMethod(rule, "trigger"));
+        QTRY_VERIFY(ruleDialog->property("opened").toBool());
+        QTRY_COMPARE(focusName(), QStringLiteral("ruleKindNextN"));
+        QCOMPARE(focusRing(), keyboardDriven);
+    }
+
     // The dialog of a paused rule says so, and says where to switch it on
     void theRuleDialogOfAPausedRuleSaysSo()
     {
@@ -1298,6 +1349,305 @@ class TestUiDownloads : public UiTestCase {
         QVERIFY(QMetaObject::invokeMethod(ui.shellAction(QStringLiteral("downloadsTabAction")),
                                           "trigger"));
         QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("downloadsPage"));
+    }
+
+    // The pad has no Tab and cannot enter the buttons of a card: the Menu key on a grid opens a menu of what they do, Select does on a card that is not downloaded, and Select on the entry runs it
+    void padDrivesADownloadCard()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        serveDownloadable(ui, kMovieId);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        // The card changes state in place: the page never meets the fake server
+        QVERIFY(putDownload(ui, 4096, 100, QStringLiteral("fetching")));
+        QVERIFY(QMetaObject::invokeMethod(ui.shellAction(QStringLiteral("downloadsTabAction")),
+                                          "trigger"));
+        QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("downloadsPage"));
+        QQuickItem *active = nullptr;
+        QQuickItem *completed = nullptr;
+        QTRY_VERIFY((active = ui.item(QStringLiteral("downloadsActive"))) != nullptr);
+        QVERIFY((completed = ui.item(QStringLiteral("downloadsCompleted"))) != nullptr);
+        QTRY_COMPARE(active->property("count").toInt(), 1);
+        QObject *menu = ui.currentDetails()->findChild<QObject *>(QStringLiteral("downloadMenu"));
+        QVERIFY(menu);
+        const auto entries = [menu] {
+            QStringList names;
+            for (const QQuickItem *entry : Ui::entriesOf(menu)) {
+                if (entry->isVisible() && !entry->objectName().isEmpty())
+                    names << entry->objectName();
+            }
+            return names;
+        };
+        const auto card = [&] { return ui.item(QStringLiteral("downloadRow_") + kMovieId); };
+        const auto stateIs = [&](const char *state) {
+            return card() && card()->property("recordState").toString() == QLatin1String(state);
+        };
+        const auto focusOn = [&](QQuickItem *grid) {
+            grid->setProperty("currentIndex", 0);
+            grid->forceActiveFocus(Qt::TabFocusReason);
+            return grid->hasActiveFocus();
+        };
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QObject *dialog =
+            ui.currentDetails()->findChild<QObject *>(QStringLiteral("downloadsPageRemoveDialog"));
+        QVERIFY(dialog);
+
+        // A card that runs: Pause and Cancel Download
+        QVERIFY(focusOn(active));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(entries(), (QStringList{QStringLiteral("downloadMenuMain"),
+                                         QStringLiteral("downloadMenuCancel")}));
+        QCOMPARE(Ui::entriesOf(menu).first()->property("text").toString(), QStringLiteral("Pause"));
+        QVERIFY(Ui::closeMenu(menu));
+
+        // A paused card: Select opens the menu, which has Resume and Delete Download…, and Delete Download… asks first
+        QVERIFY(putDownload(ui, 4096, 100, QStringLiteral("paused")));
+        QTRY_VERIFY(stateIs("paused"));
+        QVERIFY(focusOn(active));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(entries(), (QStringList{QStringLiteral("downloadMenuMain"),
+                                         QStringLiteral("downloadMenuDelete")}));
+        QCOMPARE(Ui::entriesOf(menu).first()->property("text").toString(),
+                 QStringLiteral("Resume"));
+        QQuickItem *remove = nullptr;
+        for (QQuickItem *entry : Ui::entriesOf(menu)) {
+            if (entry->objectName() == QLatin1String("downloadMenuDelete"))
+                remove = entry;
+        }
+        QVERIFY(remove);
+        QVERIFY(QMetaObject::invokeMethod(remove, "click"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        // The dialog opens on Cancel, so that Select never deletes
+        QTRY_VERIFY(ui.window->activeFocusItem() != nullptr
+                    && ui.window->activeFocusItem()->inherits("QQuickAbstractButton")
+                    && ui.window->activeFocusItem()->property("text").toString()
+                           == QLatin1String("Cancel"));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QCOMPARE(ui.controller.downloads()->downloadState(kMovieId), QStringLiteral("paused"));
+        QTRY_VERIFY(!menu->property("visible").toBool());
+
+        // A downloaded card: Play, Export… and Delete Download… are the entries
+        QVERIFY(putDownload(ui, 4096, 4096, QStringLiteral("completed")));
+        QTRY_COMPARE(completed->property("count").toInt(), 1);
+        QTRY_VERIFY(completed->property("currentItem").value<QQuickItem *>() != nullptr);
+        QVERIFY(focusOn(completed));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(entries(), (QStringList{QStringLiteral("downloadMenuMain"),
+                                         QStringLiteral("downloadMenuExport"),
+                                         QStringLiteral("downloadMenuDelete")}));
+        QCOMPARE(Ui::entriesOf(menu).first()->property("text").toString(), QStringLiteral("Play"));
+        QVERIFY(Ui::closeMenu(menu));
+
+        // The first entry takes Select: a paused card resumes, and leaves the state it was in
+        ui.server.holdDownload = true;
+        QVERIFY(putDownload(ui, 4096, 100, QStringLiteral("paused")));
+        QTRY_VERIFY(stateIs("paused"));
+        QTRY_COMPARE(active->property("count").toInt(), 1);
+        QVERIFY(focusOn(active));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY_WITH_TIMEOUT(ui.controller.downloads()->downloadState(kMovieId)
+                                     != QLatin1String("paused"),
+                                 scaled(5000));
+        ui.server.holdDownload = false;
+        ui.server.releaseDownloads();
+    }
+
+    // The toolbar of the page is on the way too: the pad leaves the grid for it
+    void padReachesTheDownloadsToolbar()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        QVERIFY(putDownload(ui, 4096, 100, QStringLiteral("paused")));
+        QVERIFY(QMetaObject::invokeMethod(ui.shellAction(QStringLiteral("downloadsTabAction")),
+                                          "trigger"));
+        QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("downloadsPage"));
+        QQuickItem *active = nullptr;
+        QTRY_VERIFY((active = ui.item(QStringLiteral("downloadsActive"))) != nullptr);
+        QTRY_COMPARE(active->property("count").toInt(), 1);
+        QTRY_VERIFY(active->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        const QStringList names = namesOf(padReach(ui, input));
+        QVERIFY2(names.contains(QStringLiteral("downloadsActive")),
+                 qPrintable(names.join(QLatin1Char(' '))));
+        QVERIFY2(names.contains(QStringLiteral("downloadSettingsButton")),
+                 qPrintable(names.join(QLatin1Char(' '))));
+    }
+
+    // A TV may crop the edges of the screen: the counts at the foot of the page stay inside the safe area
+    void theDownloadsFooterStaysInsideTheSafeAreaOfATv()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(putDownload(ui, 4096, 100, QStringLiteral("paused")));
+        QVERIFY(QMetaObject::invokeMethod(ui.shellAction(QStringLiteral("downloadsTabAction")),
+                                          "trigger"));
+        QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("downloadsPage"));
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QTRY_VERIFY(metrics->property("safeInsetX").toReal() > 0);
+        QQuickItem *count = nullptr;
+        QQuickItem *freeSpace = nullptr;
+        QTRY_VERIFY((count = ui.item(QStringLiteral("downloadsFooterCount"))) != nullptr
+                    && count->isVisible());
+        QTRY_VERIFY((freeSpace = ui.item(QStringLiteral("downloadsFooterFree"))) != nullptr);
+        QTRY_VERIFY(insideSafeArea(ui, count));
+        // The free space ends the row, when the disk tells it
+        if (freeSpace->isVisible())
+            QTRY_VERIFY(insideSafeArea(ui, freeSpace));
+        QVERIFY(sceneRect(count).left() >= metrics->property("safeInsetX").toReal() - 0.5);
+    }
+
+    // The menus of a download card and of a rule open under them and keep the strips a TV may crop as margins in the TV layout, the default ones on the desktop
+    void theDownloadMenusKeepTheStripsAsMarginsInTheTvLayout_data()
+    {
+        QTest::addColumn<bool>("tvLayout");
+        QTest::newRow("desktop layout") << false;
+        QTest::newRow("TV layout") << true;
+    }
+
+    void theDownloadMenusKeepTheStripsAsMarginsInTheTvLayout()
+    {
+        QFETCH(bool, tvLayout);
+        Ui ui(m_home->path(),
+              tvLayout ? Kinefin::InterfaceLayout::Tv : Kinefin::InterfaceLayout::Desktop);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QTRY_VERIFY(!tvLayout || metrics->property("safeInsetY").toInt() > 0);
+        const auto margins = [](const QObject *menu) {
+            return QStringLiteral("%1 %2 %3 %4")
+                .arg(menu->property("leftMargin").toReal())
+                .arg(menu->property("rightMargin").toReal())
+                .arg(menu->property("topMargin").toReal())
+                .arg(menu->property("bottomMargin").toReal());
+        };
+        const auto expected = [&] {
+            const qreal x = tvLayout ? metrics->property("safeInsetX").toInt() : 0;
+            const qreal y = tvLayout ? metrics->property("safeInsetY").toInt() : 0;
+            return QStringLiteral("%1 %2 %3 %4").arg(x).arg(x).arg(y).arg(y);
+        };
+        QVERIFY(putDownload(ui, 4096, 100, QStringLiteral("paused")));
+        QVERIFY(QMetaObject::invokeMethod(ui.shellAction(QStringLiteral("downloadsTabAction")),
+                                          "trigger"));
+        QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("downloadsPage"));
+        const QObject *cardMenu =
+            ui.currentDetails()->findChild<QObject *>(QStringLiteral("downloadMenu"));
+        QVERIFY(cardMenu);
+        QTRY_COMPARE(margins(cardMenu), expected());
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "openDownloadRules"));
+        QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("downloadRulesPage"));
+        const QObject *ruleMenu =
+            ui.currentDetails()->findChild<QObject *>(QStringLiteral("downloadRuleMenu"));
+        QVERIFY(ruleMenu);
+        QTRY_COMPARE(margins(ruleMenu), expected());
+    }
+
+    // The pad cannot enter the switch and the buttons of a rule row: Menu opens a menu with Pause, Edit Automatic Downloads… and Stop Automatic Downloads
+    void padPausesAndStopsARule()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveShow();
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        Kinefin::DownloadsController *downloads = ui.controller.downloads();
+        QVERIFY(downloads->setSeriesRule(kSeriesId, QStringLiteral("Series"),
+                                         QStringLiteral("nextN"), -1, 3));
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "openDownloadRules"));
+        QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("downloadRulesPage"));
+        QQuickItem *page = ui.currentDetails();
+        QQuickItem *list = nullptr;
+        QTRY_VERIFY((list = ui.item(QStringLiteral("downloadRulesList"))) != nullptr);
+        QTRY_VERIFY(ui.item(QStringLiteral("downloadRule_") + kSeriesId) != nullptr);
+        QObject *menu = page->findChild<QObject *>(QStringLiteral("downloadRuleMenu"));
+        QVERIFY(menu);
+        const auto entries = [menu] {
+            QStringList names;
+            for (const QQuickItem *entry : Ui::entriesOf(menu)) {
+                if (entry->isVisible() && !entry->objectName().isEmpty())
+                    names << entry->objectName();
+            }
+            return names;
+        };
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QTRY_VERIFY(list->hasActiveFocus());
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(entries(), (QStringList{QStringLiteral("downloadRuleMenuToggle"),
+                                         QStringLiteral("downloadRuleMenuEdit"),
+                                         QStringLiteral("downloadRuleMenuStop")}));
+        QCOMPARE(Ui::entriesOf(menu).first()->property("text").toString(), QStringLiteral("Pause"));
+        // The first entry takes Select: the rule is paused
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(!downloads->seriesRule(kSeriesId).value(QStringLiteral("enabled")).toBool());
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        // The menu offers to switch it on again, and Stop Automatic Downloads removes the rule
+        QTRY_VERIFY(list->hasActiveFocus());
+        QVERIFY(input.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_COMPARE(Ui::entriesOf(menu).first()->property("text").toString(),
+                     QStringLiteral("Resume"));
+        QQuickItem *stop = nullptr;
+        for (QQuickItem *entry : Ui::entriesOf(menu)) {
+            if (entry->objectName() == QLatin1String("downloadRuleMenuStop"))
+                stop = entry;
+        }
+        QVERIFY(stop);
+        QVERIFY(QMetaObject::invokeMethod(stop, "click"));
+        QTRY_VERIFY(downloads->seriesRule(kSeriesId).isEmpty());
+        QTRY_VERIFY(ui.item(QStringLiteral("downloadRulesEmpty"))->isVisible());
+    }
+
+    // The ring shows on the first row from the start in the TV layout, and the row keeps its content inside the safe area
+    void theRulesPageStartsOnItsFirstRowInsideTheSafeAreaOfATv()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveShow();
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        // A TV starts keyboard driven until the first click, which the window opening here counts as
+        QVERIFY(ui.window->setProperty("keyboardDriven", true));
+        QVERIFY(ui.controller.downloads()->setSeriesRule(kSeriesId, QStringLiteral("Series"),
+                                                         QStringLiteral("nextN"), -1, 3));
+        QVERIFY(QMetaObject::invokeMethod(ui.window, "openDownloadRules"));
+        QTRY_COMPARE(ui.currentDetails()->objectName(), QStringLiteral("downloadRulesPage"));
+        QQuickItem *row = nullptr;
+        QTRY_VERIFY((row = ui.item(QStringLiteral("downloadRule_") + kSeriesId)) != nullptr);
+        QTRY_VERIFY(row->property("highlighted").toBool());
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QTRY_VERIFY(metrics->property("safeInsetX").toReal() > 0);
+        QQuickItem *stop = ui.item(QStringLiteral("downloadRuleStop_") + kSeriesId);
+        QVERIFY(stop);
+        QTRY_VERIFY(insideSafeArea(ui, stop));
+        QQuickItem *name = nullptr;
+        for (QQuickItem *candidate : ui.itemsWithText(QStringLiteral("Series"))) {
+            if (row->isAncestorOf(candidate))
+                name = candidate;
+        }
+        QVERIFY(name);
+        QTRY_VERIFY(insideSafeArea(ui, name));
     }
 };
 

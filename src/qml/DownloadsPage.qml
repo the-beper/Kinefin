@@ -245,6 +245,49 @@ Kirigami.ScrollablePage {
         page.downloads.removeDownload(serverId, userId, itemId);
     }
 
+    // The main action of a card, as its button and its menu entry word and do it
+    function rowActionText(action) {
+        switch (action) {
+        case "play":
+            return KI18n.i18n("Play");
+        case "resume":
+            return KI18n.i18n("Resume");
+        case "retry":
+            return KI18n.i18n("Retry");
+        }
+        return KI18n.i18n("Pause");
+    }
+
+    function rowActionIcon(action) {
+        return action === "retry" ? "view-refresh" : action === "pause" ? "media-playback-pause" : "media-playback-start";
+    }
+
+    function runRowAction(action, serverId, userId, itemId) {
+        switch (action) {
+        case "play":
+            page.shell.playDownload(serverId, userId, itemId);
+            break;
+        case "pause":
+            page.pauseRow(serverId, userId, itemId);
+            break;
+        default:
+            page.resumeRow(serverId, userId, itemId);
+        }
+    }
+
+    function askExport(serverId, userId, itemId) {
+        exportDialog.serverId = serverId;
+        exportDialog.userId = userId;
+        exportDialog.itemId = itemId;
+        exportDialog.open();
+    }
+
+    // The menu of a card, at the card, for the keys: the Menu key and Return on a card that is not downloaded open it, as the pad has no way into the buttons of a card
+    function openCardMenu(card) {
+        cardMenu.card = card;
+        cardMenu.popup(card, card.leftInset + Kirigami.Units.largeSpacing, card.height - card.bottomInset);
+    }
+
     // The conflicts are resolved together: the summary box has no choice per item
     function resolveConflicts(keepServer) {
         for (const conflict of page.outboxConflicts)
@@ -270,6 +313,8 @@ Kirigami.ScrollablePage {
 
         title: KI18n.i18n("Delete Download")
         standardButtons: Kirigami.Dialog.Cancel
+        // Cancel takes the keys, so that a press of Select never deletes
+        onOpened: Qt.callLater(() => standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((page.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.OtherFocusReason))
         customFooterActions: [
             Kirigami.Action {
                 objectName: "removeDownloadConfirm"
@@ -303,6 +348,66 @@ Kirigami.ScrollablePage {
         onAccepted: page.connection.downloads.exportDownload(serverId, userId, itemId, selectedFolder)
     }
 
+    // The entries are the buttons of a card, for the card the menu was opened for: they follow that card while the menu is open and do nothing once it is gone
+    Controls.Menu {
+        id: cardMenu
+        objectName: "downloadMenu"
+
+        // A menu under a card stays out of the strips of the window a TV may crop; the desktop keeps the style's (0), which keeps the menu inside the window
+        leftMargin: PageMetrics.tv ? PageMetrics.safeInsetX : 0
+        rightMargin: PageMetrics.tv ? PageMetrics.safeInsetX : 0
+        topMargin: PageMetrics.tv ? PageMetrics.safeInsetY : 0
+        bottomMargin: PageMetrics.tv ? PageMetrics.safeInsetY : 0
+
+        property var card: null
+
+        Controls.MenuItem {
+            objectName: "downloadMenuMain"
+            readonly property string mainAction: cardMenu.card?.rowAction ?? ""
+            visible: mainAction.length > 0
+            height: visible ? implicitHeight : 0
+            text: page.rowActionText(mainAction)
+            icon.name: page.rowActionIcon(mainAction)
+            onTriggered: {
+                if (cardMenu.card)
+                    page.runRowAction(mainAction, cardMenu.card.serverId, cardMenu.card.userId, cardMenu.card.itemId);
+            }
+        }
+        Controls.MenuItem {
+            objectName: "downloadMenuExport"
+            visible: cardMenu.card?.downloaded ?? false
+            height: visible ? implicitHeight : 0
+            text: KI18n.i18n("Export…")
+            icon.name: "document-export"
+            onTriggered: {
+                if (cardMenu.card)
+                    page.askExport(cardMenu.card.serverId, cardMenu.card.userId, cardMenu.card.itemId);
+            }
+        }
+        Controls.MenuItem {
+            objectName: "downloadMenuCancel"
+            visible: cardMenu.card?.cancellable ?? false
+            height: visible ? implicitHeight : 0
+            text: KI18n.i18n("Cancel Download")
+            icon.name: "process-stop"
+            onTriggered: {
+                if (cardMenu.card)
+                    page.cancelRow(cardMenu.card.serverId, cardMenu.card.userId, cardMenu.card.itemId);
+            }
+        }
+        Controls.MenuItem {
+            objectName: "downloadMenuDelete"
+            visible: cardMenu.card?.removable ?? false
+            height: visible ? implicitHeight : 0
+            text: KI18n.i18n("Delete Download…")
+            icon.name: "edit-delete"
+            onTriggered: {
+                if (cardMenu.card)
+                    page.askRemove(cardMenu.card.serverId, cardMenu.card.userId, cardMenu.card.itemId, cardMenu.card.name);
+            }
+        }
+    }
+
     // A label of a status line in the small font with tabular figures, so that the widest text of a part is measured the way the part is drawn
     component FigureLabel: Controls.Label {
         textFormat: Text.PlainText
@@ -314,7 +419,7 @@ Kirigami.ScrollablePage {
         Accessible.ignored: true
     }
 
-    // A section of the downloads as a grid of cards: two columns where the reading width holds two cards, one below that. It grows with its cards and the page scrolls. One tab stop: the arrows move inside it and on to the other section, Return plays a downloaded card, Delete asks to delete one
+    // A section of the downloads as a grid of cards: two columns where the reading width holds two cards, one below that. It grows with its cards and the page scrolls. One tab stop: the arrows move inside it and on to the other section, Return plays a downloaded card and opens the menu of another, Menu opens the menu of any, Delete asks to delete one
     component DownloadCard: Controls.ItemDelegate {
         required property string serverId
         required property string userId
@@ -323,6 +428,12 @@ Kirigami.ScrollablePage {
         required property bool downloaded
         required property string recordState
         readonly property bool removable: ["paused", "error", "completed", "exported"].indexOf(recordState) >= 0
+        readonly property bool cancellable: ["queued", "fetching", "waiting"].indexOf(recordState) >= 0
+        // What the main button of the card does: "play", "resume", "retry" or "pause", empty when it has none
+        readonly property string rowAction: downloaded ? "play"
+            : recordState === "paused" ? "resume"
+            : recordState === "error" ? "retry"
+            : cancellable ? "pause" : ""
     }
 
     component DownloadGrid: GridView {
@@ -343,10 +454,20 @@ Kirigami.ScrollablePage {
                 Spatial.reveal(currentItem);
         }
 
-        function playCurrent() {
+        // A downloaded card plays; another has no action to run at once, so Return opens its menu
+        function activateCurrent() {
             const card = currentItem as DownloadCard;
-            if (card?.downloaded)
+            if (!card)
+                return;
+            if (card.downloaded)
                 page.shell.playDownload(card.serverId, card.userId, card.itemId);
+            else
+                page.openCardMenu(card);
+        }
+        function openCurrentMenu() {
+            const card = currentItem as DownloadCard;
+            if (card)
+                page.openCardMenu(card);
         }
 
         Layout.fillWidth: true
@@ -394,8 +515,15 @@ Kirigami.ScrollablePage {
             if (event.accepted)
                 grid.previous.enter(currentIndex % columns, true);
         }
-        Keys.onReturnPressed: playCurrent()
-        Keys.onEnterPressed: playCurrent()
+        Keys.onReturnPressed: activateCurrent()
+        Keys.onEnterPressed: activateCurrent()
+        Keys.onMenuPressed: openCurrentMenu()
+        Keys.onPressed: event => {
+            if (event.modifiers === Qt.ShiftModifier && event.key === Qt.Key_F10) {
+                openCurrentMenu();
+                event.accepted = true;
+            }
+        }
         Keys.onDeletePressed: {
             const card = grid.currentItem as DownloadCard;
             if (card?.removable)
@@ -427,7 +555,6 @@ Kirigami.ScrollablePage {
             // One status line shared by the card and its accessible description
             readonly property string statusText: page.rowStatus(recordState, error, size, statusParts, played, addedAt)
             readonly property string detailText: page.detailText(seriesName, seasonNumber, episodeNumber, year, runtimeTicks)
-            readonly property bool cancellable: ["queued", "fetching", "waiting"].indexOf(recordState) >= 0
             // The ring the keyboard and the pad show, as the cards of the other pages
             readonly property bool ring: GridView.isCurrentItem && GridView.view.activeFocus && (page.shell?.keyboardDriven ?? true)
 
@@ -651,33 +778,17 @@ Kirigami.ScrollablePage {
 
                     RowButton {
                         objectName: "downloadPlay_" + row.itemId
-                        readonly property string rowAction: row.downloaded ? "play"
-                            : row.recordState === "paused" ? "resume"
-                            : row.recordState === "error" ? "retry"
-                            : row.cancellable ? "pause" : ""
+                        readonly property string rowAction: row.rowAction
                         visible: rowAction.length > 0
                         // The card's main action stands out from the others
                         flat: false
-                        text: rowAction === "play" ? KI18n.i18n("Play")
-                            : rowAction === "resume" ? KI18n.i18n("Resume")
-                            : rowAction === "retry" ? KI18n.i18n("Retry") : KI18n.i18n("Pause")
-                        icon.name: rowAction === "retry" ? "view-refresh" : rowAction === "pause" ? "media-playback-pause" : "media-playback-start"
+                        text: page.rowActionText(rowAction)
+                        icon.name: page.rowActionIcon(rowAction)
                         Accessible.name: rowAction === "play" ? KI18n.i18nc("@action:button %1 is the item", "Play %1", row.name)
                             : rowAction === "resume" ? KI18n.i18nc("@action:button %1 is the item", "Resume %1", row.name)
                             : rowAction === "retry" ? KI18n.i18nc("@action:button %1 is the item", "Retry %1", row.name)
                             : KI18n.i18nc("@action:button %1 is the item", "Pause %1", row.name)
-                        onClicked: {
-                            switch (rowAction) {
-                            case "play":
-                                page.shell.playDownload(row.serverId, row.userId, row.itemId);
-                                break;
-                            case "pause":
-                                page.pauseRow(row.serverId, row.userId, row.itemId);
-                                break;
-                            default:
-                                page.resumeRow(row.serverId, row.userId, row.itemId);
-                            }
-                        }
+                        onClicked: page.runRowAction(rowAction, row.serverId, row.userId, row.itemId)
                     }
                     RowButton {
                         objectName: "downloadExport_" + row.itemId
@@ -685,12 +796,7 @@ Kirigami.ScrollablePage {
                         text: KI18n.i18n("Export…")
                         icon.name: "document-export"
                         Accessible.name: KI18n.i18nc("@action:button %1 is the item", "Export %1", row.name)
-                        onClicked: {
-                            exportDialog.serverId = row.serverId;
-                            exportDialog.userId = row.userId;
-                            exportDialog.itemId = row.itemId;
-                            exportDialog.open();
-                        }
+                        onClicked: page.askExport(row.serverId, row.userId, row.itemId)
                     }
                     RowButton {
                         objectName: "downloadCancel_" + row.itemId
@@ -848,9 +954,9 @@ Kirigami.ScrollablePage {
                 Accessible.ignored: true
             }
         }
-        // The room of the bars at the top on both sides
-        leftPadding: Kirigami.Units.largeSpacing
-        rightPadding: Kirigami.Units.largeSpacing
+        // The room of the bars at the top on both sides, and the safe area of a TV
+        leftPadding: Math.max(Kirigami.Units.largeSpacing, PageMetrics.safeInsetX)
+        rightPadding: Math.max(Kirigami.Units.largeSpacing, PageMetrics.safeInsetX)
 
         contentItem: RowLayout {
             spacing: Kirigami.Units.largeSpacing

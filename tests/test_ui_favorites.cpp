@@ -1055,6 +1055,72 @@ class TestUiFavorites : public UiTestCase {
         QCOMPARE(ui.currentDetails()->objectName(), QStringLiteral("favoritesSectionPage"));
         QCOMPARE(ui.stackDepth(), 2);
     }
+
+    void padReachesShowAllOfAFavoritesRow_data()
+    {
+        QTest::addColumn<bool>("tvLayout");
+        QTest::newRow("desktop layout") << false;
+        QTest::newRow("TV layout") << true;
+    }
+
+    // Up from a card of a row with a Show All goes to the button, which the geometry move reaches only from a card under it: the row of Movies here ends before it
+    void padReachesShowAllOfAFavoritesRow()
+    {
+        QFETCH(bool, tvLayout);
+        Ui ui(m_home->path(),
+              tvLayout ? Kinefin::InterfaceLayout::Tv : Kinefin::InterfaceLayout::Desktop);
+        auto data = std::make_shared<FavoritesData>();
+        data->byLibrary[kMovies] =
+            favoritesOfType(QStringLiteral("Movie"), QStringLiteral("Movie"), 1, 25);
+        data->byLibrary[kSeries] =
+            favoritesOfType(QStringLiteral("Series"), QStringLiteral("Show"), 101, 2);
+        serveFavorites(ui, data);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(buildState(ui, QStringLiteral("home")));
+        QVERIFY(openFavorites(ui));
+        QQuickItem *movies = nullptr;
+        QQuickItem *shows = nullptr;
+        QTRY_VERIFY(listBuilt(movies = favoritesRowList(ui, QStringLiteral("Movie"))));
+        QTRY_VERIFY(listBuilt(shows = favoritesRowList(ui, QStringLiteral("Series"))));
+        QTRY_VERIFY(favoritesSeeAllShows(ui, QStringLiteral("Movie")));
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        QQuickItem *seeAll = ui.item(QStringLiteral("favoritesSeeAll_Movie"));
+        QVERIFY(seeAll);
+        // The first card is the one the pad goes up from: it lies far from the button at the right end
+        movies->setProperty("currentIndex", 0);
+        movies->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(movies->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(ui.window->activeFocusItem() == seeAll,
+                     qPrintable(Ui::describe(ui.window->activeFocusItem())));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY(movies->hasActiveFocus());
+        QCOMPARE(movies->property("currentIndex").toInt(), 0);
+        // The row below has no button: Down from the Movies row goes to its cards
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY(shows->hasActiveFocus());
+    }
+
+    // With no row to show (nothing favorite yet, here) the page itself holds the keys, not the control the page was opened from, where Select would repeat that control's action
+    void anEmptyFavoritesPageHoldsTheKeys()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        const auto data = serveFavorites(ui);
+        data->byLibrary[kMovies] = QJsonArray();
+        data->byLibrary[kSeries] = QJsonArray();
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("home")));
+        QQuickItem *page = openFavorites(ui);
+        QVERIFY(page);
+        QTRY_VERIFY(ui.item(QStringLiteral("favoritesEmpty"))->isVisible());
+        QTRY_VERIFY2(ui.window->activeFocusItem()
+                         && (ui.window->activeFocusItem() == page
+                             || page->isAncestorOf(ui.window->activeFocusItem())),
+                     qPrintable(Ui::describe(ui.window->activeFocusItem())));
+    }
 };
 
 int main(int argc, char *argv[])

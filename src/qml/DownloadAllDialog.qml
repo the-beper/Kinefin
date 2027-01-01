@@ -44,7 +44,18 @@ Kirigami.PromptDialog {
         }
     ]
 
+    // The keys start on Cancel while the episodes are read, then on the check box that narrows the batch (Download is disabled until the plan is ready, and Select must not queue a batch unseen)
+    function focusAnswer() {
+        if (opened)
+            (unwatchedBox.visible ? unwatchedBox : standardButton(Kirigami.Dialog.Cancel))?.forceActiveFocus((unwatchedBox.host?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.OtherFocusReason);
+    }
+
     onAboutToShow: downloads.planDownloadAll(containerId, series)
+    onOpened: Qt.callLater(dialog.focusAnswer)
+    onReadyChanged: {
+        if (ready)
+            Qt.callLater(dialog.focusAnswer);
+    }
     onClosed: downloads.cancelDownloadAll()
 
     Controls.BusyIndicator {
@@ -88,7 +99,9 @@ Kirigami.PromptDialog {
     }
 
     Controls.CheckBox {
+        id: unwatchedBox
         objectName: "downloadAllUnwatchedOnly"
+        readonly property var host: Window.window
         visible: dialog.ready && dialog.plan.total > 0
         text: KI18n.i18n("Only unwatched episodes")
         checked: dialog.plan.unwatchedOnly

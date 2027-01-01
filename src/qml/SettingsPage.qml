@@ -210,6 +210,8 @@ Kirigami.Page {
             required property var modelData
 
             objectName: "settingsCategory_" + modelData.section
+            // An item delegate takes no focus by default, and the pad walks tab stops only: on a TV each entry is one
+            focusPolicy: PageMetrics.tv ? Qt.TabFocus : Qt.NoFocus
             Layout.fillWidth: true
             text: modelData.title
             icon.name: modelData.icon
@@ -257,7 +259,10 @@ Kirigami.Page {
                 contentWidth: availableWidth
 
                 ColumnLayout {
-                    width: Math.max(0, parent.width)
+                    // Without the sidebar (signed out) the list starts at the window edge: a TV keeps it inside the safe area
+                    readonly property real edgeInset: page.shell?.cornerMenu ? PageMetrics.safeInsetX : 0
+                    x: edgeInset
+                    width: Math.max(0, parent.width - edgeInset)
                     spacing: 0
 
                     CornerStrip {}

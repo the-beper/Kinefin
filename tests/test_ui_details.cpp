@@ -141,6 +141,74 @@ QStringList shortNames(const QQuickItem *page, const char *property)
         names << choice.toMap().value(QStringLiteral("short")).toString();
     return names;
 }
+// The popup item that holds a dialog (its header, content and footer), null before it opens
+QQuickItem *popupItemOf(QObject *dialog)
+{
+    QQuickItem *item = dialog ? dialog->property("contentItem").value<QQuickItem *>() : nullptr;
+    while (item && !item->inherits("QQuickPopupItem"))
+        item = item->parentItem();
+    return item;
+}
+
+// Whether the window's focus is on a control of the dialog: not on its popup item, where the arrows of a pad find no target
+bool focusIsInDialog(Ui &ui, QObject *dialog)
+{
+    const QQuickItem *popupItem = popupItemOf(dialog);
+    const QQuickItem *focus = ui.window->activeFocusItem();
+    return popupItem && focus && focus != popupItem && popupItem->isAncestorOf(focus);
+}
+
+// Whether the window's focus is on the item or inside it
+bool focusIsInside(Ui &ui, const QQuickItem *container)
+{
+    for (const QQuickItem *item = ui.window->activeFocusItem(); item; item = item->parentItem()) {
+        if (item == container)
+            return true;
+    }
+    return false;
+}
+
+// The text of the item with the window's focus
+QString focusedText(Ui &ui)
+{
+    const QQuickItem *focus = ui.window->activeFocusItem();
+    return focus ? focus->property("text").toString() : QString();
+}
+
+// Triggers the page's action once it shows, and waits for the dialog of that name to be open; null when either does not come
+QObject *openDialogByAction(Ui &ui, QQuickItem *page, const char *action, const char *dialogName)
+{
+    QObject *entry = page->findChild<QObject *>(QString::fromLatin1(action));
+    if (!entry || !qWaitForScaled([entry] { return entry->property("visible").toBool(); })
+        || !QMetaObject::invokeMethod(entry, "trigger"))
+        return nullptr;
+    QObject *dialog = nullptr;
+    const bool opened = qWaitForScaled([&] {
+        dialog = ui.popup(QString::fromLatin1(dialogName));
+        return dialog && dialog->property("opened").toBool();
+    });
+    return opened ? dialog : nullptr;
+}
+
+// The served movie as an administrator edits it: deletable, with its metadata editable and one embedded and (when asked) one external subtitle, which are the rows of Edit Subtitles
+void serveEditableMovie(Ui &ui, bool externalSubtitle,
+                        const QString &fixtureName = QStringLiteral("movie_item"))
+{
+    ui.serveMovie(fixtureName);
+    QJsonObject movie = QJsonDocument::fromJson(ui.server.itemsById.value(kMovieId)).object();
+    movie.insert(QStringLiteral("CanDelete"), true);
+    ui.server.itemsById.insert(kMovieId, QJsonDocument(movie).toJson(QJsonDocument::Compact));
+    ui.server.deletableMedia.insert(kMovieId);
+    ui.server.editableItems.insert(kMovieId, ui.server.itemsById.value(kMovieId));
+    QJsonArray streams{flagged(
+        track(QStringLiteral("Subtitle"), 3, QStringLiteral("subrip"), QStringLiteral("eng")),
+        false)};
+    if (externalSubtitle)
+        streams.append(flagged(
+            track(QStringLiteral("Subtitle"), 4, QStringLiteral("subrip"), QStringLiteral("ita")),
+            false, true));
+    serveStreams(ui, 0, streams);
+}
 } // namespace
 
 // Takes the links the page opens in place of the browser (QDesktopServices's handler for a scheme)
@@ -1885,9 +1953,14 @@ class TestUiDetails : public UiTestCase {
                 continue;
             }
             const qsizetype reads = ui.server.listingRoutes.value(QStringLiteral("Items")).size();
+            // Chosen with the pointer, the question starts on Cancel without a ring
+            QVERIFY(ui.window->setProperty("keyboardDriven", false));
             QVERIFY(QMetaObject::invokeMethod(remove, "click"));
             QObject *dialog = ui.popup(QStringLiteral("removeFromCollectionDialog"));
             QTRY_VERIFY(dialog && dialog->property("opened").toBool());
+            QTRY_VERIFY(focusIsInDialog(ui, dialog)
+                        && focusedText(ui).contains(QStringLiteral("Cancel")));
+            QVERIFY(!ui.window->activeFocusItem()->property("visualFocus").toBool());
             QVERIFY(ui.server.collectionRemoves.isEmpty());
             QObject *confirm =
                 dialog->findChild<QObject *>(QStringLiteral("removeFromCollectionConfirm"));
@@ -3725,6 +3798,60 @@ class TestUiDetails : public UiTestCase {
         QTRY_COMPARE(ui.currentDetails(), editPage);
     }
 
+    // Replacing an image cannot be undone: the question starts on Cancel with its ring, so a remote's second Select keeps the image, and the grid has the keys back
+    void aPadSelectOnTheReplaceQuestionKeepsTheImage()
+    {
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QVERIFY(openEditImagesPage(ui));
+        QQuickItem *search = ui.item(QStringLiteral("editImageSearch_Primary"));
+        QVERIFY(search);
+        QVERIFY(QMetaObject::invokeMethod(search, "click"));
+        QQuickItem *grid = nullptr;
+        QTRY_VERIFY((grid = ui.item(QStringLiteral("remoteImagesGrid"))) != nullptr);
+        QTRY_VERIFY(ui.item(QStringLiteral("remoteImage_0")) != nullptr);
+        QTRY_VERIFY(grid->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        // The item has a Primary image: Select on a picture asks first
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QObject *dialog = nullptr;
+        QTRY_VERIFY((dialog = ui.popup(QStringLiteral("replaceImageDialog"))) != nullptr
+                    && dialog->property("opened").toBool());
+        QTRY_VERIFY(focusIsInDialog(ui, dialog) && focusOnCancelWithRing(ui));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QTRY_VERIFY(grid->hasActiveFocus());
+        QVERIFY(ui.server.remoteImageDownloads.isEmpty());
+    }
+
+    // Deleting an image cannot be undone: the question starts on Cancel with its ring, so a remote's second Select keeps the image
+    void aPadSelectOnTheDeleteImageQuestionKeepsTheImage()
+    {
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QVERIFY(openEditImagesPage(ui));
+        QQuickItem *drop = nullptr;
+        QTRY_VERIFY((drop = ui.item(QStringLiteral("editImageDelete_Primary"))) != nullptr
+                    && drop->isVisible() && drop->isEnabled());
+        drop->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(drop->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QObject *dialog = nullptr;
+        QTRY_VERIFY((dialog = ui.popup(QStringLiteral("deleteImageDialog"))) != nullptr
+                    && dialog->property("opened").toBool());
+        QTRY_VERIFY(focusIsInDialog(ui, dialog) && focusOnCancelWithRing(ui));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QVERIFY(ui.server.imageDeletes.isEmpty());
+    }
+
     // The drop-downs of Search Online are the shared ChoiceBox: the list that opens is a menu with one menu item per choice, each drawn by a plain label
     void theSearchOnlineBoxesAreChoiceBoxesThatOpenMenus()
     {
@@ -4022,6 +4149,10 @@ class TestUiDetails : public UiTestCase {
         QVERIFY(deleteDialog);
         QTRY_VERIFY(deleteDialog->property("opened").toBool());
         QVERIFY(ui.server.subtitleDeletes.isEmpty());
+        // Opened with the pointer, the question starts on Cancel without a ring
+        QTRY_VERIFY(focusIsInDialog(ui, deleteDialog)
+                    && focusedText(ui).contains(QStringLiteral("Cancel")));
+        QVERIFY(!ui.window->activeFocusItem()->property("visualFocus").toBool());
         QObject *confirmDelete = ui.popup(QStringLiteral("confirmDeleteSubtitle"));
         QVERIFY(confirmDelete);
         QVERIFY(QMetaObject::invokeMethod(confirmDelete, "trigger"));
@@ -5606,6 +5737,477 @@ class TestUiDetails : public UiTestCase {
         QCOMPARE(textOf("addToCollectionAction"), QStringLiteral("Add to Collection…"));
         // Refresh is the main menu's, for every page
         QVERIFY(!texts.contains(QStringLiteral("Refresh")));
+    }
+    // The Media Info dialog starts on Copy, and a pad scrolls its text: the text is a tab stop of its own while it overflows, Down scrolls it to the last line and then goes on to Copy
+    void aPadScrollsTheMediaInfo()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QJsonArray streams;
+        for (int i = 0; i < 40; ++i)
+            streams.append(track(QStringLiteral("Subtitle"), 10 + i, QStringLiteral("subrip"),
+                                 QStringLiteral("eng")));
+        serveStreams(ui, 0, streams);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QObject *dialog = openMediaInfo(ui, page);
+        QVERIFY(dialog);
+        QTRY_VERIFY(focusIsInDialog(ui, dialog));
+        QTRY_COMPARE(focusedText(ui), QStringLiteral("Copy"));
+        QVERIFY(ui.window->activeFocusItem()->property("visualFocus").toBool());
+        QQuickItem *scroller = ui.item(QStringLiteral("mediaInfoScroller"));
+        QVERIFY(scroller);
+        QTRY_VERIFY(scroller->property("scrollable").toBool());
+        auto *flickable = scroller->property("flickable").value<QQuickItem *>();
+        QVERIFY(flickable);
+        // Up from the buttons enters the text, Down scrolls it a line at a time
+        QTest::keyClick(ui.window, Qt::Key_Up);
+        QTRY_VERIFY(scroller->hasActiveFocus());
+        QVERIFY(scroller->property("activeFocusOnTab").toBool());
+        QCOMPARE(flickable->property("contentY").toReal(), 0.0);
+        for (int i = 0; i < 3; ++i)
+            QTest::keyClick(ui.window, Qt::Key_Down);
+        QVERIFY(scroller->hasActiveFocus());
+        QVERIFY(flickable->property("contentY").toReal() > 0);
+        // At the last line Down leaves for the buttons, and the whole text has been in view
+        for (int i = 0; i < 400 && scroller->hasActiveFocus(); ++i)
+            QTest::keyClick(ui.window, Qt::Key_Down);
+        QVERIFY(!scroller->hasActiveFocus());
+        QVERIFY(flickable->property("contentY").toReal() + flickable->height()
+                >= flickable->property("contentHeight").toReal() - 1);
+        QVERIFY(focusIsInDialog(ui, dialog));
+        QVERIFY(ui.window->activeFocusItem()->inherits("QQuickAbstractButton"));
+        // From the top of the text a pad reaches it and the buttons
+        flickable->setProperty("contentY", 0.0);
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        const QList<QQuickItem *> reached = padReach(ui, input, 80);
+        QVERIFY2(reached.contains(scroller), qPrintable(namesOf(reached).join(QLatin1Char(' '))));
+        QVERIFY2(reachedFooterButton(reached, QStringLiteral("Copy")),
+                 qPrintable(namesOf(reached).join(QLatin1Char(' '))));
+    }
+
+    // The tall dialogs of a TV stay inside the safe area at 1280x720
+    void theMediaInfoAndMetadataDialogsStayInsideTheSafeArea()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        serveEditableMovie(ui, true);
+        QJsonArray streams;
+        for (int i = 0; i < 40; ++i)
+            streams.append(track(QStringLiteral("Subtitle"), 10 + i, QStringLiteral("subrip"),
+                                 QStringLiteral("eng")));
+        serveStreams(ui, 0, streams);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.window->setProperty("player", QVariant::fromValue<QObject *>(&stub)));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openDetails(ui, kMovieId);
+        QVERIFY(page);
+        QObject *info = openMediaInfo(ui, page);
+        QVERIFY(info);
+        QQuickItem *infoItem = popupItemOf(info);
+        QVERIFY(infoItem);
+        QTRY_VERIFY2(insideSafeArea(ui, infoItem), qPrintable(Ui::describe(infoItem)));
+        QVERIFY(QMetaObject::invokeMethod(info, "close"));
+        QTRY_VERIFY(!info->property("visible").toBool());
+        QObject *edit = openDialogByAction(ui, page, "editMetadataAction", "editMetadataDialog");
+        QVERIFY(edit);
+        QQuickItem *editItem = popupItemOf(edit);
+        QVERIFY(editItem);
+        QTRY_VERIFY2(insideSafeArea(ui, editItem), qPrintable(Ui::describe(editItem)));
+    }
+
+    // The dialogs of the details page put the focus on a control when they open, so that the first arrow has somewhere to start: Copy, the name, the first external track (the language when there is none), and Cancel in the confirmations
+    void theDetailsDialogsTakeTheFocusWhenTheyOpen_data()
+    {
+        QTest::addColumn<QString>("action");
+        QTest::addColumn<QString>("dialog");
+        QTest::addColumn<QString>("fixture");
+        QTest::addColumn<bool>("external");
+        QTest::addColumn<QString>("focusName");
+        QTest::addColumn<QString>("focusText");
+        QTest::newRow("media info") << "mediaInfoAction" << "mediaInfoDialog" << "movie_item"
+                                    << true << QString() << "Copy";
+        QTest::newRow("edit metadata") << "editMetadataAction" << "editMetadataDialog"
+                                       << "movie_item" << true << "editMetadataName" << QString();
+        QTest::newRow("edit subtitles with an external track")
+            << "editSubtitlesAction" << "editSubtitlesDialog" << "movie_item" << true
+            << "editSubtitlesList" << QString();
+        QTest::newRow("edit subtitles without one")
+            << "editSubtitlesAction" << "editSubtitlesDialog" << "movie_item" << false
+            << "subtitleLanguage" << QString();
+        QTest::newRow("delete media") << "deleteMediaAction" << "deleteMediaDialog" << "movie_item"
+                                      << true << QString() << "Cancel";
+        QTest::newRow("split versions")
+            << "splitVersionsAction" << "splitVersionsDialog" << "movie_item_grouped_versions"
+            << false << QString() << "Cancel";
+    }
+
+    void theDetailsDialogsTakeTheFocusWhenTheyOpen()
+    {
+        QFETCH(QString, action);
+        QFETCH(QString, dialog);
+        QFETCH(QString, fixture);
+        QFETCH(bool, external);
+        QFETCH(QString, focusName);
+        QFETCH(QString, focusText);
+        QuickPlayStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        serveEditableMovie(ui, external, fixture);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        QObject *opened = openDialogByAction(ui, page, action.toLatin1().constData(),
+                                             dialog.toLatin1().constData());
+        QVERIFY(opened);
+        QTRY_VERIFY(focusIsInDialog(ui, opened));
+        const auto focusMatches = [&] {
+            const QQuickItem *now = ui.window->activeFocusItem();
+            if (!now)
+                return false;
+            if (focusName.isEmpty())
+                return now->property("text").toString().contains(focusText);
+            // A list holds the focus through its current row
+            for (const QQuickItem *item = now; item; item = item->parentItem()) {
+                if (item->objectName() == focusName)
+                    return true;
+            }
+            return false;
+        };
+        QTRY_VERIFY(focusMatches());
+        // A ring or a lit row says where it is: a text field shows its cursor
+        if (focusName == QStringLiteral("editSubtitlesList")) {
+            QQuickItem *row = ui.item(QStringLiteral("subtitleRow_1"));
+            QVERIFY(row);
+            QTRY_VERIFY(row->property("highlighted").toBool());
+        } else if (focusName.isEmpty()) {
+            QTRY_VERIFY(ui.window->activeFocusItem()->property("visualFocus").toBool());
+        }
+    }
+
+    void theDetailsDialogsShowTheirFocusOnlyToTheKeyboard_data()
+    {
+        QTest::addColumn<QString>("action");
+        QTest::addColumn<QString>("dialog");
+        QTest::addColumn<QString>("fixture");
+        QTest::addColumn<QString>("focusText");
+        QTest::addColumn<bool>("keyboard");
+        for (const bool keyboard : {false, true}) {
+            const char *input = keyboard ? "keys" : "pointer";
+            QTest::addRow("media info, %s", input)
+                << "mediaInfoAction" << "mediaInfoDialog" << "movie_item" << "Copy" << keyboard;
+            QTest::addRow("delete media, %s", input) << "deleteMediaAction" << "deleteMediaDialog"
+                                                     << "movie_item" << "Cancel" << keyboard;
+            QTest::addRow("split versions, %s", input)
+                << "splitVersionsAction" << "splitVersionsDialog" << "movie_item_grouped_versions"
+                << "Cancel" << keyboard;
+        }
+    }
+
+    // Opened with the pointer, a dialog gives its first button the keys without a ring, so nothing looks chosen; opened from the keys or a remote, the ring shows where they are. Each row opens its dialog once, in a window of its own
+    void theDetailsDialogsShowTheirFocusOnlyToTheKeyboard()
+    {
+        QFETCH(QString, action);
+        QFETCH(QString, dialog);
+        QFETCH(QString, fixture);
+        QFETCH(QString, focusText);
+        QFETCH(bool, keyboard);
+        QuickPlayStub stub;
+        Ui ui(m_home->path());
+        serveEditableMovie(ui, false, fixture);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        QVERIFY(ui.window->setProperty("keyboardDriven", keyboard));
+        QObject *opened = openDialogByAction(ui, page, action.toLatin1().constData(),
+                                             dialog.toLatin1().constData());
+        QVERIFY(opened);
+        QTRY_VERIFY(focusIsInDialog(ui, opened) && focusedText(ui).contains(focusText));
+        QCOMPARE(ui.window->activeFocusItem()->property("visualFocus").toBool(), keyboard);
+    }
+
+    // In Edit Subtitles the list is a tab stop only with a track to delete, its current row is lit, Select asks to delete it with Cancel as the default, and the check box under the language is a Down away
+    void aPadDeletesAnExternalSubtitleWithSelect()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        serveEditableMovie(ui, true);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QObject *dialog =
+            openDialogByAction(ui, page, "editSubtitlesAction", "editSubtitlesDialog");
+        QVERIFY(dialog);
+        QQuickItem *list = ui.item(QStringLiteral("editSubtitlesList"));
+        QQuickItem *language = ui.item(QStringLiteral("subtitleLanguage"));
+        QQuickItem *forced = ui.item(QStringLiteral("subtitleForced"));
+        QVERIFY(list && language && forced);
+        QTRY_VERIFY(list->hasActiveFocus());
+        // The embedded track is the first row, the external one the second: it is the one that is lit
+        QCOMPARE(list->property("count").toInt(), 2);
+        QTRY_COMPARE(list->property("currentIndex").toInt(), 1);
+        // A pad coming from the language field reaches the list, and Down from the field reaches Forced
+        language->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(language->hasActiveFocus());
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY(forced->hasActiveFocus());
+        language->forceActiveFocus(Qt::TabFocusReason);
+        const QList<QQuickItem *> reached = padReach(ui, keys.remote, 80);
+        QVERIFY2(reached.contains(list), qPrintable(namesOf(reached).join(QLatin1Char(' '))));
+        // Select on the lit row asks first, and the prompt starts on Cancel
+        list->setProperty("currentIndex", 1);
+        list->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(list->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QObject *prompt = nullptr;
+        QTRY_VERIFY((prompt = ui.popup(QStringLiteral("deleteSubtitleDialog"))) != nullptr
+                    && prompt->property("opened").toBool());
+        QTRY_VERIFY(focusIsInDialog(ui, prompt));
+        QTRY_VERIFY(focusOnCancelWithRing(ui));
+        QVERIFY(ui.server.subtitleDeletes.isEmpty());
+        // Escape leaves nothing deleted, and the page has the focus back
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!prompt->property("visible").toBool());
+        QTRY_VERIFY(focusIsInside(ui, page));
+        QVERIFY(ui.server.subtitleDeletes.isEmpty());
+    }
+
+    void editSubtitlesHasNoListStopWithoutAnExternalTrack()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        serveEditableMovie(ui, false);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        RealKeys keys(ui);
+        QObject *dialog =
+            openDialogByAction(ui, page, "editSubtitlesAction", "editSubtitlesDialog");
+        QVERIFY(dialog);
+        QQuickItem *list = ui.item(QStringLiteral("editSubtitlesList"));
+        QQuickItem *language = ui.item(QStringLiteral("subtitleLanguage"));
+        QVERIFY(list && language);
+        QTRY_VERIFY(language->hasActiveFocus());
+        QVERIFY(!list->activeFocusOnTab());
+        const QList<QQuickItem *> reached = padReach(ui, keys.remote, 80);
+        QVERIFY2(!reached.contains(list), qPrintable(namesOf(reached).join(QLatin1Char(' '))));
+        QVERIFY(reached.contains(language));
+    }
+
+    // The overview of Edit Metadata takes the arrows as typed text, so a pad needs Up on its first line and Down on its last one to leave it for the Name and the Year, and Save is then in reach
+    void aPadLeavesTheOverviewOfEditMetadata()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        serveEditableMovie(ui, false);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QObject *dialog = openDialogByAction(ui, page, "editMetadataAction", "editMetadataDialog");
+        QVERIFY(dialog);
+        QQuickItem *name = ui.item(QStringLiteral("editMetadataName"));
+        QQuickItem *year = ui.item(QStringLiteral("editMetadataYear"));
+        QQuickItem *overview = ui.item(QStringLiteral("editMetadataOverview"));
+        QVERIFY(name && year && overview);
+        QTRY_VERIFY(name->hasActiveFocus());
+        overview->setProperty("text", QStringLiteral("first line\nsecond line"));
+        overview->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(overview->hasActiveFocus());
+        const int length = overview->property("length").toInt();
+        QVERIFY(length > 0);
+        // Up on the second line moves the cursor, on the first one it leaves
+        overview->setProperty("cursorPosition", length);
+        QTest::keyClick(ui.window, Qt::Key_Up);
+        QVERIFY(overview->hasActiveFocus());
+        QVERIFY(overview->property("cursorPosition").toInt() < length);
+        // A held Up that ran the cursor there stays in the text
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("up"), true));
+        QTest::qWait(50);
+        QVERIFY(overview->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Up);
+        QTRY_VERIFY(name->hasActiveFocus());
+        // Down on the first line moves the cursor, on the last one it leaves
+        overview->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(overview->hasActiveFocus());
+        overview->setProperty("cursorPosition", 0);
+        QTest::keyClick(ui.window, Qt::Key_Down);
+        QVERIFY(overview->hasActiveFocus());
+        QVERIFY(overview->property("cursorPosition").toInt() > 0);
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("down"), true));
+        QTest::qWait(50);
+        QVERIFY(overview->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Down);
+        QTRY_VERIFY(year->hasActiveFocus());
+        // With a change made, Save is reached from the Name
+        name->setProperty("text", QStringLiteral("Arcturus Restored"));
+        QTRY_VERIFY(dialog->property("acceptable").toBool());
+        name->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(name->hasActiveFocus());
+        const QList<QQuickItem *> reached = padReach(ui, keys.remote, 80);
+        QVERIFY2(reachedFooterButton(reached, QStringLiteral("Save")),
+                 qPrintable(namesOf(reached).join(QLatin1Char(' '))));
+        QVERIFY(reached.contains(overview));
+    }
+
+    // The rating box that takes the place of the field keeps the focus ring the field's focus had
+    void theRatingBoxTakesTheFocusWithItsRing()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        serveEditableMovie(ui, false);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        QObject *dialog = openDialogByAction(ui, page, "editMetadataAction", "editMetadataDialog");
+        QVERIFY(dialog);
+        // The server's own answer first, so that the one below is the only one that is awaited
+        QQuickItem *choice = nullptr;
+        QTRY_VERIFY((choice = ui.item(QStringLiteral("editMetadataRatingChoice"))) != nullptr
+                    && choice->isVisible());
+        QQuickItem *field = ui.item(QStringLiteral("editMetadataRating"));
+        QVERIFY(field);
+        QVERIFY(dialog->setProperty("ratingsLoaded", false));
+        QVERIFY(dialog->setProperty("ratingsWanted", true));
+        QTRY_VERIFY(field->isVisible());
+        field->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(field->hasActiveFocus());
+        Q_EMIT ui.controller.metadataEditorReady(
+            kMovieId, QStringList{QStringLiteral("G"), QStringLiteral("PG")}, QVariantList{});
+        QTRY_VERIFY(choice->isVisible());
+        QTRY_VERIFY(choice->hasActiveFocus());
+        QVERIFY(choice->property("visualFocus").toBool());
+    }
+
+    // A dialog of the overflow menu leaves nothing to give the focus back to once it closes: the page takes it, on Play
+    void theDetailsPageTakesTheFocusBackWhenADialogCloses()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        serveEditableMovie(ui, false);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        QObject *dialog = openDialogByAction(ui, page, "editMetadataAction", "editMetadataDialog");
+        QVERIFY(dialog);
+        QTRY_VERIFY(focusIsInDialog(ui, dialog));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QTRY_VERIFY(focusIsInside(ui, page));
+        const QString focused = ui.window->activeFocusItem()->objectName();
+        QVERIFY2(focused == QStringLiteral("detailsPlay")
+                     || focused == QStringLiteral("detailsPlayNarrow"),
+                 qPrintable(Ui::describe(ui.window->activeFocusItem())));
+    }
+
+    // The Menu button of a pad or a remote opens the overflow menu of the details page from wherever the focus is, and Escape closes it with the focus back where it was
+    void theMenuKeyOpensTheDetailsOverflowMenu()
+    {
+        QuickPlayStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        serveEditableMovie(ui, false);
+        QQuickItem *page = openServedMoviePage(ui, stub);
+        QVERIFY(page);
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QQuickItem *play = nullptr;
+        for (const char *name : {"detailsPlay", "detailsPlayNarrow"}) {
+            QQuickItem *candidate = Ui::itemIn(page, QString::fromLatin1(name));
+            if (candidate && candidate->isVisible())
+                play = candidate;
+        }
+        QVERIFY(play);
+        QTRY_VERIFY(play->isEnabled());
+        play->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(play->hasActiveFocus());
+        // The menu is built in the background: the key is sent until it opens
+        QTRY_VERIFY([&] {
+            RealKeys::click(ui.window, Qt::Key_MenuKB);
+            return ui.keyPopupOpen();
+        }());
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.keyPopupOpen());
+        QTRY_VERIFY(play->hasActiveFocus());
+    }
+
+    // The Forced check box is under the language field of the upload dialog, so Down from the field reaches it
+    void theUploadDialogReachesForcedFromTheLanguage()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        QObject *dialog = ui.popup(QStringLiteral("uploadSubtitleDialog"));
+        QVERIFY(dialog);
+        QVERIFY(QMetaObject::invokeMethod(
+            dialog, "openFor", Q_ARG(QVariant, kMovieId), Q_ARG(QVariant, QStringLiteral("Film")),
+            Q_ARG(QVariant, QUrl::fromLocalFile(m_home->filePath(QStringLiteral("film.srt")))),
+            Q_ARG(QVariant, QStringLiteral("film.srt"))));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QQuickItem *language = ui.item(QStringLiteral("uploadSubtitleLanguage"));
+        QQuickItem *forced = ui.item(QStringLiteral("uploadSubtitleForced"));
+        QVERIFY(language && forced);
+        QTRY_VERIFY(language->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY(forced->hasActiveFocus());
+    }
+
+    void padReachesEveryDetailsControl_data()
+    {
+        QTest::addColumn<QString>("itemId");
+        QTest::newRow("movie") << kMovieId;
+        QTest::newRow("series") << kSeriesId;
+        QTest::newRow("episode") << kEpisodeId;
+    }
+
+    // A pad reaches every control a details page shows: each is a tab stop, and the enabled ones are reached
+    void padReachesEveryDetailsControl()
+    {
+        QFETCH(QString, itemId);
+        QuickPlayStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        ui.serveShow();
+        QVERIFY(ui.load());
+        QVERIFY(ui.window->setProperty("player", QVariant::fromValue<QObject *>(&stub)));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openDetails(ui, itemId);
+        QVERIFY(page);
+        QTRY_VERIFY(padFocus(ui.window) != nullptr);
+        QTRY_VERIFY(focusIsInside(ui, page));
+        // The walk starts once Play is there: a series finds the episode it plays after the page opens
+        const auto playShows = [page] {
+            for (const char *name : {"detailsPlay", "detailsPlayNarrow"}) {
+                const QQuickItem *play = Ui::itemIn(page, QString::fromLatin1(name));
+                if (play && play->isVisible() && play->isEnabled())
+                    return true;
+            }
+            return false;
+        };
+        QTRY_VERIFY(playShows());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        const QList<QQuickItem *> reached = padReach(ui, input, 80);
+        const QStringList names = namesOf(reached);
+        int checked = 0;
+        for (const char *name :
+             {"detailsPlay", "detailsPlayNarrow", "detailsPlayFromBeginning", "versionSelector",
+              "audioSelector", "subtitleSelector", "seriesLink", "seasonLink", "overviewToggle"}) {
+            QQuickItem *control = Ui::itemIn(page, QString::fromLatin1(name));
+            if (!control || !control->isVisible())
+                continue;
+            // A control that lost its tab stop is out of the pad's reach
+            QVERIFY2(control->activeFocusOnTab(), name);
+            if (!control->isEnabled())
+                continue;
+            ++checked;
+            QVERIFY2(reached.contains(control),
+                     qPrintable(QString::fromLatin1(name) + QLatin1String(" not reached, reached: ")
+                                + names.join(QLatin1Char(' '))));
+        }
+        QVERIFY(checked > 0);
     }
 };
 

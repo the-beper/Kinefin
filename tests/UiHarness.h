@@ -131,6 +131,8 @@ const QStringList kKnownNoise = {
     QStringLiteral("kirigami/controls/PageRow.qml:1061:25 depends on non-bindable properties"),
     // The same warning names each property in a message of its own, after the one above
     QStringLiteral("    QQuickRectangle::gradient"),
+    // The desktop style's context menu of a text field binds Paste (standard key 10: Ctrl+V and Shift+Insert) with a single `sequence`, so Qt warns each time the menu opens (qqc2-desktop-style 6.33, MenuItem.qml:85); the app cannot change the style's menu
+    QStringLiteral("Only binding to one of multiple key bindings associated with 10."),
 };
 
 // True when the item cannot show markup: Qt Quick Text in plain format, or what the desktop style puts in a ComboBox instead (QStyle paints the text as it is, and the text field it keeps for editing never renders markup; neither has a text format)
@@ -960,8 +962,17 @@ struct Ui {
                     + section);
     }
 
-    // The drawer of a Compact window: opened with the button floating in the top corner, closed on a choice
-    // The offscreen platform's pointer rests at (10, 10), on the Search entry of the compact rail or the corner button, whose tooltip opens after its delay: it counts as an open popup for a remote Back and takes the press meant for the button. The pointer leaves the window, as a user's hand on a remote does
+    // The shell's two views of its popups: any that shows, a tooltip included, and one that holds the keyboard (what a remote's Back and Start give way to)
+    bool popupShows(const char *function) const
+    {
+        QVariant open;
+        return QMetaObject::invokeMethod(window, function, Q_RETURN_ARG(QVariant, open))
+               && open.toBool();
+    }
+    bool anyPopupVisible() const { return popupShows("popupVisible"); }
+    bool keyPopupOpen() const { return popupShows("popupOpen"); }
+
+    // The offscreen platform's pointer rests at (10, 10), on the Search entry of the compact rail or the corner button, whose tooltip opens after its delay and takes the press meant for the button. The pointer leaves the window, as a user's hand on a remote does
     bool pointerLeaves()
     {
         QEvent leave(QEvent::Leave);
@@ -970,12 +981,14 @@ struct Ui {
         return qWaitForScaled(
             [this] {
                 QVariant open;
-                return QMetaObject::invokeMethod(window, "popupOpen", Q_RETURN_ARG(QVariant, open))
+                return QMetaObject::invokeMethod(window, "popupVisible",
+                                                 Q_RETURN_ARG(QVariant, open))
                        && !open.toBool();
             },
             3000);
     }
 
+    // The drawer of a Compact window: opened with the button floating in the top corner, closed on a choice
     bool openNavigationDrawer()
     {
         QObject *drawer = popup(QStringLiteral("navigationDrawer"));
@@ -3908,13 +3921,15 @@ inline QStringList namesOf(const QList<QQuickItem *> &items)
     return names;
 }
 
-// The focus as a pad sees it: a row of a list or grid stands for its view, whose delegates come and go as it scrolls (a header or footer control is itself)
+// The focus as a pad sees it: a row of a list or grid stands for its view, whose delegates come and go as it scrolls (a header or footer control is itself, and so is a button of a dialog's footer, which the button box lays out in a list of its own)
 inline QQuickItem *padFocus(QQuickWindow *window)
 {
     QQuickItem *focus = window->activeFocusItem();
     for (QQuickItem *item = focus; item; item = item->parentItem()) {
         if (item == focus || !item->inherits("QQuickItemView"))
             continue;
+        if (item->parentItem() && item->parentItem()->inherits("QQuickDialogButtonBox"))
+            return focus;
         const auto *header = item->property("headerItem").value<QQuickItem *>();
         const auto *footer = item->property("footerItem").value<QQuickItem *>();
         if ((header && header->isAncestorOf(focus)) || (footer && footer->isAncestorOf(focus)))
@@ -3979,6 +3994,32 @@ inline QList<QQuickItem *> padReach(Ui &ui, Kinefin::RemoteInputServer &input, i
             alive << entry;
     }
     return alive;
+}
+
+// Whether a pad reached the button `text` of a dialog's footer
+inline bool reachedFooterButton(const QList<QQuickItem *> &reached, const QString &text)
+{
+    const auto inButtonBox = [](const QQuickItem *item) {
+        for (; item; item = item->parentItem()) {
+            if (item->inherits("QQuickDialogButtonBox"))
+                return true;
+        }
+        return false;
+    };
+    return std::any_of(reached.cbegin(), reached.cend(), [&](const QQuickItem *item) {
+        return item->inherits("QQuickAbstractButton")
+               && item->property("text").toString().remove(QLatin1Char('&')) == text
+               && inButtonBox(item);
+    });
+}
+
+// Whether the focus is on the Cancel of a question, with the ring a remote needs to see it
+inline bool focusOnCancelWithRing(const Ui &ui)
+{
+    const QQuickItem *focus = ui.window->activeFocusItem();
+    return focus && focus->inherits("QQuickAbstractButton")
+           && focus->property("text").toString().remove(QLatin1Char('&')) == QLatin1String("Cancel")
+           && focus->property("visualFocus").toBool();
 }
 
 // Triggers the page's Media Info action and returns the dialog once it is open, or null

@@ -40,6 +40,53 @@ QPoint restingTileCenter(const Ui &ui, const QString &id)
                      __FILE__, __LINE__);
     return now.toPoint();
 }
+
+// The genre page of the Movies library, signed in
+bool openGenreRails(Ui &ui)
+{
+    if (!ui.signIn()
+        || !qWaitForScaled(
+            [&] { return ui.item(QStringLiteral("libraryCard_") + kMovies) != nullptr; }, 10000)
+        || !ui.openLibraryTile(kMovies)
+        || !qWaitForScaled([&] { return ui.controller.movies()->genreOptions()->available(); },
+                           10000))
+        return false;
+    return QMetaObject::invokeMethod(
+        ui.engine.rootObjects().constFirst(), "openGenres",
+        Q_ARG(QVariant, QVariant::fromValue(ui.item(QStringLiteral("libraryPage")))));
+}
+
+// The Retry button of a message box once its action bar is built, null before
+QQuickItem *retryIn(QQuickItem *box)
+{
+    for (QQuickItem *item : box ? allItems(box) : QList<QQuickItem *>{}) {
+        if (item->metaObject()->indexOfMethod("click()") >= 0
+            && item->property("text").toString() == QStringLiteral("Retry") && item->isVisible()
+            && item->width() > 0 && item->activeFocusOnTab())
+            return item;
+    }
+    return nullptr;
+}
+
+// Whether the keys are on `item` or inside it
+bool focusIsWithin(const Ui &ui, const QQuickItem *item)
+{
+    const QQuickItem *focus = ui.window->activeFocusItem();
+    return item && focus && (focus == item || item->isAncestorOf(focus));
+}
+
+bool focusIsOn(const Ui &ui, const QString &name)
+{
+    const QQuickItem *focus = ui.window->activeFocusItem();
+    return focus && focus->objectName() == name;
+}
+
+// The item with the keys, for the message of a failed check
+QString focusText(const Ui &ui)
+{
+    const QQuickItem *focus = ui.window->activeFocusItem();
+    return focus ? Ui::describe(focus) : QStringLiteral("no focus item");
+}
 } // namespace
 
 class TestUiHome : public UiTestCase {
@@ -2039,6 +2086,284 @@ class TestUiHome : public UiTestCase {
         QVERIFY(ui.showsText(QStringLiteral("Recently Added in Series")));
         // Off again: nothing more was asked
         QCOMPARE(rowRequests(), 1);
+    }
+
+    void padReachesShowAllOfEveryGenreRailAndLeavesTheRails_data()
+    {
+        QTest::addColumn<bool>("tvLayout");
+        QTest::newRow("desktop layout") << false;
+        QTest::newRow("TV layout") << true;
+    }
+
+    // Up from a rail goes to its Show All (the geometry move never enters the rows of the list), Down comes back, and Up from the first Show All leaves the rails for the bar of the page
+    void padReachesShowAllOfEveryGenreRailAndLeavesTheRails()
+    {
+        QFETCH(bool, tvLayout);
+        Ui ui(m_home->path(),
+              tvLayout ? Kinefin::InterfaceLayout::Tv : Kinefin::InterfaceLayout::Desktop);
+        ui.server.generatedGenreTotal = 3;
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(openGenreRails(ui));
+        QQuickItem *railList = nullptr;
+        QQuickItem *first = nullptr;
+        QQuickItem *second = nullptr;
+        QTRY_VERIFY((railList = ui.item(QStringLiteral("genreRailsList"))) != nullptr);
+        QTRY_VERIFY((first = ui.item(QStringLiteral("genreRailRow_0"))) != nullptr);
+        QTRY_VERIFY(listBuilt(first));
+        QTRY_VERIFY((second = ui.item(QStringLiteral("genreRailRow_1"))) != nullptr);
+        QTRY_VERIFY(listBuilt(second));
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        first->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(first->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(focusIsOn(ui, QStringLiteral("genreRailSeeAll_0")), qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY2(first->hasActiveFocus(), qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY2(second->hasActiveFocus(), qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(focusIsOn(ui, QStringLiteral("genreRailSeeAll_1")), qPrintable(focusText(ui)));
+        // Up from a Show All goes to the rail above, not to its button
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(first->hasActiveFocus(), qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(focusIsOn(ui, QStringLiteral("genreRailSeeAll_0")), qPrintable(focusText(ui)));
+        // Nothing of the rails lies above the first one: the key goes on to the bar of the page
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(ui.window->activeFocusItem() && ui.window->activeFocusItem() != railList
+                         && !railList->isAncestorOf(ui.window->activeFocusItem()),
+                     qPrintable(focusText(ui)));
+        // Down from the bar comes back to the first control of the first rail, its Show All: the view takes the focus and passes it on, so the way out is no one-way trip
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY2(focusIsOn(ui, QStringLiteral("genreRailSeeAll_0")), qPrintable(focusText(ui)));
+    }
+
+    // A held key stays where its first press took it, as in the rows of Home: its repeats neither leave a rail nor go up to the rail's Show All, and a fresh press moves on
+    void aHeldPadKeyStaysOnItsGenreRail()
+    {
+        Ui ui(m_home->path());
+        ui.server.generatedGenreTotal = 3;
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(openGenreRails(ui));
+        QQuickItem *first = nullptr;
+        QQuickItem *second = nullptr;
+        QTRY_VERIFY((first = ui.item(QStringLiteral("genreRailRow_0"))) != nullptr);
+        QTRY_VERIFY(listBuilt(first));
+        QTRY_VERIFY((second = ui.item(QStringLiteral("genreRailRow_1"))) != nullptr);
+        QTRY_VERIFY(listBuilt(second));
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        second->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(second->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        for (const char *keycode : {"down", "up"}) {
+            QVERIFY(input.dispatchKeycode(QString::fromLatin1(keycode), true));
+            QTest::qWait(50);
+            QVERIFY2(second->hasActiveFocus(), qPrintable(focusText(ui)));
+        }
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(focusIsOn(ui, QStringLiteral("genreRailSeeAll_1")), qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up"), true));
+        QTest::qWait(50);
+        QVERIFY2(focusIsOn(ui, QStringLiteral("genreRailSeeAll_1")), qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(first->hasActiveFocus(), qPrintable(focusText(ui)));
+    }
+
+    void selectOnAGenreRailShowAllOpensItsGrid()
+    {
+        Ui ui(m_home->path());
+        ui.server.generatedGenreTotal = 3;
+        QVERIFY(ui.load());
+        QVERIFY(openGenreRails(ui));
+        QQuickItem *first = nullptr;
+        QTRY_VERIFY((first = ui.item(QStringLiteral("genreRailRow_0"))) != nullptr);
+        QTRY_VERIFY(listBuilt(first));
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        const int depth = ui.stackDepth();
+        auto *rails = ui.controller.genreRails();
+        QTRY_COMPARE(rails->status(), Kinefin::GenreRailsModel::Ready);
+        const QString firstGenre =
+            rails->data(rails->index(0), Kinefin::GenreRailsModel::GenreIdRole).toString();
+        first->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(first->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY(focusIsOn(ui, QStringLiteral("genreRailSeeAll_0")));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_COMPARE(ui.stackDepth(), depth - 1);
+        QTRY_COMPARE(ui.controller.movies()->genreIds(), QStringList({firstGenre}));
+        // The library page is current again and its toolbar builds its items: tearing the window down meanwhile makes Kirigami warn
+        settleToolbar(ui);
+    }
+
+    // The Retry of a failed rail is in a box that is no row of the list: Down and Up stop at it, and Up from the first box goes on to the bar of the page
+    void padReachesTheRetryOfEveryFailedGenreRail()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(buildState(ui, QStringLiteral("rails")));
+        QQuickItem *page = nullptr;
+        QQuickItem *railList = nullptr;
+        QTRY_VERIFY((page = ui.item(QStringLiteral("genreRailsPage"))) != nullptr);
+        QTRY_VERIFY((railList = ui.item(QStringLiteral("genreRailsList"))) != nullptr);
+        QTRY_VERIFY(retryIn(ui.item(QStringLiteral("genreRailFailure_0"))) != nullptr);
+        QTRY_VERIFY(retryIn(ui.item(QStringLiteral("genreRailFailure_1"))) != nullptr);
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        // The page takes the first failed rail's Retry as it takes the first card of a rail
+        QVERIFY(QMetaObject::invokeMethod(page, "focusPrimary"));
+        QTRY_VERIFY(focusIsWithin(ui, ui.item(QStringLiteral("genreRailFailure_0"))));
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        // A held key stays on the box
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down"), true));
+        QTest::qWait(50);
+        QVERIFY2(focusIsWithin(ui, ui.item(QStringLiteral("genreRailFailure_0"))),
+                 qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY2(focusIsWithin(ui, ui.item(QStringLiteral("genreRailFailure_1"))),
+                     qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(focusIsWithin(ui, ui.item(QStringLiteral("genreRailFailure_0"))),
+                     qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(ui.window->activeFocusItem()
+                         && !railList->isAncestorOf(ui.window->activeFocusItem()),
+                     qPrintable(focusText(ui)));
+        // Select on the Retry reloads the rail and removes its box
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY2(focusIsWithin(ui, ui.item(QStringLiteral("genreRailFailure_0"))),
+                     qPrintable(focusText(ui)));
+        ui.server.listingStatus.clear();
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(!ui.item(QStringLiteral("genreRailFailure_0"))->isVisible());
+    }
+
+    // A page of genres that fails to load puts its Retry after the last rail: Down from that rail reaches it, Up goes back
+    void padReachesTheRetryOfAFailedPageOfGenres()
+    {
+        Ui ui(m_home->path());
+        ui.server.generatedGenreTotal = 40;
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(openGenreRails(ui));
+        auto *rails = ui.controller.genreRails();
+        QTRY_COMPARE(rails->status(), Kinefin::GenreRailsModel::Ready);
+        QQuickItem *railList = nullptr;
+        QTRY_VERIFY((railList = ui.item(QStringLiteral("genreRailsList"))) != nullptr);
+        QTRY_VERIFY(ui.item(QStringLiteral("genreRail_0")) != nullptr);
+        // The next page fails once the end of the list is reached
+        ui.server.listingStatus.insert(QStringLiteral("Genres"), 500);
+        QVERIFY(QMetaObject::invokeMethod(railList, "positionViewAtEnd"));
+        QTRY_COMPARE(rails->status(), Kinefin::GenreRailsModel::Failed);
+        const int loaded = rails->rowCount();
+        QVERIFY(loaded > 0);
+        // The rails that were hidden when the view went to its end have grown the content since: the view goes to the end again for the last rail to exist
+        QQuickItem *lastRail = nullptr;
+        QTRY_VERIFY([&] {
+            QMetaObject::invokeMethod(railList, "positionViewAtEnd");
+            lastRail = ui.item(QStringLiteral("genreRailRow_") + QString::number(loaded - 1));
+            return lastRail != nullptr;
+        }());
+        QTRY_VERIFY(listBuilt(lastRail));
+        QQuickItem *footer = nullptr;
+        QTRY_VERIFY((footer = ui.item(QStringLiteral("genreRailsFooter"))) != nullptr);
+        QTRY_VERIFY(footer->isVisible() && footer->height() > 0);
+        QTRY_VERIFY(retryIn(footer) != nullptr);
+        lastRail->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(lastRail->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY2(focusIsWithin(ui, footer), qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(lastRail->hasActiveFocus(), qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY2(focusIsWithin(ui, footer), qPrintable(focusText(ui)));
+        // Select on the Retry asks for the page again
+        ui.server.listingStatus.clear();
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(rails->rowCount() > loaded);
+    }
+
+    // The Show All of a rail and the failure box of one keep clear of the strip a TV may crop, as the heading and the cards do
+    void tvGenreRailsKeepShowAllInsideTheSafeArea()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.server.generatedGenreTotal = 1;
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(openGenreRails(ui));
+        const QQuickItem *first = nullptr;
+        QTRY_VERIFY((first = ui.item(QStringLiteral("genreRailRow_0"))) != nullptr);
+        QTRY_VERIFY(listBuilt(first));
+        QQuickItem *showAll = nullptr;
+        QTRY_VERIFY((showAll = ui.item(QStringLiteral("genreRailSeeAll_0"))) != nullptr
+                    && showAll->isVisible());
+        // The list of a card row reaches out of its rail by the room of the card's focus frame, past the window's edge where the rail sits against it: that is not a control out of place
+        QTRY_VERIFY([&] {
+            const QStringList problems = ui.layoutProblems();
+            return std::none_of(problems.cbegin(), problems.cend(), [](const QString &problem) {
+                return !problem.contains(QLatin1String("'genreRailRow_"));
+            });
+        }());
+        QTRY_VERIFY2(insideSafeArea(ui, showAll), qPrintable(Ui::describe(showAll)));
+    }
+
+    void tvFailedGenreRailBoxKeepsInsideTheSafeArea()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(buildState(ui, QStringLiteral("rails")));
+        QQuickItem *box = nullptr;
+        QTRY_VERIFY((box = ui.item(QStringLiteral("genreRailFailure_0"))) != nullptr
+                    && box->isVisible());
+        QTRY_VERIFY(retryIn(box) != nullptr);
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        QTRY_VERIFY2(insideSafeArea(ui, box), qPrintable(Ui::describe(box)));
+    }
+
+    void padReachesShowAllOfAHomeRowWhoseCardsDoNotReachIt_data()
+    {
+        QTest::addColumn<bool>("tvLayout");
+        QTest::newRow("desktop layout") << false;
+        QTest::newRow("TV layout") << true;
+    }
+
+    // Up from any card of a row goes to its Show All, which the geometry move reaches only from a card under it: a row of a few cards ends before the button
+    void padReachesShowAllOfAHomeRowWhoseCardsDoNotReachIt()
+    {
+        QFETCH(bool, tvLayout);
+        Ui ui(m_home->path(),
+              tvLayout ? Kinefin::InterfaceLayout::Tv : Kinefin::InterfaceLayout::Desktop);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(buildState(ui, QStringLiteral("home")));
+        QQuickItem *list = nullptr;
+        QTRY_VERIFY((list = ui.item(QStringLiteral("homeRowList_0"))) != nullptr);
+        QTRY_VERIFY(listBuilt(list));
+        QQuickItem *seeAll = nullptr;
+        QTRY_VERIFY((seeAll = ui.item(QStringLiteral("homeRowSeeAll_0"))) != nullptr
+                    && seeAll->isVisible());
+        QTRY_VERIFY(ui.layoutProblems().isEmpty());
+        list->setProperty("currentIndex", 0);
+        list->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(list->hasActiveFocus());
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QTRY_VERIFY2(ui.window->activeFocusItem() == seeAll, qPrintable(focusText(ui)));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY(list->hasActiveFocus());
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
     }
 };
 

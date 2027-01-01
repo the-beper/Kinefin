@@ -3,6 +3,15 @@
 // UI tests of the settings pages and the user preferences
 #include "UiHarness.h"
 
+namespace {
+// The focus item as a failure message names it
+QString settingsFocusText(const Ui &ui)
+{
+    const QQuickItem *focus = ui.window->activeFocusItem();
+    return focus ? Ui::describe(focus) : QStringLiteral("no focus item");
+}
+} // namespace
+
 class TestUiSettings : public UiTestCase {
     Q_OBJECT
 
@@ -1426,7 +1435,7 @@ class TestUiSettings : public UiTestCase {
         QGuiApplication::setLayoutDirection(rightToLeft ? Qt::RightToLeft : Qt::LeftToRight);
         const auto restoreDirection =
             qScopeGuard([direction] { QGuiApplication::setLayoutDirection(direction); });
-        Ui ui(m_home->path());
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Desktop);
         QVERIFY(ui.load());
         ui.window->resize(1000, 800);
         QTRY_COMPARE(ui.window->height(), 800);
@@ -1458,6 +1467,181 @@ class TestUiSettings : public UiTestCase {
         QTest::qWait(300);
         QTRY_COMPARE(qRound(cardEdges().left()), qRound(without.left()));
         QCOMPARE(qRound(cardEdges().right()), qRound(without.right()));
+    }
+
+    // The Manual MPV Configuration area keeps every arrow of a remote for its cursor, and its Back (a synthesised Escape) must not leave Settings: it leaves the field for the control below it, from where the pad reaches the rest of the page
+    void tvBackLeavesTheManualMpvConfigurationField()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        RealKeys keys(ui);
+        QQuickItem *settings = openSettings(ui);
+        QVERIFY(settings);
+        QVERIFY(QMetaObject::invokeMethod(settings, "selectSection",
+                                          Q_ARG(QVariant, QStringLiteral("other"))));
+        QQuickItem *row = nullptr;
+        QTRY_VERIFY([&] {
+            for (QQuickItem *candidate : allItems(settings)) {
+                if (candidate->inherits("QQuickLoader")
+                    && candidate->property("key").toString() == QLatin1String("other_conf")
+                    && candidate->property("item").value<QQuickItem *>())
+                    row = candidate->property("item").value<QQuickItem *>();
+            }
+            return row != nullptr && row->isVisible();
+        }());
+        // The page slides in disabled: a control takes the focus once the push is over
+        QTRY_VERIFY(row->isEnabled());
+        row->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY2(ui.window->activeFocusItem()
+                         && ui.window->activeFocusItem()->inherits("QQuickTextEdit"),
+                     qPrintable(settingsFocusText(ui)));
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("back")));
+        QTRY_VERIFY2(ui.window->activeFocusItem()
+                         && !ui.window->activeFocusItem()->inherits("QQuickTextEdit"),
+                     qPrintable(settingsFocusText(ui)));
+        QTest::qWait(100);
+        QVERIFY(ui.item(QStringLiteral("settingsPage")) == settings);
+        QVERIFY(settings->isAncestorOf(ui.window->activeFocusItem()));
+        const QStringList names = namesOf(padReach(ui, keys.remote));
+        QVERIFY2(names.contains(QStringLiteral("settingsMpvConfCheck")),
+                 qPrintable(names.join(QLatin1Char(' '))));
+        QVERIFY2(names.contains(QStringLiteral("settingsCategory_other")),
+                 qPrintable(names.join(QLatin1Char(' '))));
+    }
+
+    // The order of the libraries is changed with Ctrl+Up and Ctrl+Down, which a pad cannot send: Right from a row reaches its Move Up and Move Down buttons, and the focus follows the moved row
+    void tvLibraryOrderIsReachableAndChangeableWithAPad()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        RemotePreferences remote(ui);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        RealKeys keys(ui);
+        QQuickItem *page = openPreferences(ui);
+        QVERIFY(page);
+        auto *prefs = ui.controller.userConfiguration();
+        QQuickItem *row = nullptr;
+        QTRY_VERIFY((row = ui.item(QStringLiteral("prefOrderRow_0"))) != nullptr);
+        QTRY_VERIFY(ui.item(QStringLiteral("prefOrderRow_2")) != nullptr);
+        const QStringList before = prefs->orderedViews();
+        QVERIFY(before.size() >= 3);
+        row->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(row->hasActiveFocus());
+        const QStringList names = namesOf(padReach(ui, keys.remote, 120));
+        QVERIFY2(names.contains(QStringLiteral("prefMoveDown_0")),
+                 qPrintable(names.join(QLatin1Char(' '))));
+        QQuickItem *down = ui.item(QStringLiteral("prefMoveDown_0"));
+        QVERIFY(down);
+        down->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QTRY_COMPARE(prefs->orderedViews().value(0), before.value(1));
+        QCOMPARE(prefs->orderedViews().value(1), before.value(0));
+        QTRY_VERIFY2(ui.item(QStringLiteral("prefOrderRow_1"))
+                         && ui.item(QStringLiteral("prefOrderRow_1"))->hasActiveFocus(),
+                     qPrintable(settingsFocusText(ui)));
+    }
+
+    // The Move buttons end a library row, on its left in right-to-left: the arrow of the pad toward them reaches them and the tooltip names the one reached, the other arrow takes the focus back to the row
+    void theArrowTowardTheMoveButtonsOfALibraryFollowsTheLayoutDirection_data()
+    {
+        QTest::addColumn<bool>("rightToLeft");
+        QTest::newRow("left to right") << false;
+        QTest::newRow("right to left") << true;
+    }
+
+    void theArrowTowardTheMoveButtonsOfALibraryFollowsTheLayoutDirection()
+    {
+        QFETCH(bool, rightToLeft);
+        const Qt::LayoutDirection direction = QGuiApplication::layoutDirection();
+        QGuiApplication::setLayoutDirection(rightToLeft ? Qt::RightToLeft : Qt::LeftToRight);
+        const auto restoreDirection =
+            qScopeGuard([direction] { QGuiApplication::setLayoutDirection(direction); });
+        Ui ui(m_home->path());
+        RemotePreferences remote(ui);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        RealKeys keys(ui);
+        QVERIFY(openPreferences(ui));
+        QQuickItem *row = nullptr;
+        QTRY_VERIFY((row = ui.item(QStringLiteral("prefOrderRow_1"))) != nullptr);
+        QTRY_VERIFY(ui.item(QStringLiteral("prefOrderRow_2")) != nullptr);
+        QQuickItem *up = ui.item(QStringLiteral("prefMoveUp_1"));
+        QVERIFY(up);
+        QTRY_VERIFY(up->isEnabled());
+        const QString toButtons = rightToLeft ? QStringLiteral("left") : QStringLiteral("right");
+        const QString toRow = rightToLeft ? QStringLiteral("right") : QStringLiteral("left");
+        row->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(row->hasActiveFocus());
+        QVERIFY(keys.remote.dispatchKeycode(toButtons));
+        QTRY_VERIFY2(up->hasActiveFocus(), qPrintable(settingsFocusText(ui)));
+        QTRY_VERIFY(QQmlProperty(up, QStringLiteral("Controls.ToolTip.visible"), qmlContext(up))
+                        .read()
+                        .toBool());
+        QVERIFY(keys.remote.dispatchKeycode(toRow));
+        QTRY_VERIFY2(row->hasActiveFocus(), qPrintable(settingsFocusText(ui)));
+    }
+
+    // Signed out, the list of Settings starts at the window edge: a TV that crops it must still show the way back and the entries
+    void tvSignedOutSettingsListStaysInsideTheSafeArea()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(buildState(ui, QStringLiteral("settings")));
+        QQuickItem *back = nullptr;
+        QQuickItem *entry = nullptr;
+        QTRY_VERIFY((back = ui.item(QStringLiteral("settingsBackButton"))) != nullptr
+                    && back->isVisible());
+        QTRY_VERIFY((entry = ui.item(QStringLiteral("settingsCategory_main"))) != nullptr
+                    && entry->isVisible());
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QTRY_VERIFY(metrics->property("safeInsetX").toInt() > 0);
+        const qreal inset = metrics->property("safeInsetX").toReal();
+        QTRY_VERIFY2(sceneRect(back).left() >= inset - 0.5, qPrintable(Ui::describe(back)));
+        QTRY_VERIFY2(sceneRect(entry).left() >= inset - 0.5, qPrintable(Ui::describe(entry)));
+    }
+
+    // Save and Discard turn disabled once they did their work and take the focus along: it is on a control of the page again afterwards
+    void tvSaveAndDiscardLeaveTheFocusOnTheForm()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        RemotePreferences remote(ui);
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        RealKeys keys(ui);
+        QVERIFY(openPreferences(ui));
+        QQuickItem *page = ui.item(QStringLiteral("settingsPage"));
+        QVERIFY(page);
+        auto *prefs = ui.controller.userConfiguration();
+        QQuickItem *toggle = ui.item(QStringLiteral("prefPlayDefaultAudioTrack"));
+        QQuickItem *save = ui.item(QStringLiteral("prefsSaveButton"));
+        QQuickItem *discard = ui.item(QStringLiteral("prefsDiscardButton"));
+        QVERIFY(toggle && save && discard);
+        const auto onAUsableControl = [&](const QQuickItem *except) {
+            const QQuickItem *focus = ui.window->activeFocusItem();
+            return focus && focus != except && focus->isEnabled() && focus->isVisible()
+                   && page->isAncestorOf(focus);
+        };
+        for (QQuickItem *button : {save, discard}) {
+            toggle->forceActiveFocus(Qt::TabFocusReason);
+            QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+            QTRY_VERIFY(prefs->dirty());
+            QTRY_VERIFY(button->isEnabled());
+            button->forceActiveFocus(Qt::TabFocusReason);
+            QTRY_VERIFY(button->hasActiveFocus());
+            QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+            QTRY_VERIFY(!prefs->dirty());
+            QTRY_COMPARE(prefs->state(), Kinefin::UserConfigurationModel::Ready);
+            QTRY_VERIFY(!button->isEnabled());
+            QTRY_VERIFY2(onAUsableControl(button), qPrintable(settingsFocusText(ui)));
+        }
+        QCOMPARE(remote.posts.size(), 1);
     }
 };
 

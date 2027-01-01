@@ -18,6 +18,9 @@ Kirigami.ScrollablePage {
     Kirigami.Theme.inherit: false
     // The lone menu button stands in the top corner over the page: the content starts below it
     topPadding: Kirigami.Units.gridUnit * 2
+    // A TV may crop the sides of the window: the columns stay inside the safe area (nothing is added on the desktop)
+    leftPadding: Math.max(padding, PageMetrics.safeInsetX)
+    rightPadding: Math.max(padding, PageMetrics.safeInsetX)
 
     required property ConnectionController connection
 
@@ -84,6 +87,22 @@ Kirigami.ScrollablePage {
             hostField.forceActiveFocus(Qt.TabFocusReason);
     }
 
+    // The control that had the focus turned disabled with the connection under way, or its dialog closed: the focus comes back to the page unless it already sits on a control of it
+    function refocus() {
+        if (!page.isCurrentPage)
+            return;
+        const focus = Window.window?.activeFocusItem;
+        let inside = false;
+        for (let item = focus; item && !inside; item = item.parent)
+            inside = item === page && focus !== page;
+        if (!inside || !focus.enabled || !focus.visible)
+            page.focusPrimary();
+    }
+    onBusyChanged: {
+        if (!page.busy)
+            Qt.callLater(page.refocus);
+    }
+
     // A server is tested only when its Test button asks, and the answer is a passive notification naming the address; the address is the user's own input, still kept from being read as markup
     Connections {
         target: page.connection
@@ -147,6 +166,9 @@ Kirigami.ScrollablePage {
         property string host
         title: KI18n.i18n("Remove Server")
         standardButtons: Kirigami.Dialog.Cancel
+        // The question starts on its safe answer: a remote's Select must not remove
+        onOpened: Qt.callLater(() => standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((page.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
+        onClosed: page.refocus()
         customFooterActions: [
             Kirigami.Action {
                 text: KI18n.i18n("Remove")
@@ -194,10 +216,13 @@ Kirigami.ScrollablePage {
                 onTriggered: page.connection.confirmInsecureHttp()
             }
         ]
+        // The question starts on its safe answer: a remote's Select must not connect without encryption
+        onOpened: Qt.callLater(() => standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((page.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
         // Cancel, Esc and a click outside end up here while the question is open; a confirmation has left the state by the time the dialog closes
         onClosed: {
             if (page.confirming)
                 page.connection.cancel();
+            page.refocus();
         }
 
         // The subtitle would render the address as rich text: it goes into a plain-text label
@@ -313,8 +338,12 @@ Kirigami.ScrollablePage {
                                 objectName: "testNewServerButton"
                                 testing: !!page.newServerStatus.testing
                                 address: page.formAddress
-                                enabled: page.formAddress.length > 0 && !testing && !page.busy && !page.confirming
-                                onClicked: page.connection.testServer(page.formAddress, true)
+                                // Stays enabled while the test runs, so that the focus on it is not lost: a second click is ignored
+                                enabled: page.formAddress.length > 0 && !page.busy && !page.confirming
+                                onClicked: {
+                                    if (!testing)
+                                        page.connection.testServer(page.formAddress, true);
+                                }
                             }
                             Controls.Button {
                                 id: connectNewServer
@@ -408,8 +437,10 @@ Kirigami.ScrollablePage {
                                     testing: !!saved.status.testing
                                     address: saved.modelData.url
                                     Accessible.name: KI18n.i18nc("@action:button %1 is a server address", "Test %1", saved.modelData.url)
-                                    enabled: !testing
-                                    onClicked: page.connection.testServer(saved.modelData.url)
+                                    onClicked: {
+                                        if (!testing)
+                                            page.connection.testServer(saved.modelData.url);
+                                    }
                                 }
                                 Controls.Button {
                                     // The word of the confirmation it opens

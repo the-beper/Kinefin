@@ -26,6 +26,17 @@ void holdKey(QWindow *window, int key, Qt::KeyboardModifiers modifiers = Qt::NoM
 {
     sendKey(window, key, modifiers, 0, QString(), true);
 }
+
+// Presses Down on the pad until `entry`, an item of the open menu, has the focus; false when it never does
+bool padDownTo(Kinefin::RemoteInputServer &input, QObject *entry, int limit = 30)
+{
+    const auto *item = qobject_cast<QQuickItem *>(entry);
+    for (int step = 0; item && step < limit && !item->hasActiveFocus(); ++step) {
+        input.dispatchKeycode(QStringLiteral("down"));
+        QCoreApplication::processEvents();
+    }
+    return item && item->hasActiveFocus();
+}
 } // namespace
 
 class TestUiPlayer : public UiTestCase {
@@ -114,7 +125,11 @@ class TestUiPlayer : public UiTestCase {
         QQuickItem *bottomBar = ui.item(QStringLiteral("playerBottomBar"));
         QVERIFY(topBar && topBar->isVisible());
         QVERIFY(bottomBar && bottomBar->isVisible());
-        QCOMPARE(topBar->mapRectToScene(topBar->boundingRect()).top(), 0.0);
+        // The bars keep inside the safe area of the layout (nothing on the desktop)
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QTRY_COMPARE(topBar->mapRectToScene(topBar->boundingRect()).top(),
+                     metrics->property("safeInsetY").toReal());
         // The bottom bar is a panel that floats, with the video showing in its margin
         QTRY_VERIFY(bottomBar->mapRectToScene(bottomBar->boundingRect()).bottom()
                     < window.bottom());
@@ -2716,7 +2731,19 @@ class TestUiPlayer : public UiTestCase {
         QTRY_VERIFY(!card->isVisible());
         QVERIFY(skip->isVisible());
         QCOMPARE(ui.currentDetails(), page);
-        // Without the card Return does nothing
+        // Without the card Return takes the Skip button that shows, and with neither it does nothing
+        stub.calls.clear();
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(stub.calls, QStringList({QStringLiteral("skipSegment")}));
+        // Held, Return and Enter skip no further: the next segment may start where this one ends
+        stub.calls.clear();
+        holdKey(ui.window, Qt::Key_Return);
+        holdKey(ui.window, Qt::Key_Enter, Qt::KeypadModifier);
+        QTest::qWait(100);
+        QVERIFY2(stub.calls.isEmpty(), qPrintable(stub.calls.join(QLatin1Char(','))));
+        stub.skipLabel.clear();
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!skip->property("shown").toBool());
         stub.calls.clear();
         QTest::keyClick(ui.window, Qt::Key_Return);
         QTest::qWait(100);
@@ -4013,7 +4040,7 @@ class TestUiPlayer : public UiTestCase {
         QTest::qWait(400);
         QVERIFY(!stub.calls.contains(QStringLiteral("togglePause")));
         QCOMPARE(ui.window->visibility(), QWindow::Windowed);
-        // The entries, separators aside: the bars' controls, the two track menus, the window, the mini player, then every entry of More Actions, the lock included
+        // The entries, separators aside: Cast, the bars' controls, the two track menus, the window, the mini player, then every entry of More Actions, the lock included
         QStringList entries;
         for (int i = 0; i < menu->property("count").toInt(); ++i) {
             QQuickItem *entry = nullptr;
@@ -4023,9 +4050,10 @@ class TestUiPlayer : public UiTestCase {
                 entries << entry->property("text").toString();
         }
         QCOMPARE(entries,
-                 QStringList({QStringLiteral("Pause"), QStringLiteral("Previous"),
-                              QStringLiteral("Next"), QStringLiteral("Audio"),
-                              QStringLiteral("Subtitles"), QStringLiteral("Full Screen Mode"),
+                 QStringList({QStringLiteral("Cast…"), QStringLiteral("Pause"),
+                              QStringLiteral("Previous"), QStringLiteral("Next"),
+                              QStringLiteral("Audio"), QStringLiteral("Subtitles"),
+                              QStringLiteral("Full Screen Mode"),
                               QStringLiteral("Show Mini Player"), QStringLiteral("More Actions")}));
         QObject *contextMore = ui.popup(QStringLiteral("playerContextMoreMenu"));
         QVERIFY(contextMore);
@@ -5664,6 +5692,311 @@ class TestUiPlayer : public UiTestCase {
             QTest::qWait(900);
             QVERIFY2(osd->isVisible(), qPrintable(QStringLiteral("%1,%2").arg(on.x()).arg(on.y())));
         }
+    }
+
+    // The volume slider opens on the focus of the speaker button and takes no keys itself: a remote's Back closes it and stays in the player, which a popup that held the keys would keep from happening
+    void tvRemoteBackClosesTheVolumePopup()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        QQuickItem *speaker = ui.item(QStringLiteral("playerMuteButton"));
+        QObject *popup = ui.popup(QStringLiteral("playerVolumePopup"));
+        QVERIFY(speaker && popup);
+        speaker->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QVERIFY(!ui.keyPopupOpen());
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        RealKeys::click(ui.window, Qt::Key_Back);
+        QTRY_VERIFY(!popup->property("opened").toBool());
+        QTest::qWait(200);
+        QCOMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("full"));
+    }
+
+    // A remote's Back closes the Playback Info panel and stays in the player, in either layout: the page takes the same press once its back has used it
+    void remoteBackClosesPlaybackInfoAndStaysInThePlayer()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path());
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        QQuickItem *overlay = ui.item(QStringLiteral("playbackInfoOverlay"));
+        QVERIFY(overlay);
+        QVERIFY(page->setProperty("playbackInfoShown", true));
+        QTRY_VERIFY(overlay->isVisible());
+        QTRY_COMPARE(ui.window->activeFocusItem(), page);
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        RealKeys::click(ui.window, Qt::Key_Back);
+        QTRY_VERIFY(!page->property("playbackInfoShown").toBool());
+        QTest::qWait(200);
+        QCOMPARE(ui.window->property("playbackMode").toString(), QStringLiteral("full"));
+        QCOMPARE(ui.currentDetails(), page);
+    }
+
+    // The Playback Info panel scrolls with the pad's Up and Down while its rows overflow, which the player page otherwise takes as volume steps; once the panel is closed the arrows step the volume again
+    void tvPlaybackInfoScrollsWithPad()
+    {
+        PlayerStub stub;
+        stub.info = {{QStringLiteral("playMethod"), QStringLiteral("Transcode")},
+                     {QStringLiteral("streamType"), QStringLiteral("HLS")},
+                     {QStringLiteral("protocol"), QStringLiteral("https")},
+                     {QStringLiteral("hwdec"), QStringLiteral("vaapi")},
+                     {QStringLiteral("targetVideoCodec"), QStringLiteral("h264")},
+                     {QStringLiteral("targetAudioCodec"), QStringLiteral("aac")},
+                     {QStringLiteral("transcodeReasons"),
+                      QStringList{QStringLiteral("VideoCodecNotSupported"),
+                                  QStringLiteral("AudioChannelsNotSupported")}},
+                     {QStringLiteral("container"), QStringLiteral("mkv")},
+                     {QStringLiteral("videoCodec"), QStringLiteral("hevc")},
+                     {QStringLiteral("videoProfile"), QStringLiteral("Main 10")},
+                     {QStringLiteral("videoRange"), QStringLiteral("HDR10")},
+                     {QStringLiteral("audioCodec"), QStringLiteral("eac3")},
+                     {QStringLiteral("audioChannels"), 6}};
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        QObject *timer = page->findChild<QObject *>(QStringLiteral("playerChromeTimer"));
+        QVERIFY(timer);
+        timer->setProperty("interval", 600000);
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QQuickItem *overlay = ui.item(QStringLiteral("playbackInfoOverlay"));
+        QVERIFY(overlay);
+        QVERIFY(page->setProperty("playbackInfoShown", true));
+        QTRY_VERIFY(overlay->isVisible());
+        QTRY_VERIFY(ui.item(QStringLiteral("playbackInfoSection_media")));
+        QQuickItem *flick = ui.item(QStringLiteral("playbackInfoFlickable"));
+        QVERIFY(flick);
+        // The rows overflow a panel of a few lines, whatever the window
+        QVERIFY(overlay->setProperty("maximumHeight", 120));
+        QTRY_VERIFY(flick->property("scrollable").toBool());
+        QTRY_COMPARE(ui.window->activeFocusItem(), page);
+        stub.calls.clear();
+        QCOMPARE(flick->property("contentY").toReal(), 0.0);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        const qreal line = flick->property("contentY").toReal();
+        QVERIFY(line > 0);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QVERIFY(flick->property("contentY").toReal() > line);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QCOMPARE(flick->property("contentY").toReal(), line);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("up")));
+        QCOMPARE(flick->property("contentY").toReal(), 0.0);
+        // Let any volume step the keys caused reach the stub before looking for it
+        QTest::qWait(100);
+        QVERIFY2(stub.calls.isEmpty(), qPrintable(stub.calls.join(QLatin1Char(','))));
+
+        // Closed, the panel leaves the arrows to the volume
+        QVERIFY(page->setProperty("playbackInfoShown", false));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("setVolume 95")));
+    }
+
+    // A video that plays here has a Cast entry in the context menu, which Menu and a pad's West button open: the top bar's button has no way in for a pad
+    void tvContextMenuHasCast()
+    {
+        PlayerStub stub;
+        CastStub cast;
+        cast.model.setTargets({{QStringLiteral("uuid:tv"), QStringLiteral("Living room"),
+                                QStringLiteral("Acme TV")}});
+        stub.cast = &cast;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        QVERIFY(!stub.localPlayback);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QObject *menu = ui.popup(QStringLiteral("playerContextMenu"));
+        QVERIFY(menu);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QObject *entry = menu->findChild<QObject *>(QStringLiteral("playerContextCastItem"));
+        QVERIFY(entry);
+        QVERIFY(entry->property("visible").toBool());
+        QVERIFY(padDownTo(input, entry));
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QObject *dialog = ui.popup(QStringLiteral("castDialog"));
+        QVERIFY(dialog);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QQuickItem *list = nullptr;
+        QTRY_VERIFY((list = ui.item(QStringLiteral("castTargets"))) != nullptr);
+        QTRY_VERIFY(list->hasActiveFocus() || list->isAncestorOf(ui.window->activeFocusItem()));
+    }
+
+    // After a device failed, the context menu has Continue Here, and while a cast plays it has Stop Casting: the overlay's and the cast view's buttons are out of a pad's reach
+    void tvContextMenuOffersContinueHereAndStopCasting()
+    {
+        PlayerStub stub;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        QObject *menu = ui.popup(QStringLiteral("playerContextMenu"));
+        QVERIFY(menu);
+        const auto entry = [menu](const char *name) {
+            return menu->findChild<QObject *>(QString::fromLatin1(name));
+        };
+
+        // Neither entry shows while nothing failed and nothing is cast
+        QVERIFY(input.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(entry("playerContextContinueHereItem"));
+        QVERIFY(!entry("playerContextContinueHereItem")->property("visible").toBool());
+        QVERIFY(!entry("playerContextStopCastingItem")->property("visible").toBool());
+        QVERIFY(Ui::closeMenu(menu));
+        QTRY_COMPARE(ui.window->activeFocusItem(), page);
+
+        stub.errorText = QStringLiteral("The device could not play the video");
+        stub.canContinueHere = true;
+        Q_EMIT stub.changed();
+        QVERIFY(input.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_VERIFY(entry("playerContextContinueHereItem")->property("visible").toBool());
+        QVERIFY(padDownTo(input, entry("playerContextContinueHereItem")));
+        stub.calls.clear();
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("castTo local")));
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTRY_COMPARE(ui.window->activeFocusItem(), page);
+
+        stub.errorText.clear();
+        stub.canContinueHere = false;
+        stub.casting = true;
+        stub.castTargetId = QStringLiteral("uuid:tv");
+        stub.castTargetName = QStringLiteral("Living room");
+        Q_EMIT stub.changed();
+        QVERIFY(input.dispatchKeycode(QStringLiteral("menu")));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_VERIFY(entry("playerContextStopCastingItem")->property("visible").toBool());
+        QVERIFY(!entry("playerContextContinueHereItem")->property("visible").toBool());
+        QVERIFY(padDownTo(input, entry("playerContextStopCastingItem")));
+        stub.calls.clear();
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("stopCasting")));
+    }
+
+    // The Now Playing Queue panel puts the focus on the playing row when it opens, and the pad moves it from row to row, plays one with Select and leaves with Back
+    void tvQueuePanelTakesFocus()
+    {
+        PlayerStub stub;
+        stub.currentIndex = 1;
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        ui.fillQueue();
+        QTRY_COMPARE_WITH_TIMEOUT(ui.controller.queue()->count(), 5, 10000);
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+
+        QObject *moreMenu = ui.popup(QStringLiteral("playerMoreMenu"));
+        QQuickItem *more = ui.item(QStringLiteral("playerMoreButton"));
+        QVERIFY(moreMenu && more);
+        ui.clickCenter(more);
+        QTRY_VERIFY(moreMenu->property("opened").toBool());
+        QObject *queueEntry = moreMenu->findChild<QObject *>(QStringLiteral("playerQueueItem"));
+        QVERIFY(queueEntry);
+        QVERIFY(QMetaObject::invokeMethod(queueEntry, "click"));
+        QObject *panel = ui.popup(QStringLiteral("nowPlayingPanel"));
+        QVERIFY(panel);
+        QTRY_VERIFY(panel->property("opened").toBool());
+        QQuickItem *list = ui.item(QStringLiteral("nowPlayingList"));
+        QVERIFY(list);
+        const auto focusedRow = [&] {
+            const QQuickItem *focus = ui.window->activeFocusItem();
+            return focus && list->isAncestorOf(focus) ? focus->property("index").toInt() : -1;
+        };
+        QTRY_COMPARE(focusedRow(), 1);
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("down")));
+        QTRY_COMPARE(focusedRow(), 2);
+        stub.calls.clear();
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("playQueue 2")));
+        QTRY_VERIFY(!panel->property("visible").toBool());
+        QTRY_COMPARE(ui.window->activeFocusItem(), page);
+
+        // Back closes it, and the page has the focus again
+        QVERIFY(QMetaObject::invokeMethod(panel, "open"));
+        QTRY_VERIFY(panel->property("opened").toBool());
+        QTRY_VERIFY(focusedRow() >= 0);
+        QVERIFY(input.dispatchKeycode(QStringLiteral("back")));
+        QTRY_VERIFY(!panel->property("visible").toBool());
+        QTRY_COMPARE(ui.window->activeFocusItem(), page);
+    }
+
+    // Select takes the Skip button that shows over the picture, as it takes the Up Next card, instead of pausing the video
+    void tvSelectSkipsTheSegmentThatShows()
+    {
+        PlayerStub stub;
+        stub.skipLabel = QStringLiteral("Skip Intro");
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        ui.serveMovie();
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QVERIFY(ui.signIn());
+        QQuickItem *page = openPlayer(ui, stub);
+        QVERIFY(page);
+        page->findChild<QObject *>(QStringLiteral("playerChromeTimer"))
+            ->setProperty("interval", 600000);
+        Kinefin::RemoteInputServer input(QString(), QStringLiteral("test"));
+        input.setWindow(ui.window);
+        const QQuickItem *skip = ui.item(QStringLiteral("skipSegmentButton"));
+        QVERIFY(skip);
+        QTRY_VERIFY(skip->property("shown").toBool());
+        stub.calls.clear();
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("skipSegment")));
+        // Let a pause that the same press caused reach the stub before looking for it
+        QTest::qWait(100);
+        QVERIFY2(!stub.calls.contains(QStringLiteral("togglePause")),
+                 qPrintable(stub.calls.join(QLatin1Char(','))));
+
+        // With no segment to skip, Select pauses as before
+        stub.skipLabel.clear();
+        Q_EMIT stub.changed();
+        QTRY_VERIFY(!skip->property("shown").toBool());
+        stub.calls.clear();
+        QVERIFY(input.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(stub.calls.contains(QStringLiteral("togglePause")));
+        QVERIFY(!stub.calls.contains(QStringLiteral("skipSegment")));
     }
 };
 

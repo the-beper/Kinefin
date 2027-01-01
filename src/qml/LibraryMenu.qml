@@ -9,6 +9,12 @@ Controls.Menu {
     id: libraryMenu
     objectName: "libraryMenu"
 
+    // A menu at the pointer stays out of the strips of the window a TV may crop; the desktop keeps the style's (0), which keeps the menu inside the window
+    leftMargin: PageMetrics.tv ? PageMetrics.safeInsetX : 0
+    rightMargin: PageMetrics.tv ? PageMetrics.safeInsetX : 0
+    topMargin: PageMetrics.tv ? PageMetrics.safeInsetY : 0
+    bottomMargin: PageMetrics.tv ? PageMetrics.safeInsetY : 0
+
     required property ConnectionController connection
     property var shell: null
     // One entry of `ConnectionController::libraries`

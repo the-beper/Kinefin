@@ -27,6 +27,8 @@ Item {
     property real edgeMargin: 0
     // The gap between two cards: the page gutter, a popup sets its own
     property real cardSpacing: PageMetrics.gutter
+    // The button of the row's header (Show All): Up from a card goes to it first, which the geometry move would reach only from a card under it, and its Down comes back with `focusList`
+    property Item headerButton: null
 
     signal upRequested
     signal downRequested
@@ -57,6 +59,15 @@ Item {
         focusPending = true;
         pendingReason = reason ?? Qt.OtherFocusReason;
         focusBefore = Window.activeFocusItem;
+    }
+
+    function focusHeaderButton() {
+        const button = root.headerButton;
+        if (!button?.visible || !button.enabled)
+            return false;
+        button.forceActiveFocus(Qt.BacktabFocusReason);
+        Spatial.reveal(button);
+        return true;
     }
 
     // Asked before the list exists: the list takes the keys when it comes, unless the user took the focus out of the row's page meanwhile (Kirigami moves it inside the page by itself)
@@ -139,18 +150,20 @@ Item {
                 Accessible.role: Accessible.List
                 Accessible.name: root.accessibleName
 
-                // Up and Down leave the row for whatever lies above or below it on the screen (a button of the row's header, the next row, a library tile, the header tabs); a held key does not leave, and with nothing that way the key stays unaccepted
+                // Up and Down leave the row for whatever lies above or below it on the screen (the button of the row's header, the next row, a library tile, the header tabs); a held key does not leave, and with nothing that way the key stays unaccepted
                 Keys.onUpPressed: event => {
                     if (root.externalVerticalNavigation) {
-                        root.upRequested();
+                        if (!event.isAutoRepeat && !root.focusHeaderButton())
+                            root.upRequested();
                         event.accepted = true;
                     } else {
-                        event.accepted = event.isAutoRepeat || Spatial.move(cards, Qt.Key_Up);
+                        event.accepted = event.isAutoRepeat || root.focusHeaderButton() || Spatial.move(cards, Qt.Key_Up);
                     }
                 }
                 Keys.onDownPressed: event => {
                     if (root.externalVerticalNavigation) {
-                        root.downRequested();
+                        if (!event.isAutoRepeat)
+                            root.downRequested();
                         event.accepted = true;
                     } else {
                         event.accepted = event.isAutoRepeat || Spatial.move(cards, Qt.Key_Down);
@@ -166,10 +179,11 @@ Item {
                 Keys.onReturnPressed: activateCurrent()
                 Keys.onEnterPressed: activateCurrent()
                 Keys.onSpacePressed: activateCurrent()
-                // Only the media cards have a menu: the people cards of a details page have no openMenu
-                Keys.onMenuPressed: {
+                // Only the media cards have a menu: the people cards of a details page have no openMenu, and the key goes on to the page
+                Keys.onMenuPressed: event => {
                     const card = cards.currentItem as MediaCard;
                     card?.openMenu(0, card.height);
+                    event.accepted = card !== null;
                 }
                 Keys.onPressed: event => {
                     const card = cards.currentItem as MediaCard;

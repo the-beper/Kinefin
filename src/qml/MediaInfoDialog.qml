@@ -22,9 +22,11 @@ Kirigami.Dialog {
     padding: Kirigami.Units.largeSpacing
     preferredWidth: Kirigami.Units.gridUnit * 30
     maximumWidth: Kirigami.Units.gridUnit * 34
-    maximumHeight: absoluteMaximumHeight - Kirigami.Units.gridUnit * 4
+    // The room the window leaves, less the safe area of the TV layout
+    maximumHeight: Math.min(absoluteMaximumHeight - Kirigami.Units.gridUnit * 4, (parent?.height ?? Infinity) - PageMetrics.safeInsetY * 2)
     customFooterActions: [
         Kirigami.Action {
+            id: copyAction
             objectName: "mediaInfoCopyAction"
             text: KI18n.i18nc("@action:button", "Copy")
             icon.name: "edit-copy"
@@ -36,6 +38,9 @@ Kirigami.Dialog {
         title: dialog.title
         onCloseRequested: dialog.close()
     }
+
+    // The footer is enabled once the dialog has opened: a pad starts on Copy
+    onOpened: Qt.callLater(() => customFooterButton(copyAction)?.forceActiveFocus((dialog.window?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
 
     // One line per stream: the server's own description when it gives one (it already names the language, codec, layout and flags), with the resolution a video's leaves out; otherwise the stream piece by piece
     function streamText(stream, kind) {
@@ -158,4 +163,50 @@ Kirigami.Dialog {
             }
         }
     }
+
+    // The text scrolls in the dialog's own scroll view, which a pad cannot reach: this tab stop is created over it, takes the focus while the lines overflow, and Up and Down scroll while there is more to read, then go on to the buttons
+    Component {
+        id: scrollerComponent
+
+        Item {
+            id: scroller
+            objectName: "mediaInfoScroller"
+
+            readonly property Flickable flickable: (dialog.contentItem as QQC2.ScrollView)?.contentItem as Flickable
+            readonly property bool scrollable: flickable !== null && flickable.contentHeight > flickable.height + 1
+
+            // Whether the text moved
+            function scrollBy(distance) {
+                const wanted = Math.max(0, Math.min(flickable.contentHeight - flickable.height, flickable.contentY + distance));
+                const moved = Math.abs(wanted - flickable.contentY) > 0.5;
+                flickable.contentY = wanted;
+                return moved;
+            }
+
+            anchors.fill: parent
+            z: 1
+            // An item that has the focus cannot stop taking Tab, so it lets go of it once the focus has left
+            activeFocusOnTab: scrollable || activeFocus
+            Accessible.role: Accessible.Pane
+            Accessible.name: dialog.title
+            Keys.onPressed: event => {
+                if (!scroller.scrollable || event.modifiers !== Qt.NoModifier)
+                    return;
+                const line = Kirigami.Units.gridUnit * 2;
+                const distance = event.key === Qt.Key_Up ? -line : event.key === Qt.Key_Down ? line : event.key === Qt.Key_PageUp ? line - scroller.height : event.key === Qt.Key_PageDown ? scroller.height - line : 0;
+                event.accepted = distance !== 0 && scroller.scrollBy(distance);
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                visible: scroller.activeFocus
+                color: "transparent"
+                radius: Kirigami.Units.smallSpacing
+                border.width: 2
+                border.color: Kirigami.Theme.focusColor
+                Accessible.ignored: true
+            }
+        }
+    }
+    Component.onCompleted: scrollerComponent.createObject(dialog.contentItem)
 }

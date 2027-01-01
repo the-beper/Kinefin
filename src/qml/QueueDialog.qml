@@ -19,9 +19,18 @@ Kirigami.Dialog {
 
     title: KI18n.i18n("Queue")
     preferredWidth: Kirigami.Units.gridUnit * 40
-    maximumHeight: absoluteMaximumHeight - Kirigami.Units.gridUnit * 4
+    // Centred, so the room left above and below it is at least the safe area of a TV
+    maximumHeight: PageMetrics.tv ? Math.min(absoluteMaximumHeight - Kirigami.Units.gridUnit * 4, PageMetrics.windowHeight - 2 * PageMetrics.safeInsetY) : absoluteMaximumHeight - Kirigami.Units.gridUnit * 4
     padding: 0
     customFooterActions: [
+        // A button of the footer, not of the box over the list: the list is one target for the arrows, and what lies over it cannot be reached
+        Kirigami.Action {
+            objectName: "retryQueueRestoreAction"
+            text: KI18n.i18n("Retry")
+            icon.name: "view-refresh"
+            visible: dialog.queue.restoreFailed
+            onTriggered: dialog.queue.retryRestore()
+        },
         Kirigami.Action {
             objectName: "resumeQueueAction"
             text: KI18n.i18n("Resume Queue")
@@ -287,13 +296,6 @@ Kirigami.Dialog {
             visible: dialog.queue.restoreFailed
             type: Kirigami.MessageType.Error
             text: KI18n.i18n("Could not restore the queue: check the connection to the server and try again")
-            actions: [
-                Kirigami.Action {
-                    text: KI18n.i18n("Retry")
-                    icon.name: "view-refresh"
-                    onTriggered: dialog.queue.retryRestore()
-                }
-            ]
         }
 
         Kirigami.PlaceholderMessage {

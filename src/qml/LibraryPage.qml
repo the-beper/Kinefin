@@ -62,10 +62,17 @@ Kirigami.Page {
             return;
         listModel.clearSelection();
         selecting = true;
+        // The menu that started it closes and gives its button the keys back: the view takes them, with its first card to act on
+        Qt.callLater(() => listItems?.focusView());
     }
     function stopSelecting() {
         selecting = false;
         listContent.heldModel?.clearSelection();
+        // The bar hides with the keys it had (Exit Selection Mode, Back, a Group Versions that ended the mode): the list takes them back
+        Qt.callLater(() => {
+            if (shell?.focusIsIn(selectionBar))
+                focusPrimary();
+        });
     }
     function showSelectionCap() {
         shell?.showPassiveNotification(KI18n.i18np("At most %1 item can be selected", "At most %1 items can be selected", listContent.heldModel.maxSelection));
@@ -76,7 +83,29 @@ Kirigami.Page {
         onActivated: page.stopSelecting()
     }
 
+    // The bar at the foot takes the keys, on its first button that is on, else on Exit Selection Mode (a pad leaves a long list for it with Menu)
+    function focusSelectionBar() {
+        const insideBar = item => {
+            for (let parent = item; parent; parent = parent.parent) {
+                if (parent === selectionBar)
+                    return true;
+            }
+            return false;
+        };
+        const exitOf = item => {
+            for (const child of item.children) {
+                const found = child.objectName === "selectionExit" ? child : exitOf(child);
+                if (found)
+                    return found;
+            }
+            return null;
+        };
+        const first = selectionBar.nextItemInFocusChain(true);
+        (first && insideBar(first) ? first : exitOf(selectionBar))?.forceActiveFocus(Qt.TabFocusReason);
+    }
+
     footer: SelectionBar {
+        id: selectionBar
         visible: page.selecting
         connection: page.connection
         list: listContent.heldModel
@@ -828,6 +857,9 @@ Kirigami.Page {
                     ownerPage: page
                     selecting: page.selecting
                     onSelectionCapped: page.showSelectionCap()
+                    onSelectionBarRequested: page.focusSelectionBar()
+                    onSelectionExitRequested: page.stopSelecting()
+                    onReturnToTopRequested: returnToTopAction.trigger()
                     accessibleName: page.title
                     emptyText: page.emptyText
                     canClear: filterDialog.chips.length > 0 || listContent.heldModel.resolvingFacets

@@ -41,8 +41,8 @@ Kirigami.Page {
         volumePopup.close();
     }
     property bool showChrome: true
-    // Below the window's wide limit the controls row shows icons only, each with its text as tooltip and accessible name
-    readonly property bool narrow: availableWidth < (page.shell?.wideLimit ?? 0)
+    // Below the window's wide limit the controls row shows icons only, each with its text as tooltip and accessible name; the bars keep inside the safe area of a TV, so the row has that much less
+    readonly property bool narrow: availableWidth - 2 * PageMetrics.safeInsetX < (page.shell?.wideLimit ?? 0)
     // The button at the end of the timeline shows the remaining time instead of the total, for as long as this page lives
     property bool showRemaining: false
     readonly property bool fullScreen: page.shell?.visibility === Window.FullScreen
@@ -80,6 +80,7 @@ Kirigami.Page {
     }
     // Whether the Playback Info panel is open
     property bool playbackInfoShown: false
+    readonly property bool playbackInfoScrolls: page.playbackInfoShown && playbackInfo.scrollable
     function closePlaybackInfo() {
         page.playbackInfoShown = false;
         page.focusPrimary();
@@ -331,6 +332,8 @@ Kirigami.Page {
         return false;
     }
 
+    // The remote's Back sends an Escape that reaches the window's shortcut and then this page: once the shortcut's back was used here, the page takes the same press, or the remote would go back a second time
+    property bool backHandled: false
     // Esc, Alt+Left and the mouse back button close the queue panel and the Playback Info panel first, then cancel the Up Next card, then leave a full screen the player entered, and only then leave the player
     onBackRequested: event => {
         if (volumePopup.opened) {
@@ -350,11 +353,19 @@ Kirigami.Page {
             page.wakeChrome();
             event.accepted = true;
         }
+        if (event.accepted) {
+            page.backHandled = true;
+            Qt.callLater(() => page.backHandled = false);
+        }
     }
     Keys.onPressed: event => {
         // Tab goes on to the focus chain, through the bars it shows first
         if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
             page.wakeChrome();
+            return;
+        }
+        if (event.key === Qt.Key_Escape && page.backHandled) {
+            event.accepted = true;
             return;
         }
         // A combination belongs to the window's shortcuts (Ctrl+Q, Alt+Left)
@@ -364,7 +375,7 @@ Kirigami.Page {
         const speedStep = page.speedKeyStep(event);
         const digit = event.key >= Qt.Key_0 && event.key <= Qt.Key_9;
         // A held key repeats the seeks and the steps only: a toggle would flicker, and a jump to a place, an item or a speed would run on
-        if (event.isAutoRepeat && (speedStep !== 0 || digit || [Qt.Key_Space, Qt.Key_K, Qt.Key_Pause, Qt.Key_Subtitle, Qt.Key_M, Qt.Key_F, Qt.Key_Home, Qt.Key_Menu].includes(event.key) || (shift && [Qt.Key_I, Qt.Key_L, Qt.Key_N, Qt.Key_P, Qt.Key_F10].includes(event.key)))) {
+        if (event.isAutoRepeat && (speedStep !== 0 || digit || [Qt.Key_Space, Qt.Key_K, Qt.Key_Pause, Qt.Key_Subtitle, Qt.Key_M, Qt.Key_F, Qt.Key_Home, Qt.Key_Menu, Qt.Key_Return, Qt.Key_Enter].includes(event.key) || (shift && [Qt.Key_I, Qt.Key_L, Qt.Key_N, Qt.Key_P, Qt.Key_F10].includes(event.key)))) {
             event.accepted = true;
             return;
         }
@@ -428,14 +439,34 @@ Kirigami.Page {
             else
                 page.playerAction("fastforward");
             break;
-        // The volume keys say the level over the picture, as the wheel does
-        case Qt.Key_Up: page.stepVolume(1); break;
-        case Qt.Key_Down: page.stepVolume(-1); break;
+        // The volume keys say the level over the picture, as the wheel does; Playback Info, while its rows overflow, scrolls with them instead, since the pad cannot focus it
+        case Qt.Key_Up:
+            if (page.playbackInfoScrolls)
+                playbackInfo.scrollBy(-playbackInfo.lineStep);
+            else
+                page.stepVolume(1);
+            break;
+        case Qt.Key_Down:
+            if (page.playbackInfoScrolls)
+                playbackInfo.scrollBy(playbackInfo.lineStep);
+            else
+                page.stepVolume(-1);
+            break;
         // End stays unbound: one stray press would end the item and mark it played
         case Qt.Key_Home: page.seekToTenths(0); break;
         // As mpv's own keys: Page Up goes on to the next chapter
-        case Qt.Key_PageUp: page.player.stepChapter(1); break;
-        case Qt.Key_PageDown: page.player.stepChapter(-1); break;
+        case Qt.Key_PageUp:
+            if (page.playbackInfoScrolls)
+                playbackInfo.scrollBy(-playbackInfo.pageStep);
+            else
+                page.player.stepChapter(1);
+            break;
+        case Qt.Key_PageDown:
+            if (page.playbackInfoScrolls)
+                playbackInfo.scrollBy(playbackInfo.pageStep);
+            else
+                page.player.stepChapter(-1);
+            break;
         // Shift+N and Shift+P as on jellyfin-web's player, with the rules of Next and Previous; N and P alone do nothing
         case Qt.Key_N:
             if (!shift)
@@ -449,12 +480,17 @@ Kirigami.Page {
             if (page.player.hasPrevious)
                 page.playerAction("previous");
             break;
-        // Play Now on the Up Next card, the remote's select included; without the card Return does nothing here
+        // The remote's select takes the card or button that shows: Skip over the picture, else Play Now on the Up Next card (the two never show together); without either Return does nothing here
         case Qt.Key_Return:
         case Qt.Key_Enter:
-            if (!page.player.upNextShown)
+            if (skipButton.shown) {
+                page.player.skipSegment();
+                page.wakeChrome();
+            } else if (page.player.upNextShown) {
+                page.player.playUpNext();
+            } else {
                 return;
-            page.player.playUpNext();
+            }
             break;
         case Qt.Key_Plus:
         case Qt.Key_Equal: page.stepVolume(1); break;
@@ -1817,8 +1853,33 @@ Kirigami.Page {
             text: KI18n.i18nc("@action:inmenu", "Show SyncPlay Group")
             onTriggered: page.shell?.openSyncPlay()
         }
+        Controls.MenuItem {
+            objectName: "playerContextCastItem"
+            visible: !page.player.localPlayback
+            enabled: !page.groupFollowing
+            height: visible ? implicitHeight : 0
+            icon.name: "kinefin-cast"
+            text: KI18n.i18nc("@action:inmenu", "Cast…")
+            onTriggered: page.shell.castCurrent()
+        }
+        Controls.MenuItem {
+            objectName: "playerContextContinueHereItem"
+            visible: page.player.canContinueHere
+            height: visible ? implicitHeight : 0
+            icon.name: "computer"
+            text: KI18n.i18nc("@action:inmenu", "Continue Here")
+            onTriggered: page.player.castTo("local")
+        }
+        Controls.MenuItem {
+            objectName: "playerContextStopCastingItem"
+            visible: page.castActive
+            height: visible ? implicitHeight : 0
+            icon.name: "media-playback-stop"
+            text: KI18n.i18nc("@action:inmenu", "Stop Casting")
+            onTriggered: page.player.stopCasting()
+        }
         Controls.MenuSeparator {
-            visible: skipButton.shown || !!page.player.errorText || page.player.clipSaving || page.grouped
+            visible: skipButton.shown || !!page.player.errorText || page.player.clipSaving || page.grouped || !page.player.localPlayback || page.player.canContinueHere || page.castActive
             height: visible ? implicitHeight : 0
         }
         Controls.MenuItem {
@@ -1986,10 +2047,23 @@ Kirigami.Page {
         // The hide timer gives way while the panel is open: it starts again when the panel goes
         onAboutToHide: page.popupGone()
         onClosed: page.popupClosed()
+        // The keys start on the playing row; the pad moves the focus from row to row, so in the TV layout the row itself takes it
+        onOpened: {
+            queueList.currentIndex = page.player.currentIndex;
+            queueList.forceLayout();
+            queueList.positionViewAtIndex(queueList.currentIndex, ListView.Contain);
+            const row = PageMetrics.tv ? queueList.currentItem : null;
+            if (row)
+                row.forceActiveFocus(Qt.TabFocusReason);
+            else
+                queueList.forceActiveFocus(Qt.PopupFocusReason);
+        }
         ColumnLayout {
             anchors.fill: parent
             Controls.Label { text: KI18n.i18n("Now Playing Queue"); font.bold: true }
             ListView {
+                id: queueList
+                objectName: "nowPlayingList"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true

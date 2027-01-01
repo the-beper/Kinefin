@@ -150,6 +150,8 @@ Item {
         title: KI18n.i18nc("@title:window", "Delete Playlist")
         subtitle: KI18n.i18n("Delete this playlist from the server? The videos in it stay in the library")
         standardButtons: Kirigami.Dialog.Cancel
+        // Cancel is the default: the footer is enabled once the dialog has opened
+        onOpened: Qt.callLater(() => deleteDialog.standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((root.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
         customFooterActions: [
             Kirigami.Action {
                 text: KI18n.i18nc("@action:button", "Delete")

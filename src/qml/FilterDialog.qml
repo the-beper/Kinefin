@@ -66,6 +66,11 @@ Kirigami.Dialog {
 
     title: KI18n.i18n("Filters")
     preferredWidth: Kirigami.Units.gridUnit * 32
+    // The dialog stays out of the strips of the window a TV may crop; the desktop keeps the style's (a grid unit)
+    leftMargin: PageMetrics.tv ? PageMetrics.safeInsetX : Kirigami.Units.gridUnit
+    rightMargin: PageMetrics.tv ? PageMetrics.safeInsetX : Kirigami.Units.gridUnit
+    topMargin: PageMetrics.tv ? PageMetrics.safeInsetY : Kirigami.Units.gridUnit
+    bottomMargin: PageMetrics.tv ? PageMetrics.safeInsetY : Kirigami.Units.gridUnit
     // The buttons are in the body (the last row), level with Saved Filters, instead of in a footer of their own
     standardButtons: Kirigami.Dialog.NoButton
     footer: null
@@ -757,15 +762,18 @@ Kirigami.Dialog {
 
                 Keys.onShortcutOverride: event => dialog.keepEscape(event)
                 Keys.onUpPressed: dialog.moveFacet(-1)
-                // Down from the last facet reaches the way into the saved filters, which Tab leaves out: Tab goes from the list to the pane
-                Keys.onDownPressed: {
+                // Down from the last facet reaches the way into the saved filters, which Tab leaves out: Tab goes from the list to the pane. Without them it moves on to the buttons below
+                Keys.onDownPressed: event => {
                     if (dialog.savedKind.length > 0 && dialog.facetIndex === dialog.facets.length - 1)
                         savedButton.forceActiveFocus(Qt.TabFocusReason);
-                    else
+                    else if (dialog.facetIndex < dialog.facets.length - 1)
                         dialog.moveFacet(1);
+                    else
+                        event.accepted = false;
                 }
-                Keys.onReturnPressed: dialog.apply()
-                Keys.onEnterPressed: dialog.apply()
+                // Return applies the dialog; in the TV layout Select goes into the values, the way Right does, and Apply is a button
+                Keys.onReturnPressed: PageMetrics.tv ? dialog.enterPane() : dialog.apply()
+                Keys.onEnterPressed: PageMetrics.tv ? dialog.enterPane() : dialog.apply()
                 Keys.onSpacePressed: dialog.enterPane()
                 // Right goes into the pane, as Tab does (Left in a right-to-left layout)
                 Keys.onRightPressed: if (!dialog.rtl) dialog.enterPane()
@@ -845,9 +853,11 @@ Kirigami.Dialog {
                     // Return applies the dialog from anywhere (the field's own accepted signal also comes from its clear button)
                     Keys.onReturnPressed: dialog.apply()
                     Keys.onEnterPressed: dialog.apply()
-                    Keys.onDownPressed: {
+                    Keys.onDownPressed: event => {
                         if (dialog.rows.length > 0)
                             optionsList.forceActiveFocus(Qt.TabFocusReason);
+                        else
+                            event.accepted = false;
                     }
                 }
 
@@ -877,7 +887,7 @@ Kirigami.Dialog {
                             positionViewAtBeginning();
                         }
                         Keys.onShortcutOverride: event => dialog.keepEscape(event)
-                        // The rows are not tab stops: the list is, and it moves over the options and toggles the current one. Up on the first row goes to the search field, Down on the last stays
+                        // The rows are not tab stops: the list is, and it moves over the options and toggles the current one. Up on the first row goes to the search field, Down on the last goes on to the buttons below
                         Keys.onUpPressed: {
                             if (currentIndex > 0) {
                                 currentIndex--;
@@ -886,16 +896,18 @@ Kirigami.Dialog {
                                 searchField.forceActiveFocus(Qt.BacktabFocusReason);
                             }
                         }
-                        Keys.onDownPressed: {
+                        Keys.onDownPressed: event => {
                             if (currentIndex < count - 1) {
                                 currentIndex++;
                                 positionViewAtIndex(currentIndex, ListView.Contain);
+                            } else {
+                                event.accepted = false;
                             }
                         }
-                        // Space switches the option, Return applies the dialog as its default action
+                        // Space switches the option, Return applies the dialog as its default action; in the TV layout Select is the only key of a pad, so it switches the option and Apply is a button
                         Keys.onSpacePressed: dialog.toggleCurrentRow()
-                        Keys.onReturnPressed: dialog.apply()
-                        Keys.onEnterPressed: dialog.apply()
+                        Keys.onReturnPressed: PageMetrics.tv ? dialog.toggleCurrentRow() : dialog.apply()
+                        Keys.onEnterPressed: PageMetrics.tv ? dialog.toggleCurrentRow() : dialog.apply()
                         // Left goes back to the facet list, as Shift+Tab does (Right in a right-to-left layout)
                         Keys.onLeftPressed: if (!dialog.rtl) dialog.leavePane()
                         Keys.onRightPressed: if (dialog.rtl) dialog.leavePane()

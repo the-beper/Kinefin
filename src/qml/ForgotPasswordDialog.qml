@@ -72,6 +72,37 @@ Kirigami.Dialog {
         signInRequested(name, pin);
     }
 
+    // A field is disabled while its request runs, and a step can hide it: the focus is taken again by the control the answer needs
+    function focusField(field: Item): void {
+        if (opened)
+            field.forceActiveFocus(Qt.PopupFocusReason);
+    }
+
+    // The steps without a field end at the footer: Sign In when one user can sign in, else Close
+    function focusFooter(): void {
+        if (!opened) {
+            footerFocusTries = 0;
+            return;
+        }
+        const signInButton = step === "done" && resetUsers.length === 1 && dialog.customFooterButton ? dialog.customFooterButton(signInAction) : null;
+        const button = signInButton ?? standardButton(Kirigami.Dialog.Close);
+        // The list of the button box places its buttons a frame late and drops the focus of one that is placed after it was given: a button takes it once the list has placed them all, which leaves one of them away from the start edge, or after a few frames
+        const list = button?.parent?.parent;
+        if (list?.count > 1 && !list.contentItem.children.some(child => child.x > 0) && footerFocusTries++ < 30) {
+            footerFocusTimer.restart();
+            return;
+        }
+        footerFocusTries = 0;
+        button?.forceActiveFocus((content.host?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason);
+    }
+
+    property int footerFocusTries: 0
+    Timer {
+        id: footerFocusTimer
+        interval: 16
+        onTriggered: dialog.focusFooter()
+    }
+
     title: KI18n.i18nc("@title:window", "Forgot Password")
     preferredWidth: Kirigami.Units.gridUnit * 26
     standardButtons: finished ? Kirigami.Dialog.Close : Kirigami.Dialog.Cancel
@@ -92,6 +123,7 @@ Kirigami.Dialog {
             onTriggered: dialog.redeem()
         },
         Kirigami.Action {
+            id: signInAction
             objectName: "forgotPasswordSignIn"
             text: KI18n.i18n("Sign In")
             icon.name: "user-identity"
@@ -120,25 +152,31 @@ Kirigami.Dialog {
                 pinField.forceActiveFocus(Qt.OtherFocusReason);
             } else {
                 dialog.step = action === "InNetworkRequired" ? "network" : "contact";
+                footerFocusTimer.restart();
             }
         }
         function onPasswordResetStartFailed() {
             dialog.busy = false;
             dialog.errorText = KI18n.i18n("The server did not answer the request: check the connection to the server and try again");
+            dialog.focusField(nameField);
         }
         function onPasswordResetPinRedeemed(users, loginNames) {
             dialog.busy = false;
             dialog.resetUsers = users;
             dialog.resetLoginNames = loginNames;
             dialog.step = "done";
+            footerFocusTimer.restart();
         }
         function onPasswordResetPinFailed(status) {
             dialog.busy = false;
             dialog.errorText = status === 404 ? KI18n.i18n("The PIN is wrong or has expired") : KI18n.i18n("The password could not be reset: try again");
+            dialog.focusField(pinField);
         }
     }
 
     ColumnLayout {
+        id: content
+        readonly property var host: Window.window
         spacing: Kirigami.Units.largeSpacing
 
         ColumnLayout {
@@ -211,7 +249,7 @@ Kirigami.Dialog {
                 Controls.Label {
                     text: KI18n.i18n("PIN:")
                 }
-                Kirigami.PasswordField {
+                PasswordField {
                     id: pinField
                     objectName: "forgotPasswordPinField"
                     Layout.fillWidth: true

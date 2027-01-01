@@ -3,6 +3,8 @@
 // UI tests of the shell: the rail, the drawer, the main menu, the header, tabs, Back and Escape, the search popup and the backdrop screensaver
 #include "UiHarness.h"
 
+#include <QAccessible>
+
 namespace {
 // The Quick Connect dialog open, reached as a user does: the main menu and its entry; null when it did not come up
 QObject *openQuickConnectFromTheMenu(Ui &ui)
@@ -1555,9 +1557,12 @@ class TestUiShell : public UiTestCase {
         QVERIFY(ui.shownMenuNames(QStringLiteral("mainMenu"))
                     .contains(QStringLiteral("menuSettingsItem")));
         QVERIFY(!ui.item(QStringLiteral("mainMenuButton"))->isVisible());
-        // At the side of the drawer when the window has the room for it there, else above or below the row, never over it
+        // At the side of the drawer when the window has the room for it there short of the strip a TV may crop, else above or below the row, never over it
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
         const auto placement = [&] {
-            const qreal room = ui.window->width() - drawer->property("width").toReal();
+            const qreal room = ui.window->width() - metrics->property("safeInsetX").toReal()
+                               - drawer->property("width").toReal();
             return popupProblem(menu, menuRow, ui.window, false, room >= popupRect(menu).width());
         };
         QTRY_VERIFY2(placement().isEmpty(), qPrintable(placement()));
@@ -2635,8 +2640,10 @@ class TestUiShell : public UiTestCase {
               QStringLiteral("Player"), QStringLiteral("Play or Pause"),
               QStringLiteral("Mute or Unmute"),
               QStringLiteral("Cancel Up Next, Leave Full Screen, or Go Back"),
-              QStringLiteral("Skip Forward 1 Minute"), QStringLiteral("Previous Chapter"),
-              QStringLiteral("Next Chapter")})
+              QStringLiteral("Skip Forward 1 Minute"),
+              QStringLiteral("Previous Chapter, or Scroll Playback Info"),
+              QStringLiteral("Next Chapter, or Scroll Playback Info"),
+              QStringLiteral("Skip the Segment, or Play the Up Next Item Now")})
             QTRY_VERIFY2(ui.showsText(action), qPrintable(action));
         for (const QString &key :
              {QStringLiteral("Ctrl"), QStringLiteral("Shift"), QStringLiteral("/")})
@@ -4151,6 +4158,268 @@ class TestUiShell : public UiTestCase {
         QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiDensity"),
                                      QStringLiteral("compact")));
         QTRY_COMPARE(metrics->property("density").toString(), QStringLiteral("compact"));
+    }
+
+    // An offline window has the bar and no rail: its main menu button is the only way to Leave Offline, Settings and About, so it stays out of the strip a TV may crop, and a pad reaches it
+    void tvOfflineHeaderStaysInsideTheSafeArea()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("library")));
+        ui.serveMovie();
+        QJsonObject movie = QJsonDocument::fromJson(ui.server.itemsById.value(kMovieId)).object();
+        QJsonArray sources = movie.value(QStringLiteral("MediaSources")).toArray();
+        QJsonObject source = sources.first().toObject();
+        source.insert(QStringLiteral("Size"), 64 * 1024);
+        source.insert(QStringLiteral("ETag"), QStringLiteral("etag-1"));
+        sources.replace(0, source);
+        movie.insert(QStringLiteral("MediaSources"), sources);
+        ui.server.itemsById.insert(kMovieId, QJsonDocument(movie).toJson(QJsonDocument::Compact));
+        QVERIFY(ui.controller.downloads()->downloadItem(kMovieId));
+        QTRY_COMPARE_WITH_TIMEOUT(ui.controller.downloads()->downloadState(kMovieId),
+                                  QStringLiteral("completed"), scaled(10000));
+        ui.controller.cancel();
+        QTRY_COMPARE(ui.controller.state(), ConnectionController::Idle);
+        QVERIFY(ui.controller.canWorkOffline());
+        QVERIFY(ui.controller.workOffline());
+        QTRY_COMPARE(ui.controller.state(), ConnectionController::Offline);
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QTRY_VERIFY(ui.headerShows());
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QQuickItem *button = ui.item(QStringLiteral("mainMenuButton"));
+        QVERIFY(button);
+        QTRY_VERIFY2(insideSafeArea(ui, button), qPrintable(Ui::describe(button)));
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QTRY_VERIFY(metrics->property("safeInsetY").toInt() > 0);
+        QVERIFY(sceneRect(button).top() >= metrics->property("safeInsetY").toInt() - 0.5);
+        QVERIFY(sceneRect(button).right()
+                <= ui.window->width() - metrics->property("safeInsetX").toInt() + 0.5);
+        // The pad gets there, and Select opens the menu with the way out of Offline
+        QTRY_VERIFY(ui.window->activeFocusItem() != nullptr);
+        const QList<QQuickItem *> reached = padReach(ui, keys.remote);
+        QVERIFY(reached.contains(button));
+        button->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(button->hasActiveFocus());
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QObject *menu = ui.popup(QStringLiteral("mainMenu"));
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(ui.shownMenuNames(QStringLiteral("mainMenu"))
+                    .contains(QStringLiteral("leaveOfflineItem")));
+        QVERIFY(Ui::closeMenu(menu));
+    }
+
+    // A Compact window in the TV layout keeps the rows of the drawer out of the strips too: the leading one, where the drawer slides in, and the ones above and below
+    void tvDrawerStaysInsideTheSafeArea()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
+        QVERIFY(ui.opensWindowOfWidth(ui.window->property("compactLimit").toInt() - 1, 720));
+        QVERIFY(ui.openNavigationDrawer());
+        for (const char *name : {"drawerSearch", "drawerUser"}) {
+            QQuickItem *row = ui.item(QLatin1String(name));
+            QVERIFY2(row, name);
+            QTRY_VERIFY2(insideSafeArea(ui, row), qPrintable(Ui::describe(row)));
+        }
+    }
+
+    // A popup stays out of the strips of a TV: the main menu beside the rail lies inside them, and the menu of a card keeps them as margins
+    void tvMenuStaysInsideTheSafeArea()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        QTRY_VERIFY(metrics->property("safeInsetY").toInt() > 0);
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QVERIFY(ui.pointerLeaves());
+        QQuickItem *origin = ui.item(QStringLiteral("sidebarMenuButton"));
+        QVERIFY(origin);
+        origin->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QObject *menu = ui.popup(QStringLiteral("mainMenu"));
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        const qreal insetY = metrics->property("safeInsetY").toInt();
+        QTRY_VERIFY2(popupRect(menu).top() >= insetY - 0.5
+                         && popupRect(menu).bottom() <= ui.window->height() - insetY + 0.5,
+                     qPrintable(QStringLiteral("menu %1,%2 to %3,%4 in a window of %5, strip %6")
+                                    .arg(popupRect(menu).left())
+                                    .arg(popupRect(menu).top())
+                                    .arg(popupRect(menu).right())
+                                    .arg(popupRect(menu).bottom())
+                                    .arg(ui.window->height())
+                                    .arg(insetY)));
+        QVERIFY(Ui::closeMenu(menu));
+        // The menu of a card at the pointer or under a card keeps the strips as margins
+        const QObject *cardMenu = ui.popup(QStringLiteral("cardMenu"));
+        QVERIFY(cardMenu);
+        QCOMPARE(cardMenu->property("topMargin").toReal(), insetY);
+        QCOMPARE(cardMenu->property("bottomMargin").toReal(), insetY);
+        QCOMPARE(cardMenu->property("leftMargin").toReal(),
+                 qreal(metrics->property("safeInsetX").toInt()));
+        QCOMPARE(cardMenu->property("rightMargin").toReal(),
+                 qreal(metrics->property("safeInsetX").toInt()));
+    }
+
+    // The menu of a library tile, opened at the pointer, keeps the strips as margins in the TV layout, and the default ones on the desktop
+    void theLibraryMenuKeepsTheStripsAsMarginsInTheTvLayout_data()
+    {
+        QTest::addColumn<bool>("tvLayout");
+        QTest::newRow("desktop layout") << false;
+        QTest::newRow("TV layout") << true;
+    }
+
+    void theLibraryMenuKeepsTheStripsAsMarginsInTheTvLayout()
+    {
+        QFETCH(bool, tvLayout);
+        Ui ui(m_home->path(),
+              tvLayout ? Kinefin::InterfaceLayout::Tv : Kinefin::InterfaceLayout::Desktop);
+        QVERIFY(ui.load());
+        QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        const QObject *metrics = pageMetricsOf(&ui.engine);
+        QVERIFY(metrics);
+        const QObject *menu = ui.popup(QStringLiteral("libraryMenu"));
+        QVERIFY(menu);
+        const qreal insetX = tvLayout ? metrics->property("safeInsetX").toInt() : 0;
+        const qreal insetY = tvLayout ? metrics->property("safeInsetY").toInt() : 0;
+        QTRY_COMPARE(menu->property("leftMargin").toReal(), insetX);
+        QCOMPARE(menu->property("rightMargin").toReal(), insetX);
+        QCOMPARE(menu->property("topMargin").toReal(), insetY);
+        QCOMPARE(menu->property("bottomMargin").toReal(), insetY);
+    }
+
+    // Seen from the sofa, the focused entry of the rail has a ring of 2 px at least and a stronger tint than the current section
+    void tvRailFocusIsVisible()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(ui.signInAsUser(QStringLiteral("Alice")));
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        QQuickItem *entry = ui.sectionEntry(QStringLiteral("home"));
+        QVERIFY(entry);
+        const auto ringWidth = [entry] {
+            const auto *background = entry->property("background").value<QQuickItem *>();
+            const QList<QQuickItem *> parts =
+                background ? background->childItems() : QList<QQuickItem *>();
+            const QObject *border = parts.isEmpty()
+                                        ? nullptr
+                                        : parts.constFirst()->property("border").value<QObject *>();
+            return border ? border->property("width").toReal() : -1.0;
+        };
+        QTRY_COMPARE(ringWidth(), 0.0);
+        entry->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(entry->property("visualFocus").toBool());
+        QTRY_VERIFY2(ringWidth() >= 2.0, qPrintable(QString::number(ringWidth())));
+    }
+
+    // A remote or a pad reads the whole list of shortcuts: the dialog opens with its rows holding the keys, Down scrolls them to the last one, and Up goes back to the first and then to the close button
+    void shortcutsDialogScrollsWithThePad()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("home")));
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        RealKeys keys(ui);
+        QVERIFY(keys.attached);
+        QVERIFY(ui.pointerLeaves());
+        QVERIFY(QMetaObject::invokeMethod(ui.shellAction(QStringLiteral("shortcutsAction")),
+                                          "trigger"));
+        QObject *dialog = ui.popup(QStringLiteral("shortcutsDialog"));
+        QVERIFY(dialog);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QQuickItem *content = nullptr;
+        QTRY_VERIFY((content = ui.item(QStringLiteral("shortcutsContent"))) != nullptr);
+        QTRY_VERIFY(content->hasActiveFocus());
+        QQuickItem *flickable = Ui::enclosingFlickable(content);
+        QVERIFY(flickable);
+        // The opening animation moves the dialog
+        QTest::qWait(500);
+        const auto bottom = [flickable] {
+            return flickable->property("originY").toReal()
+                   + flickable->property("contentHeight").toReal()
+                   + flickable->property("bottomMargin").toReal() - flickable->height();
+        };
+        QVERIFY2(bottom() > 0, "the list has to scroll in a window of 720");
+        for (int press = 0; press < 400 && flickable->property("contentY").toReal() < bottom() - 1;
+             ++press) {
+            keys.remote.dispatchKeycode(QStringLiteral("down"));
+            QTest::qWait(10);
+        }
+        QTRY_VERIFY(flickable->property("contentY").toReal() >= bottom() - 1);
+        for (int press = 0; press < 400 && flickable->property("contentY").toReal() > 0.5;
+             ++press) {
+            keys.remote.dispatchKeycode(QStringLiteral("up"));
+            QTest::qWait(10);
+        }
+        QTRY_VERIFY(flickable->property("contentY").toReal() <= 0.5);
+        // At the top, Up leaves the rows for the close button
+        QVERIFY(content->hasActiveFocus());
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("up")));
+        QQuickItem *header = dialog->property("header").value<QQuickItem *>();
+        QVERIFY(header);
+        QQuickItem *close = Ui::itemIn(header, QStringLiteral("dialogCloseButton"));
+        QVERIFY(close);
+        QTRY_VERIFY(close->hasActiveFocus());
+    }
+
+    // The rows of the shortcuts dialog, which take the keyboard as it opens, are a named pane to a screen reader and draw their focus frame on the view only to the keyboard, as a control does
+    void theShortcutsDialogFramesItsRowsOnlyForTheKeyboard()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("home")));
+        QObject *dialog = ui.popup(QStringLiteral("shortcutsDialog"));
+        QVERIFY(dialog);
+        for (const bool keyboard : {false, true}) {
+            ui.window->setProperty("keyboardDriven", keyboard);
+            QVERIFY(QMetaObject::invokeMethod(ui.shellAction(QStringLiteral("shortcutsAction")),
+                                              "trigger"));
+            QTRY_VERIFY(dialog->property("opened").toBool());
+            QQuickItem *content = nullptr;
+            QTRY_VERIFY((content = ui.item(QStringLiteral("shortcutsContent"))) != nullptr
+                        && content->hasActiveFocus());
+            QCOMPARE(accessibleNameOf(content), QStringLiteral("Keyboard Shortcuts"));
+            const QQmlProperty role(content, QStringLiteral("Accessible.role"),
+                                    qmlContext(content));
+            QCOMPARE(role.read().toInt(), int(QAccessible::Pane));
+            const QQuickItem *ring = ui.item(QStringLiteral("shortcutsFocusRing"));
+            QVERIFY(ring);
+            QCOMPARE(ring->parentItem(), Ui::enclosingFlickable(content));
+            QTRY_COMPARE(ring->isVisible(), keyboard);
+            QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+            QTRY_VERIFY(!dialog->property("visible").toBool());
+        }
+    }
+
+    // The Delete Download question opens on Cancel, so that Select never deletes, and shows the focus frame there only to the keyboard
+    void theDeleteDownloadQuestionFramesCancelOnlyForTheKeyboard()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(ui.load());
+        QVERIFY(buildState(ui, QStringLiteral("home")));
+        QObject *dialog = ui.popup(QStringLiteral("removeDownloadDialog"));
+        QVERIFY(dialog);
+        // The keys open it again after the keys, when Cancel kept its focus from the last time
+        for (const bool keyboard : {false, true, true}) {
+            ui.window->setProperty("keyboardDriven", keyboard);
+            QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+            QTRY_VERIFY(dialog->property("opened").toBool());
+            QQuickItem *cancel = nullptr;
+            QTRY_VERIFY((cancel = ui.window->activeFocusItem()) != nullptr
+                        && cancel->inherits("QQuickAbstractButton")
+                        && cancel->property("text").toString() == QLatin1String("Cancel"));
+            QCOMPARE(cancel->property("visualFocus").toBool(), keyboard);
+            QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+            QTRY_VERIFY(!dialog->property("visible").toBool());
+        }
     }
 };
 

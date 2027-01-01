@@ -44,8 +44,8 @@ Kirigami.Dialog {
     readonly property bool acceptable: (library || newName.length > 0) && changed && overviewValid
                                        && genresValid
 
-    // One size in every state: the overview takes the room the other fields leave, and the dialog must not move when a warning shows. The room the window leaves is a limit too, and the opening animation starts the dialog two grid units lower, so it must not reach the window edge while it moves
-    readonly property real totalHeight: Math.min(Kirigami.Units.gridUnit * 28, absoluteMaximumHeight - Kirigami.Units.gridUnit * 4)
+    // One size in every state: the overview takes the room the other fields leave, and the dialog must not move when a warning shows. The room the window leaves is a limit too, and the opening animation starts the dialog two grid units lower, so it must not reach the window edge while it moves; the TV layout keeps it inside the safe area as well
+    readonly property real totalHeight: Math.min(Kirigami.Units.gridUnit * 28, absoluteMaximumHeight - Kirigami.Units.gridUnit * 4, (parent?.height ?? Infinity) - PageMetrics.safeInsetY * 2)
     readonly property real bodyHeight: Math.max(Kirigami.Units.gridUnit * 8, totalHeight - implicitHeaderHeight - implicitFooterHeight)
 
     title: KI18n.i18n("Edit Metadata")
@@ -97,11 +97,11 @@ Kirigami.Dialog {
                 rows.push({ text: current, value: current });
             dialog.ratingRows = rows;
             ratingChoice.currentIndex = Math.max(0, rows.findIndex(row => row.value === current));
-            // The field hides: its keyboard focus goes to the box that takes its place
+            // The field hides: its keyboard focus goes to the box that takes its place, with its ring
             const hadFocus = ratingField.activeFocus;
             dialog.ratingsLoaded = true;
             if (hadFocus)
-                ratingChoice.forceActiveFocus(Qt.OtherFocusReason);
+                ratingChoice.forceActiveFocus(Qt.TabFocusReason);
         }
         function onMetadataEditorFailed(itemId, status) {
             if (dialog.sameItem(itemId))
@@ -146,6 +146,9 @@ Kirigami.Dialog {
         if (ratingsWanted)
             connection.fetchMetadataEditor(details.itemId);
     }
+
+    // A library shows the overview alone
+    onOpened: (dialog.library ? overviewField : nameField).forceActiveFocus(Qt.PopupFocusReason)
 
     Item {
         implicitHeight: dialog.bodyHeight
@@ -195,10 +198,31 @@ Kirigami.Dialog {
                         objectName: "editMetadataOverview"
                         wrapMode: Text.Wrap
                         Accessible.name: KI18n.i18n("Overview")
-                        // Tab leaves the field instead of typing a tab: for a library, which shows no other field, along the focus chain of the dialog
+
+                        // The field after (or before) the overview: for a library, which shows no other field, the next along the focus chain of the dialog
+                        function leave(forward) {
+                            const target = dialog.library ? overviewField.nextItemInFocusChain(forward) : (forward ? yearField : nameField);
+                            target?.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+                        }
+                        // The arrows of a pad or a remote are typed into the text, which has no arrow that leaves it: in the TV layout Up on the first line and Down on the last one leave it as Tab does
+                        function atEdge(forward) {
+                            const edge = overviewField.positionToRectangle(forward ? overviewField.length : 0);
+                            return PageMetrics.tv && Math.abs(overviewField.cursorRectangle.y - edge.y) < 1;
+                        }
+                        // Tab leaves the field instead of typing a tab
                         Keys.priority: Keys.BeforeItem
-                        Keys.onTabPressed: (dialog.library ? overviewField.nextItemInFocusChain(true) : yearField)?.forceActiveFocus(Qt.TabFocusReason)
-                        Keys.onBacktabPressed: (dialog.library ? overviewField.nextItemInFocusChain(false) : nameField)?.forceActiveFocus(Qt.BacktabFocusReason)
+                        Keys.onTabPressed: overviewField.leave(true)
+                        Keys.onBacktabPressed: overviewField.leave(false)
+                        Keys.onUpPressed: event => {
+                            event.accepted = !event.isAutoRepeat && event.modifiers === Qt.NoModifier && overviewField.atEdge(false);
+                            if (event.accepted)
+                                overviewField.leave(false);
+                        }
+                        Keys.onDownPressed: event => {
+                            event.accepted = !event.isAutoRepeat && event.modifiers === Qt.NoModifier && overviewField.atEdge(true);
+                            if (event.accepted)
+                                overviewField.leave(true);
+                        }
                     }
                 }
             }

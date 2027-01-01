@@ -110,6 +110,8 @@ Item {
         title: KI18n.i18n("Remove from Collection")
         subtitle: KI18n.i18n("Remove this item from the collection? It stays in the library")
         standardButtons: Kirigami.Dialog.Cancel
+        // Cancel is the default: the footer is enabled once the dialog has opened
+        onOpened: Qt.callLater(() => removeDialog.standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((root.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
         customFooterActions: [
             Kirigami.Action {
                 objectName: "removeFromCollectionConfirm"

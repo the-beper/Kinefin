@@ -261,9 +261,9 @@ Kirigami.Dialog {
         Accessible.role: Accessible.List
         Accessible.name: dialog.title
 
-        // Up from the first device reaches the rows of the header (This Computer and the Jellyfin apps), which the list marks with no current row and dialog.headerRow
+        // Up from the first device reaches the rows of the header (This Computer and the Jellyfin apps), which the list marks with no current row and dialog.headerRow. A key with nowhere to go in the list is left unaccepted, so that it moves the focus out of it: to the title bar above, the buttons of the footer below
         Keys.onUpPressed: event => {
-            if (list.currentIndex > 0) {
+            if (list.currentIndex > 0 || (list.currentIndex < 0 && dialog.headerRow === 0)) {
                 event.accepted = false;
                 return;
             }
@@ -283,6 +283,8 @@ Kirigami.Dialog {
                 list.showHeaderRow();
             } else if (list.count > 0) {
                 list.currentIndex = 0;
+            } else {
+                event.accepted = false;
             }
         }
         // The list scrolls only to its current device: a row of the header the keys reach is brought into view here

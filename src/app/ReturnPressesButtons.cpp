@@ -132,6 +132,8 @@ bool ReturnPressesButtons::eventFilter(QObject *watched, QEvent *event)
         stopped = guard.stopped();
     }
     m_delivering = false;
+    // The key is used up here: a sender that checks the acceptance (the pad's Select) must not press the button a second time
+    event->accept();
     if ((press.isAccepted() && !stopped) || !focus || !m_target
         || m_target->activeFocusItem() != focus)
         return true;

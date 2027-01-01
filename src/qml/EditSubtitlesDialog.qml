@@ -26,11 +26,13 @@ Kirigami.Dialog {
     }
     readonly property var subtitles: ownSource ? ownSource.subtitles : []
     property int deleteIndex: -1
+    // The delete confirmation, which takes this dialog's place, has closed
+    signal promptClosed
     // Empty means undetermined; the client refuses anything but two or three letters
     readonly property bool languageValid: languageField.length === 0 || languageField.acceptableInput
 
-    // One size in every state: the tracks take the room the upload leaves, and the dialog must not move when a track goes or a warning shows. The room the window leaves is a limit too, and the opening animation starts the dialog two grid units lower, so it must not reach the window edge while it moves
-    readonly property real totalHeight: Math.min(Kirigami.Units.gridUnit * 28, absoluteMaximumHeight - Kirigami.Units.gridUnit * 4)
+    // One size in every state: the tracks take the room the upload leaves, and the dialog must not move when a track goes or a warning shows. The room the window leaves is a limit too, and the opening animation starts the dialog two grid units lower, so it must not reach the window edge while it moves; the TV layout keeps it inside the safe area as well
+    readonly property real totalHeight: Math.min(Kirigami.Units.gridUnit * 28, absoluteMaximumHeight - Kirigami.Units.gridUnit * 4, (parent?.height ?? Infinity) - PageMetrics.safeInsetY * 2)
     readonly property real bodyHeight: Math.max(Kirigami.Units.gridUnit * 8, totalHeight - implicitHeaderHeight - implicitFooterHeight)
 
     title: KI18n.i18n("Edit Subtitles")
@@ -49,6 +51,16 @@ Kirigami.Dialog {
     header: DialogTitleBar {
         title: dialog.title
         onCloseRequested: dialog.close()
+    }
+
+    // The pad lands on the first external track when there is one to delete, else on the language of the next upload
+    onOpened: {
+        if (list.deletable) {
+            list.currentIndex = dialog.subtitles.findIndex(track => track.isExternal && track.index >= 0);
+            list.forceActiveFocus(Qt.PopupFocusReason);
+        } else {
+            languageField.forceActiveFocus(Qt.PopupFocusReason);
+        }
     }
 
     function confirmDelete(track) {
@@ -119,6 +131,9 @@ Kirigami.Dialog {
 
         title: KI18n.i18n("Delete Subtitle")
         standardButtons: Kirigami.Dialog.Cancel
+        // Cancel is the default: the footer is enabled once the dialog has opened
+        onOpened: Qt.callLater(() => deleteDialog.standardButton(Kirigami.Dialog.Cancel)?.forceActiveFocus((dialog.shell?.keyboardDriven ?? true) ? Qt.TabFocusReason : Qt.PopupFocusReason))
+        onClosed: dialog.promptClosed()
         customFooterActions: [
             Kirigami.Action {
                 objectName: "confirmDeleteSubtitle"
@@ -155,11 +170,27 @@ Kirigami.Dialog {
                     // The room of the vertical scroll bar, so that it does not cover the Delete button of a row
                     readonly property real barRoom: bar.size < 1 ? bar.implicitWidth : 0
 
+                    // Only an external track can be deleted: without one the list has nothing to act on and is no tab stop (an item with the focus keeps it)
+                    readonly property bool deletable: dialog.subtitles.some(track => track.isExternal && track.index >= 0)
+
+                    // The rows are not tab stops: the list is, and Select asks to delete the current external track
+                    function deleteCurrent() {
+                        const track = dialog.subtitles[list.currentIndex];
+                        if (track?.isExternal && track.index >= 0)
+                            dialog.confirmDelete(track);
+                    }
+
                     anchors.fill: parent
                     visible: list.count > 0
                     clip: true
                     model: dialog.subtitles
-                    activeFocusOnTab: true
+                    activeFocusOnTab: list.deletable || list.activeFocus
+                    keyNavigationEnabled: true
+                    // Nothing is current until the user moves into the rows
+                    currentIndex: -1
+                    Keys.onReturnPressed: deleteCurrent()
+                    Keys.onEnterPressed: deleteCurrent()
+                    Keys.onSpacePressed: deleteCurrent()
                     Accessible.role: Accessible.List
                     Accessible.name: KI18n.i18n("Subtitles")
                     Controls.ScrollBar.vertical: Controls.ScrollBar {
@@ -175,6 +206,7 @@ Kirigami.Dialog {
                         objectName: "subtitleRow_" + index
                         width: list.width - list.barRoom
                         focusPolicy: Qt.NoFocus
+                        highlighted: ListView.isCurrentItem && list.activeFocus
 
                         ButtonHold {
                             id: rowHold
@@ -201,8 +233,10 @@ Kirigami.Dialog {
                                 text: KI18n.i18n("Delete…")
                                 icon.name: "edit-delete"
                                 display: Controls.AbstractButton.IconOnly
+                                // The list holds the keyboard and Select on the row deletes
+                                focusPolicy: Qt.NoFocus
                                 Accessible.name: KI18n.i18nc("@action:button", "Delete subtitle %1", dialog.trackLabel(row.modelData))
-                                Controls.ToolTip.visible: hovered || visualFocus || deleteHold.held
+                                Controls.ToolTip.visible: hovered || deleteHold.held
                                 Controls.ToolTip.text: text
                                 Controls.ToolTip.delay: deleteHold.held ? 0 : Kirigami.Units.toolTipDelay
                                 onClicked: dialog.confirmDelete(row.modelData)
@@ -241,14 +275,13 @@ Kirigami.Dialog {
                     text: KI18n.i18n("srt, ass, ssa, or vtt, UTF-8, at most 2 MiB")
                 }
 
+                // One column: Down from the field reaches the check box
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 2
-                    columnSpacing: Kirigami.Units.largeSpacing
+                    columns: 1
                     rowSpacing: Kirigami.Units.smallSpacing
 
                     Controls.Label {
-                        Layout.columnSpan: 2
                         text: KI18n.i18nc("@label:textbox", "Language:")
                     }
                     Controls.TextField {

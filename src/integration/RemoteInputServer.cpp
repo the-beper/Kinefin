@@ -69,9 +69,11 @@ std::optional<NavDirection> directionOf(Qt::Key key)
     }
 }
 
-// An ancestor of the focus that would use a key on its own: an item view that does not hold the focus in its current row, a scroll view or a flickable, a page (a scrollable page forwards its keys to its flickable from there)
+// An ancestor of the focus that would use a key on its own: the view of a dialog's buttons, an item view that does not hold the focus in its current row, a scroll view or a flickable, a page (a scrollable page forwards its keys to its flickable from there)
 bool stopsKey(const QQuickItem *ancestor, const QQuickItem *focus)
 {
+    if (isButtonBoxView(ancestor))
+        return true;
     if (isItemView(ancestor)) {
         const auto *current = ancestor->property("currentItem").value<QQuickItem *>();
         return !(current && (current == focus || current->isAncestorOf(focus)));
@@ -84,7 +86,8 @@ bool stopsKey(const QQuickItem *ancestor, const QQuickItem *focus)
 QQuickItem *itemViewAncestor(QQuickItem *item)
 {
     for (; item; item = item->parentItem()) {
-        if (isItemView(item))
+        // The list of a dialog's button box lays out its buttons, which are targets of their own
+        if (isItemView(item) && !isButtonBoxView(item))
             return item;
     }
     return nullptr;
@@ -573,7 +576,17 @@ bool RemoteInputServer::dispatchNavigation(Qt::Key key, const QString &text, boo
     const std::optional<NavDirection> direction = directionOf(key);
     const bool vertical =
         direction && (*direction == NavDirection::Up || *direction == NavDirection::Down);
-    // A text field takes its keys as they are: the cursor keeps Left and Right in a single-line field, a text area keeps every arrow, and Select is for the field's own handler; only Up and Down leave a single-line field
+    // A text field takes its keys as they are: the cursor keeps Left and Right in a single-line field, a text area keeps its arrows unless a fresh press finds the cursor at the edge it moves to (a held arrow stays in the text), and Select is for the field's own handler; only Up and Down leave a single-line field
+    if (takesText && focus && direction && !autoRepeat && textEditAtEdge(focus, *direction)) {
+        // The field's own handler may use the key or move the focus itself; a key that changed nothing leaves the field
+        const QQuickItem *field = focus.data();
+        const int cursor = field->property("cursorPosition").toInt();
+        sendKey(key, text, autoRepeat);
+        if (focus && quick->activeFocusItem() == field
+            && field->property("cursorPosition").toInt() == cursor)
+            moveFocus(*direction);
+        return true;
+    }
     if (takesText && !(vertical && isSingleLineField(focus))) {
         sendKey(key, text, autoRepeat);
         return true;
@@ -644,8 +657,8 @@ bool RemoteInputServer::dispatchNavigation(Qt::Key key, const QString &text, boo
         release();
         return true;
     }
-    // Nothing that way: the key goes on from where it was held back, so a page that scrolls or seeks still does
-    QPointer<QQuickItem> item = stopped;
+    // Nothing that way: the key goes on from where it was held back, so a page that scrolls or seeks still does; the view of a dialog's buttons is passed over, as it would move the focus to its current row
+    QPointer<QQuickItem> item = isButtonBoxView(stopped) ? stopped->parentItem() : stopped.data();
     while (item) {
         press.accept();
         QCoreApplication::sendEvent(item, &press);
