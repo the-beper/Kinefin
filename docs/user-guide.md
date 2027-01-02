@@ -976,6 +976,8 @@ Kinefin has a TV layout for a screen across the room, with a remote or a gamepad
 
 **Auto**, the default, starts the TV layout under Plasma Bigscreen and the desktop layout anywhere else; **Desktop** and **TV** force one of them. [Settings](settings.md) has the exact rule.
 
+A **Restart Now** box appears under the Application card when you change **Interface Layout** or **Interface Scale**. It does not appear for the scale when the `QT_SCALE_FACTOR` environment variable is set, because Kinefin then ignores that setting. **Restart Now** closes Kinefin as Quit does: it asks only about unsaved preferences, never about playback. Kinefin then starts again on the same profile and opens **Settings**, **General**. The restart does not repeat `--fullscreen`, `--windowed`, a `jellyfin://` link or `--tv`/`--desktop`. If Kinefin finds beforehand that it cannot start itself again, it stays open with a message: close it and open it yourself.
+
 `--tv` and `--desktop` on the command line choose the layout for that run and store it as **Interface Layout**, so the next start keeps it. Give one of them, not both. Choose **Auto** again in the settings to follow the session.
 
 In the TV layout the arrow keys of a keyboard or a remote move the focus by position on screen, the way a gamepad's D-pad does, instead of through the tab order. A text field keeps Left and Right for its cursor, the full player keeps its arrows for seeking and the volume, and an arrow with a modifier, such as Shift+Left, keeps its usual meaning. [What the TV layout changes](#what-the-tv-layout-changes) lists the rest.

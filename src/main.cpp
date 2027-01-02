@@ -8,6 +8,7 @@
 #include "app/HdrOutput.h"
 #include "app/ImageNetworkFactory.h"
 #include "app/InputFilter.h"
+#include "app/InterfaceRestart.h"
 #include "app/Logging.h"
 #include "app/ProfileCommands.h"
 #include "integration/DownloadProgress.h"
@@ -58,9 +59,15 @@
 #include <KNotification>
 #include <KSandbox>
 #include <KUiServerV2JobTracker>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <unistd.h>
+#include <utility>
+#include <vector>
 
 namespace {
 // Qt reads QT_QPA_PLATFORM before QApplication exists, so the option is applied here; the parser also accepts it for --help and for the `--platform=<p>` form Qt does not take itself
@@ -89,15 +96,21 @@ QStringList rawArguments(int argc, char **argv)
     return arguments;
 }
 
-// Qt reads QT_SCALE_FACTOR only while QApplication is constructed, so the interface scale of the profile is applied here; a variable that is already set wins. The layout comes first because the default scale depends on it
-void applyInterfaceScale(int argc, char **argv, Kinefin::InterfaceLayout layout)
+// Qt reads QT_SCALE_FACTOR only while QApplication is constructed, so the interface scale of the profile is applied here; a variable that is already set wins. The layout comes first because the default scale depends on it. Returns the profile's percent either way
+int applyInterfaceScale(int argc, char **argv, Kinefin::InterfaceLayout layout)
 {
-    if (qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
-        return;
     const int percent = Kinefin::startupUiScalePercent(rawArguments(argc, argv), layout);
-    if (percent > 100)
+    if (!qEnvironmentVariableIsSet("QT_SCALE_FACTOR") && percent > 100)
         qputenv("QT_SCALE_FACTOR", QByteArray::number(percent / 100.0));
+    return percent;
 }
+
+// What main runs in place of the process once the app has quit for Restart Now
+struct RestartCommand {
+    QString program;
+    QStringList arguments;
+    bool scaleFromEnvironment = false;
+};
 
 #ifdef KINEFIN_DEV_AUTOLOGIN
 // Tokens stay in memory in a dev run of build/dev-run.sh, so its throw-away profile never asks a keyring to open
@@ -129,14 +142,15 @@ class DevTokenStore final : public Kinefin::TokenStore {
 #endif
 } // namespace
 
-int main(int argc, char *argv[])
+static int run(int &argc, char **argv, std::optional<RestartCommand> &restart)
 {
     // mpvqt uses QQuickFramebufferObject, which requires Qt Quick's OpenGL graphics API. Select it before any QQuickWindow is constructed
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     applyPlatformOption(argc, argv);
     const bool tvLayout = Kinefin::startupTvLayout(rawArguments(argc, argv));
     const auto layout = tvLayout ? Kinefin::InterfaceLayout::Tv : Kinefin::InterfaceLayout::Desktop;
-    applyInterfaceScale(argc, argv, layout);
+    const bool scaleFromEnvironment = qEnvironmentVariableIsSet("QT_SCALE_FACTOR");
+    const int scalePercent = applyInterfaceScale(argc, argv, layout);
     QApplication app(argc, argv);
     Kinefin::HdrOutput::prepareApplication();
     // org.kde.desktop needs QApplication; an environment variable naming another style wins
@@ -195,6 +209,11 @@ int main(int argc, char *argv[])
     parser.addOption({QStringLiteral("ignore-certificate-errors"),
                       QStringLiteral("Accept invalid TLS certificates from the server for this run "
                                      "(unsafe).")});
+    QCommandLineOption openSettings(QStringLiteral("open-settings"),
+                                    QStringLiteral("Open the settings once the window is up."));
+    // Only the restart from Settings passes it
+    openSettings.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(openSettings);
     Kinefin::addProfileOptions(parser);
     parser.process(app);
     if (parser.isSet(QStringLiteral("licenses"))) {
@@ -341,6 +360,11 @@ int main(int argc, char *argv[])
         settings.setValue(QStringLiteral("main"), QStringLiteral("layout"),
                           parser.isSet(QStringLiteral("tv")) ? QStringLiteral("tv")
                                                              : QStringLiteral("desktop"));
+    const QString restartProgram = Kinefin::restartProgram(QCoreApplication::applicationFilePath(),
+                                                           qEnvironmentVariable("APPDIR"));
+    // After that write, so the settings file already holds the layout of this run
+    Kinefin::InterfaceRestart interfaceRestart(settings, {layout, scalePercent},
+                                               scaleFromEnvironment, restartProgram);
     const auto settingsLevel = Kinefin::parseLogLevel(
         settings.value(QStringLiteral("main"), QStringLiteral("logLevel")).toString());
     // Warnings of the settings constructor (a newer-format file moved aside) precede the log file: they reach stderr only, because the log level is itself a setting
@@ -489,6 +513,8 @@ int main(int argc, char *argv[])
          {QStringLiteral("startupLayout"),
           tvLayout ? QStringLiteral("tv") : QStringLiteral("desktop")},
          {QStringLiteral("startupPage"), qEnvironmentVariable("KINEFIN_START_PAGE")},
+         {QStringLiteral("interfaceRestart"), QVariant::fromValue(&interfaceRestart)},
+         {QStringLiteral("startupSettings"), parser.isSet(openSettings)},
          // About names a development Flatpak after its build time; the version stays KINEFIN_VERSION everywhere else
          {QStringLiteral("displayVersion"), QStringLiteral(KINEFIN_DISPLAY_VERSION)}});
     // Register the KI18n QML context so Main.qml can translate its strings
@@ -698,5 +724,40 @@ int main(int argc, char *argv[])
     // Another Jellyfin session's keys and player commands take the same path
     QObject::connect(connection.remoteCommands(), &Kinefin::RemoteCommands::keycodeRequested,
                      &remoteInput, &Kinefin::RemoteInputServer::dispatchNetworkKeycode);
-    return app.exec();
+    const int exitCode = app.exec();
+    if (interfaceRestart.requested()) {
+        // ~KDBusService keeps the name, and the new image must find no running instance to hand over to
+        service.unregister();
+        const QString root = Kinefin::profileRoot();
+        const QString level = parser.value(QStringLiteral("log-level"));
+        const bool certificateErrors = settings.certificateErrorsIgnoredByCommandLine();
+        restart.emplace();
+        restart->program = interfaceRestart.program();
+        restart->arguments = Kinefin::restartArguments(profileId, root, level, certificateErrors);
+        restart->scaleFromEnvironment = scaleFromEnvironment;
+    }
+    return exitCode;
+}
+
+// The restart replaces the process image only after run() has returned, so the profile lock, the bus names and the socket of this run are released
+int main(int argc, char *argv[])
+{
+    std::optional<RestartCommand> restart;
+    const int exitCode = run(argc, argv, restart);
+    if (!restart)
+        return exitCode;
+    if (!restart->scaleFromEnvironment)
+        qunsetenv("QT_SCALE_FACTOR");
+    QList<QByteArray> arguments{QFile::encodeName(restart->program)};
+    for (const QString &argument : std::as_const(restart->arguments))
+        arguments << argument.toLocal8Bit();
+    std::vector<char *> pointers;
+    for (QByteArray &argument : arguments)
+        pointers.push_back(argument.data());
+    pointers.push_back(nullptr);
+    std::fflush(nullptr);
+    execv(pointers.front(), pointers.data());
+    const int error = errno;
+    QTextStream(stderr) << "kinefin: could not restart: " << std::strerror(error) << Qt::endl;
+    return 1;
 }

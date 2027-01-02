@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // UI tests of the settings pages and the user preferences
 #include "UiHarness.h"
+#include "app/EarlyUiScale.h"
+#include "app/InterfaceRestart.h"
 
 namespace {
 // The focus item as a failure message names it
@@ -9,6 +11,65 @@ QString settingsFocusText(const Ui &ui)
 {
     const QQuickItem *focus = ui.window->activeFocusItem();
     return focus ? Ui::describe(focus) : QStringLiteral("no focus item");
+}
+
+// An InterfaceRestart on the settings of the Ui, given to the shell as src/main.cpp gives it; declared after the Ui, it takes itself back from the shell before it goes
+struct ShellRestart {
+    explicit ShellRestart(Ui &ui, const QString &program = QStringLiteral("/bin/true"))
+        : restart(ui.settings, Kinefin::startupInterface(ui.settings.path()), false, program),
+          m_ui(&ui)
+    {
+        attached = attach(ui, "interfaceRestart", &restart);
+    }
+    ~ShellRestart()
+    {
+        if (attached)
+            attach(*m_ui, "interfaceRestart", nullptr);
+    }
+
+    Kinefin::InterfaceRestart restart;
+    bool attached = false;
+
+  private:
+    Ui *m_ui;
+};
+
+// The file holds the layout of the Ui and a scale of 100%, as the start of this run read them
+bool storeRunInterface(Ui &ui)
+{
+    const QString layout = ui.tv() ? QStringLiteral("tv") : QStringLiteral("desktop");
+    return ui.settings.setValue(QStringLiteral("main"), QStringLiteral("layout"), layout)
+           && ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiScale"), 100);
+}
+
+// The Restart Now button of the box once its action bar is built and the page takes input, null before
+QQuickItem *restartNowButton(const Ui &ui)
+{
+    for (QQuickItem *item : allItems(ui.item(QStringLiteral("interfaceRestartBox")))) {
+        const auto *action = item->property("action").value<QObject *>();
+        if (action && action->objectName() == QLatin1String("interfaceRestartNow")
+            && item->isVisible() && item->isEnabled() && item->width() > 0
+            && item->activeFocusOnTab())
+            return item;
+    }
+    return nullptr;
+}
+
+bool restartBoxShown(const Ui &ui)
+{
+    const QQuickItem *box = ui.item(QStringLiteral("interfaceRestartBox"));
+    return box && box->isVisible() && restartNowButton(ui) != nullptr;
+}
+
+// The box sits right under the card of Interface Scale and Interface Layout, before the next group
+bool restartBoxUnderTheApplicationCard(const Ui &ui)
+{
+    const QQuickItem *box = ui.item(QStringLiteral("interfaceRestartBox"));
+    const QQuickItem *application = ui.item(QStringLiteral("settingsGroupCard_1"));
+    const QQuickItem *next = ui.item(QStringLiteral("settingsGroupCard_2"));
+    return box && application && next && box->height() > 0
+           && sceneRect(box).top() >= sceneRect(application).bottom()
+           && sceneRect(box).bottom() <= sceneRect(next).top();
 }
 } // namespace
 
@@ -162,6 +223,157 @@ class TestUiSettings : public UiTestCase {
         QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiScale"), 150));
         QTRY_COMPARE(choice->property("currentIndex").toInt(), 3);
         QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiScale"), 100));
+    }
+
+    // A stored Interface Scale or Interface Layout that differs from the one of this run shows the box that offers the restart, also after Settings is left and opened again, until the value is changed back
+    void changingTheInterfaceOffersARestartUntilItIsChangedBack()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(storeRunInterface(ui));
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        ShellRestart shell(ui);
+        QVERIFY(shell.attached);
+        QVERIFY(buildState(ui, QStringLiteral("settings")));
+        QTRY_VERIFY(ui.showsText(QStringLiteral("Interface Scale")));
+        QVERIFY(ui.item(QStringLiteral("interfaceRestartBox")));
+        QVERIFY(!restartBoxShown(ui));
+
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiScale"), 125));
+        QTRY_VERIFY(restartBoxShown(ui));
+        QCOMPARE(ui.item(QStringLiteral("interfaceRestartBox"))->property("text").toString(),
+                 QStringLiteral("Restart Kinefin to apply the interface changes"));
+        QCOMPARE(restartNowButton(ui)->property("text").toString(), QStringLiteral("Restart Now"));
+        QTRY_VERIFY(restartBoxUnderTheApplicationCard(ui));
+
+        // The state belongs to the application, not to the page
+        QQuickItem *back = ui.item(QStringLiteral("settingsBackButton"));
+        QVERIFY(back);
+        ui.clickCenter(back);
+        QTRY_VERIFY(ui.item(QStringLiteral("settingsPage")) == nullptr);
+        QVERIFY(buildState(ui, QStringLiteral("settings")));
+        QTRY_VERIFY(restartBoxShown(ui));
+
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiScale"), 100));
+        QTRY_VERIFY(!restartBoxShown(ui));
+        const QString runLayout = ui.tv() ? QStringLiteral("tv") : QStringLiteral("desktop");
+        const QString otherLayout = ui.tv() ? QStringLiteral("desktop") : QStringLiteral("tv");
+        QVERIFY(
+            ui.settings.setValue(QStringLiteral("main"), QStringLiteral("layout"), otherLayout));
+        QTRY_VERIFY(restartBoxShown(ui));
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("layout"), runLayout));
+        QTRY_VERIFY(!restartBoxShown(ui));
+        QVERIFY(!shell.restart.requested());
+    }
+
+    // Restart Now closes the window as Ctrl+Q does and leaves the new start to the application, once it has quit
+    void restartNowClosesTheWindowAndRecordsTheRestart()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(storeRunInterface(ui));
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        ShellRestart shell(ui);
+        QVERIFY(buildState(ui, QStringLiteral("settings")));
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiScale"), 125));
+        QTRY_VERIFY(restartBoxShown(ui));
+        QVERIFY(!shell.restart.requested());
+        QGuiApplication::setQuitOnLastWindowClosed(false);
+        const auto quitAgain =
+            qScopeGuard([] { QGuiApplication::setQuitOnLastWindowClosed(true); });
+        QVERIFY(QMetaObject::invokeMethod(restartNowButton(ui), "click"));
+        QTRY_VERIFY(!ui.window->isVisible());
+        QVERIFY(shell.restart.requested());
+    }
+
+    // Unsaved User preferences ask first, and Cancel keeps the window and drops the restart: a later close only quits
+    void keepEditingCancelsTheRestart()
+    {
+        Ui ui(m_home->path());
+        RemotePreferences remote(ui);
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        ShellRestart shell(ui);
+        QVERIFY(openPreferences(ui) != nullptr);
+        auto *prefs = ui.controller.userConfiguration();
+        QObject *dialog = ui.popup(QStringLiteral("unsavedChangesDialog"));
+        QVERIFY(dialog);
+        prefs->setSubtitleMode(QStringLiteral("Always"));
+        QTRY_VERIFY(prefs->dirty());
+        QGuiApplication::setQuitOnLastWindowClosed(false);
+        const auto quitAgain =
+            qScopeGuard([] { QGuiApplication::setQuitOnLastWindowClosed(true); });
+        QVERIFY(QMetaObject::invokeMethod(ui.engine.rootObjects().constFirst(), "restartNow"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QVERIFY(
+            clickInDialog(ui, QStringLiteral("unsavedChangesDialog"), QStringLiteral("Cancel")));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QVERIFY(ui.window->isVisible());
+        QVERIFY(prefs->dirty());
+        QVERIFY(!shell.restart.requested());
+        ui.window->close();
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QVERIFY(
+            clickInDialog(ui, QStringLiteral("unsavedChangesDialog"), QStringLiteral("Discard")));
+        QTRY_VERIFY(!ui.window->isVisible());
+        QVERIFY(!shell.restart.requested());
+    }
+
+    // Discard answers the question and the restart goes on with the close
+    void discardingTheDraftGoesOnWithTheRestart()
+    {
+        Ui ui(m_home->path());
+        RemotePreferences remote(ui);
+        QVERIFY(ui.load());
+        QVERIFY(ui.signIn());
+        ShellRestart shell(ui);
+        QVERIFY(openPreferences(ui) != nullptr);
+        auto *prefs = ui.controller.userConfiguration();
+        QObject *dialog = ui.popup(QStringLiteral("unsavedChangesDialog"));
+        QVERIFY(dialog);
+        prefs->setSubtitleMode(QStringLiteral("Always"));
+        QTRY_VERIFY(prefs->dirty());
+        QGuiApplication::setQuitOnLastWindowClosed(false);
+        const auto quitAgain =
+            qScopeGuard([] { QGuiApplication::setQuitOnLastWindowClosed(true); });
+        QVERIFY(QMetaObject::invokeMethod(ui.engine.rootObjects().constFirst(), "restartNow"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QVERIFY(!shell.restart.requested());
+        QVERIFY(
+            clickInDialog(ui, QStringLiteral("unsavedChangesDialog"), QStringLiteral("Discard")));
+        QTRY_VERIFY(!ui.window->isVisible());
+        QVERIFY(shell.restart.requested());
+        QVERIFY(remote.posts.isEmpty());
+    }
+
+    // A program that cannot be run (the build was moved or deleted since it started) keeps Kinefin open, and a notification says what to do
+    void aProgramThatCannotRunKeepsKinefinOpen()
+    {
+        Ui ui(m_home->path());
+        QVERIFY(storeRunInterface(ui));
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        const QString program = m_home->filePath(QStringLiteral("missing/kinefin"));
+        ShellRestart shell(ui, program);
+        QVERIFY(buildState(ui, QStringLiteral("settings")));
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiScale"), 125));
+        QTRY_VERIFY(restartBoxShown(ui));
+        // A close that went through would end the test run
+        QGuiApplication::setQuitOnLastWindowClosed(false);
+        const auto quitAgain =
+            qScopeGuard([] { QGuiApplication::setQuitOnLastWindowClosed(true); });
+        QVERIFY(QMetaObject::invokeMethod(restartNowButton(ui), "click"));
+        QTRY_VERIFY(
+            ui.showsText(QStringLiteral("Kinefin could not restart: close it and open it again")));
+        QVERIFY(ui.window->isVisible());
+        QVERIFY(!shell.restart.requested());
+        QVERIFY(!ui.window->property("restartOnClose").toBool());
+        QVERIFY(restartBoxShown(ui));
+        // The log names the program that could not run: that warning is the case itself
+        QMutexLocker locker(&gWarningsMutex);
+        const QStringList logged = gWarnings.filter(program);
+        QCOMPARE(logged.size(), qsizetype(1));
+        gWarnings.removeAll(logged.constFirst());
     }
 
     void theRedesignedSettingsAreResponsive()
@@ -1642,6 +1854,50 @@ class TestUiSettings : public UiTestCase {
             QTRY_VERIFY2(onAUsableControl(button), qPrintable(settingsFocusText(ui)));
         }
         QCOMPARE(remote.posts.size(), 1);
+    }
+
+    // The arrows of a remote reach Restart Now from the rows of the form, and its Select restarts
+    void tvTheRestartActionIsReachableWithTheArrows()
+    {
+        Ui ui(m_home->path(), Kinefin::InterfaceLayout::Tv);
+        QVERIFY(storeRunInterface(ui));
+        QVERIFY(ui.load());
+        QVERIFY(ui.opensWindowOfWidth(1280, 720));
+        ShellRestart shell(ui);
+        QVERIFY(buildState(ui, QStringLiteral("settings")));
+        RealKeys keys(ui);
+        QQuickItem *page = ui.item(QStringLiteral("settingsPage"));
+        QVERIFY(page);
+        QVERIFY(settingsPageSettled(ui, page));
+        QVERIFY(ui.settings.setValue(QStringLiteral("main"), QStringLiteral("uiScale"), 125));
+        QTRY_VERIFY(restartBoxShown(ui));
+        QQuickItem *scale = nullptr;
+        for (QQuickItem *candidate : allItems(page)) {
+            if (QString::fromLatin1(candidate->metaObject()->className())
+                    .contains(QLatin1String("FormComboBoxDelegate"))
+                && candidate->property("text").toString() == QStringLiteral("Interface Scale"))
+                scale = candidate;
+        }
+        QVERIFY(scale);
+        scale->forceActiveFocus(Qt::TabFocusReason);
+        const auto focusOnScale = [&] {
+            const QQuickItem *focus = ui.window->activeFocusItem();
+            return focus && (focus == scale || scale->isAncestorOf(focus));
+        };
+        QTRY_VERIFY2(focusOnScale(), qPrintable(settingsFocusText(ui)));
+        const QList<QQuickItem *> reached = padReach(ui, keys.remote, 80);
+        QVERIFY2(reached.contains(restartNowButton(ui)),
+                 qPrintable(namesOf(reached).join(QLatin1Char(' '))));
+        QQuickItem *button = restartNowButton(ui);
+        QVERIFY(button);
+        button->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY2(button->hasActiveFocus(), qPrintable(settingsFocusText(ui)));
+        QGuiApplication::setQuitOnLastWindowClosed(false);
+        const auto quitAgain =
+            qScopeGuard([] { QGuiApplication::setQuitOnLastWindowClosed(true); });
+        QVERIFY(keys.remote.dispatchKeycode(QStringLiteral("select")));
+        QTRY_VERIFY(!ui.window->isVisible());
+        QVERIFY(shell.restart.requested());
     }
 };
 

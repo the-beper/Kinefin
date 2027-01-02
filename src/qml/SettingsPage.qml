@@ -423,6 +423,23 @@ Kirigami.Page {
                                     type: Kirigami.MessageType.Warning
                                     text: KI18n.i18n("A volume above 100% amplifies the sound beyond the source: it can distort, and it can be loud enough to harm your hearing or your speakers")
                                 }
+                                // Under the card that holds Interface Scale and Interface Layout (Application, the second of General), so the choice stays under the pointer when the box shows
+                                MessageBox {
+                                    objectName: group.index === 1 ? "interfaceRestartBox" : ""
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: Kirigami.Units.largeSpacing
+                                    visible: page.activeSection === "main" && group.index === 1 && (page.shell?.interfaceRestart?.needed ?? false)
+                                    type: Kirigami.MessageType.Information
+                                    text: KI18n.i18n("Restart Kinefin to apply the interface changes")
+                                    actions: [
+                                        Kirigami.Action {
+                                            objectName: group.index === 1 ? "interfaceRestartNow" : ""
+                                            text: KI18n.i18nc("@action:button", "Restart Now")
+                                            icon.name: "view-refresh"
+                                            onTriggered: page.shell?.restartNow()
+                                        }
+                                    ]
+                                }
                             }
                         }
                         FormCard.FormHeader {

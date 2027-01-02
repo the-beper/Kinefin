@@ -73,6 +73,8 @@ add_library(kinefin_core STATIC
     src/app/ColorSchemeSetting.h
     src/app/EarlyUiScale.cpp
     src/app/EarlyUiScale.h
+    src/app/InterfaceRestart.cpp
+    src/app/InterfaceRestart.h
     src/app/Logging.cpp
     src/app/Logging.h
     src/app/ProfileCommands.cpp
@@ -693,6 +695,7 @@ if(BUILD_TESTING)
     kinefin_add_test(link_router LIBS kinefin_core Qt6::Test)
     kinefin_add_test(profile_index LIBS kinefin_core Qt6::Test)
     kinefin_add_test(early_ui_scale LIBS kinefin_core Qt6::Test)
+    kinefin_add_test(interface_restart LIBS kinefin_core Qt6::Test)
     kinefin_add_test(color_scheme OFFSCREEN DBUS LIBS kinefin_core Qt6::Test Qt6::Gui Qt6::DBus KF6::ColorScheme)
     kinefin_add_test(profile_identity LIBS kinefin_core Qt6::Test)
     kinefin_add_test(connection_controller SOURCE_DIR I18N LIBS kinefin_ui kinefin_core Qt6::Test Qt6::Gui Qt6::Qml KF6::I18n)

@@ -14,6 +14,8 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+using Kinefin::StartupInterface;
+using Kinefin::startupInterface;
 using Kinefin::startupTvLayout;
 using Kinefin::startupUiScalePercent;
 
@@ -373,6 +375,45 @@ class TestEarlyUiScale : public QObject {
         QVERIFY(tv({QStringLiteral("--desktop-mode")}));
         QVERIFY(tv({QStringLiteral("--desktop=1")}));
         QVERIFY(tv({QStringLiteral("-desktop")}));
+    }
+
+    void startupInterfaceReadsWhatAStartWould()
+    {
+        const EnvironmentGuard platformGuard("PLASMA_PLATFORM");
+        writeDefaultIndex();
+        // True when startupInterface reads the layout and the scale that startupTvLayout and startupUiScalePercent give a run of this profile
+        const auto matchesAStart = [this](const QByteArray &file) {
+            writeFile(conf(), file);
+            const StartupInterface read = startupInterface(conf());
+            const bool tvRead = read.layout == Kinefin::InterfaceLayout::Tv;
+            return tvRead == tv() && read.scalePercent == percent({}, read.layout);
+        };
+        for (const char *platform : {"mediacenter", "desktop"}) {
+            qputenv("PLASMA_PLATFORM", platform);
+            QVERIFY(matchesAStart(""));
+            QVERIFY(matchesAStart("[main]\nlayout=tv\n"));
+            QVERIFY(matchesAStart("[main]\nlayout=tv\nuiScale=100\n"));
+            QVERIFY(matchesAStart("[main]\nlayout=desktop\nuiScale=125\n"));
+            QVERIFY(matchesAStart("[main]\nlayout=auto\nuiScale=175\n"));
+            QVERIFY(matchesAStart("[main]\nlayout=neon\nuiScale=130\n"));
+        }
+        const StartupInterface tvDefaults{Kinefin::InterfaceLayout::Tv, 150};
+        const StartupInterface desktopDefaults{Kinefin::InterfaceLayout::Desktop, 100};
+        // A missing scale follows the TV default, and `auto` follows PLASMA_PLATFORM
+        writeFile(conf(), "");
+        qputenv("PLASMA_PLATFORM", "mediacenter");
+        QVERIFY(startupInterface(conf()) == tvDefaults);
+        qunsetenv("PLASMA_PLATFORM");
+        QVERIFY(startupInterface(conf()) == desktopDefaults);
+        writeFile(conf(), "[main]\nlayout=tv\n");
+        QVERIFY(startupInterface(conf()) == tvDefaults);
+        // No file, no path or a file of a newer format gives the defaults
+        QFile::remove(conf());
+        QVERIFY(startupInterface(conf()) == desktopDefaults);
+        QVERIFY(startupInterface({}) == desktopDefaults);
+        const QByteArray newer = QByteArray::number(Kinefin::ClientSettings::kFormatVersion + 1);
+        writeFile(conf(), "[General]\nversion=" + newer + "\n[main]\nlayout=tv\nuiScale=200\n");
+        QVERIFY(startupInterface(conf()) == desktopDefaults);
     }
 };
 QTEST_APPLESS_MAIN(TestEarlyUiScale)

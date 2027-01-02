@@ -59,10 +59,9 @@ QString settingsPathForRun(const QStringList &arguments)
     return path;
 }
 
-// The raw text stored under `main.<key>` in the profile of this run, or nothing when there is no readable file of a supported format
-std::optional<QString> storedMainValue(const QStringList &arguments, const QString &key)
+// The raw text stored under `main.<key>` in the settings file at `path`, or nothing when there is no readable file of a supported format
+std::optional<QString> storedMainValue(const QString &path, const QString &key)
 {
-    const QString path = settingsPathForRun(arguments);
     if (path.isEmpty() || !QFileInfo(path).isFile())
         return std::nullopt;
     KConfig config(path, KConfig::SimpleConfig);
@@ -87,13 +86,12 @@ QString layoutFlag(const QStringList &arguments)
     }
     return flag;
 }
-} // namespace
 
-int startupUiScalePercent(const QStringList &arguments, InterfaceLayout layout)
+int storedUiScalePercent(const QString &path, InterfaceLayout layout)
 {
     const SettingDefinition *definition = findSetting(kMain, kUiScale);
     const int fallback = definition->defaultFor(layout).toInt();
-    const auto stored = storedMainValue(arguments, kUiScale);
+    const auto stored = storedMainValue(path, kUiScale);
     if (!stored)
         return fallback;
     bool ok = false;
@@ -101,14 +99,11 @@ int startupUiScalePercent(const QStringList &arguments, InterfaceLayout layout)
     return ok && validatedSettingValue(*definition, percent).isValid() ? percent : fallback;
 }
 
-bool startupTvLayout(const QStringList &arguments)
+bool storedTvLayout(const QString &path)
 {
-    const QString flag = layoutFlag(arguments);
-    if (!flag.isEmpty())
-        return flag == kTv;
     const SettingDefinition *definition = findSetting(kMain, kLayout);
     QString layout = definition->defaultValue.toString();
-    if (const auto stored = storedMainValue(arguments, kLayout);
+    if (const auto stored = storedMainValue(path, kLayout);
         stored && validatedSettingValue(*definition, *stored).isValid())
         layout = *stored;
     if (layout != QLatin1String("auto"))
@@ -116,5 +111,26 @@ bool startupTvLayout(const QStringList &arguments)
     return qEnvironmentVariable("PLASMA_PLATFORM")
         .split(QLatin1Char(':'))
         .contains(QLatin1String("mediacenter"));
+}
+} // namespace
+
+int startupUiScalePercent(const QStringList &arguments, InterfaceLayout layout)
+{
+    return storedUiScalePercent(settingsPathForRun(arguments), layout);
+}
+
+bool startupTvLayout(const QStringList &arguments)
+{
+    const QString flag = layoutFlag(arguments);
+    if (!flag.isEmpty())
+        return flag == kTv;
+    return storedTvLayout(settingsPathForRun(arguments));
+}
+
+StartupInterface startupInterface(const QString &settingsPath)
+{
+    const InterfaceLayout layout =
+        storedTvLayout(settingsPath) ? InterfaceLayout::Tv : InterfaceLayout::Desktop;
+    return {layout, storedUiScalePercent(settingsPath, layout)};
 }
 } // namespace Kinefin

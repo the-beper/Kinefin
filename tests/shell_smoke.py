@@ -97,7 +97,12 @@ def run(binary: str, page: str | None, arguments: tuple[str, ...] = (), layout: 
 
 def main() -> int:
     binary = os.path.abspath(sys.argv[1])
-    if any(run(binary, page) for page in PAGES) or run(binary, None, ("--tv",), "tv"):
+    if (
+        any(run(binary, page) for page in PAGES)
+        or run(binary, None, ("--tv",), "tv")
+        # The start after Restart Now: the hidden option is accepted, and the Settings page it opens once the cover goes loads without a warning (the output cannot tell whether the page showed)
+        or run(binary, None, ("--profile=default", "--open-settings"))
+    ):
         return 1
     print("shell loaded without QML problems")
     return 0

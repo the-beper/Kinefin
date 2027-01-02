@@ -34,6 +34,12 @@ Kirigami.ApplicationWindow {
     property string startupLayout: "desktop"
     // "settings" or "about": the Settings page or the About dialog to open right after the shell loads (the smoke test uses it to render what needs no server)
     property string startupPage: ""
+    // Whether a new start would apply a changed Interface Scale or Interface Layout, and the restart that applies them (InterfaceRestart, C++); null when the application gives none
+    property var interfaceRestart: null
+    // Set by the hidden --open-settings of a restart: Settings opens on General once, when the start-up cover goes
+    property bool startupSettings: false
+    // The close under way was asked for by Restart Now: Kinefin starts again once it has quit
+    property bool restartOnClose: false
     // What About names this build: a development build's time, else empty for the version
     property string displayVersion: ""
     // An item link from the command line: opened once Home shows, then cleared
@@ -312,6 +318,11 @@ Kirigami.ApplicationWindow {
             connectCover = false;
             // The Cancel that had the keyboard is gone: the page under the cover takes it back
             Qt.callLater(focusCurrentPage);
+        }
+        // A restart by Restart Now comes back where the change was made
+        if (!startupVisible && startupSettings) {
+            startupSettings = false;
+            openSettingsSection("main");
         }
     }
     // A Connect from the Servers page shows the cover again, by the same rules as at startup; nothing happens unless the connection is under way. It is there at once, not faded in: a session that opens fast would show Home through it, then the cover, then Home again
@@ -759,10 +770,29 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Restart Now: the window closes as with Ctrl+Q (the same questions, the same teardown), and the application starts again once it has quit
+    function restartNow() {
+        restartOnClose = true;
+        window.close();
+    }
+
     onClosing: close => {
-        // Unsaved preferences ask first; the window closes again once they are settled
-        if (askBeforeLeaving(() => window.close())) {
+        // A restart belongs to this close only: cancelling the question below drops it, so a later Ctrl+Q only quits
+        const restart = restartOnClose;
+        restartOnClose = false;
+        const again = () => {
+            window.restartOnClose = restart;
+            window.close();
+        };
+        // Unsaved preferences ask first; the window closes again once they are settled, with the restart it was asked for
+        if (askBeforeLeaving(again)) {
             close.accepted = false;
+            return;
+        }
+        // Before the teardown below: Kinefin stays as it was when it cannot start again
+        if (restart && !interfaceRestart?.request()) {
+            close.accepted = false;
+            window.showPassiveNotification(KI18n.i18n("Kinefin could not restart: close it and open it again"), "long");
             return;
         }
         // The picture-in-picture window would keep the application alive: its playback stops first

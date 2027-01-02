@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kinefin 0\n"
 "Report-Msgid-Bugs-To: https://github.com/the-beper/Kinefin/issues\n"
-"POT-Creation-Date: 2027-01-01 19:24+0000\n"
+"POT-Creation-Date: 2027-01-01 23:22+0000\n"
 "PO-Revision-Date: 2026-11-07 00:00+0000\n"
 "Last-Translator: the-beper\n"
 "Language-Team: Italian\n"
@@ -281,7 +281,7 @@ msgstr "Annullato"
 #: src/qml/ResumeItemsPage.qml:155 src/qml/ResumeItemsPage.qml:162
 #: src/qml/SearchPopup.qml:379 src/qml/SearchPopup.qml:386
 #: src/qml/GenreRailsView.qml:356 src/qml/GenreRailsView.qml:363
-#: src/qml/ItemRowGrid.qml:89 src/qml/ItemRowGrid.qml:96 src/qml/Main.qml:1264
+#: src/qml/ItemRowGrid.qml:89 src/qml/ItemRowGrid.qml:96 src/qml/Main.qml:1293
 #: src/qml/MediaListRow.qml:35 src/qml/FavoriteCard.qml:18
 #: src/qml/FavoriteCard.qml:27
 msgctxt "episode label and episode title"
@@ -673,16 +673,16 @@ msgctxt "@info reason the desktop shows for staying awake"
 msgid "Casting a video to another device"
 msgstr "Trasmissione di un video su un altro dispositivo"
 
-#: src/main.cpp:160
+#: src/main.cpp:174
 msgid "A native Jellyfin client for KDE Plasma"
 msgstr "Un client Jellyfin nativo per KDE Plasma"
 
-#: src/main.cpp:504
+#: src/main.cpp:530
 msgid "The Kinefin interface could not be loaded"
 msgstr "Impossibile caricare l'interfaccia di Kinefin"
 
-#: src/main.cpp:677 src/main.cpp:679 src/qml/ItemDetailsPage.qml:450
-#: src/qml/ItemDetailsPage.qml:452 src/qml/Main.qml:1597 src/qml/Main.qml:1960
+#: src/main.cpp:703 src/main.cpp:705 src/qml/ItemDetailsPage.qml:450
+#: src/qml/ItemDetailsPage.qml:452 src/qml/Main.qml:1626 src/qml/Main.qml:1989
 msgid "Show Downloads"
 msgstr "Mostra i download"
 
@@ -1001,7 +1001,7 @@ msgstr "Decodifica e visualizzazione"
 msgid "Deinterlace"
 msgstr "Deinterlacciamento"
 
-#: src/settings/SettingDefinitions.cpp:421 src/qml/ItemDetailsPage.qml:771
+#: src/settings/SettingDefinitions.cpp:421 src/qml/ItemDetailsPage.qml:769
 #: src/qml/PlayerPage.qml:2426
 msgid "Off"
 msgstr "Disattivato"
@@ -1010,7 +1010,7 @@ msgstr "Disattivato"
 msgid "HDR Output"
 msgstr "Uscita HDR"
 
-#: src/settings/SettingDefinitions.cpp:432 src/qml/ItemDetailsPage.qml:2063
+#: src/settings/SettingDefinitions.cpp:432 src/qml/ItemDetailsPage.qml:2061
 #: src/qml/MediaInfoDialog.qml:82 src/qml/SettingsPage.qml:74
 msgid "Audio"
 msgstr "Audio"
@@ -1410,8 +1410,8 @@ msgstr "In arrivo"
 msgid "Networks"
 msgstr "Reti"
 
-#: src/settings/SettingDefinitions.cpp:1039 src/qml/ItemDetailsPage.qml:1287
-#: src/qml/ItemDetailsPage.qml:2647 src/qml/SearchPopup.qml:312
+#: src/settings/SettingDefinitions.cpp:1039 src/qml/ItemDetailsPage.qml:1285
+#: src/qml/ItemDetailsPage.qml:2645 src/qml/SearchPopup.qml:312
 #: src/qml/RuleDialog.qml:115
 msgid "Episodes"
 msgstr "Episodi"
@@ -1457,10 +1457,10 @@ msgid "Home"
 msgstr "Home"
 
 #: src/qml/HomePage.qml:140 src/qml/HomePage.qml:155
-#: src/qml/ItemDetailsPage.qml:1348 src/qml/ItemDetailsPage.qml:1367
-#: src/qml/ItemDetailsPage.qml:2421 src/qml/ItemDetailsPage.qml:2475
-#: src/qml/ItemDetailsPage.qml:2619 src/qml/ItemDetailsPage.qml:2663
-#: src/qml/ItemDetailsPage.qml:2703 src/qml/LibraryPage.qml:773
+#: src/qml/ItemDetailsPage.qml:1346 src/qml/ItemDetailsPage.qml:1365
+#: src/qml/ItemDetailsPage.qml:2419 src/qml/ItemDetailsPage.qml:2473
+#: src/qml/ItemDetailsPage.qml:2617 src/qml/ItemDetailsPage.qml:2661
+#: src/qml/ItemDetailsPage.qml:2701 src/qml/LibraryPage.qml:773
 #: src/qml/LibraryPage.qml:795 src/qml/LibraryPage.qml:810
 #: src/qml/ResumeItemsPage.qml:54 src/qml/ResumeItemsPage.qml:68
 #: src/qml/PersonPage.qml:116 src/qml/PersonPage.qml:130
@@ -1495,7 +1495,7 @@ msgstr "Nessuna libreria da mostrare"
 msgid "Continue Watching"
 msgstr "Continua a guardare"
 
-#: src/qml/HomePage.qml:268 src/qml/ItemDetailsPage.qml:2377
+#: src/qml/HomePage.qml:268 src/qml/ItemDetailsPage.qml:2375
 msgid "Next Up"
 msgstr "Prossimi"
 
@@ -1512,17 +1512,17 @@ msgstr "Mostra tutto"
 msgid "Show All in %1"
 msgstr "Mostra tutti in %1"
 
-#: src/qml/HomePage.qml:331 src/qml/ItemDetailsPage.qml:1339
-#: src/qml/ItemDetailsPage.qml:2412 src/qml/ItemDetailsPage.qml:2466
-#: src/qml/ItemDetailsPage.qml:2610 src/qml/ItemDetailsPage.qml:2654
+#: src/qml/HomePage.qml:331 src/qml/ItemDetailsPage.qml:1337
+#: src/qml/ItemDetailsPage.qml:2410 src/qml/ItemDetailsPage.qml:2464
+#: src/qml/ItemDetailsPage.qml:2608 src/qml/ItemDetailsPage.qml:2652
 #: src/qml/LibraryPage.qml:902 src/qml/ResumeItemsPage.qml:127
 #: src/qml/PersonPage.qml:194 src/qml/EditImagesPage.qml:348
 #: src/qml/RemoteImagesPage.qml:383 src/qml/SearchPopup.qml:217
 #: src/qml/QueueDialog.qml:280 src/qml/QueueDialog.qml:289
 #: src/qml/FilterDialog.qml:642 src/qml/FilterDialog.qml:953
 #: src/qml/GenreRailsView.qml:146 src/qml/GenreRailsView.qml:289
-#: src/qml/LibraryContent.qml:433 src/qml/SettingsPage.qml:540
-#: src/qml/UserPreferencesForm.qml:313 src/qml/UserPreferencesForm.qml:681
+#: src/qml/LibraryContent.qml:433 src/qml/SettingsPage.qml:557
+#: src/qml/UserPreferencesForm.qml:318 src/qml/UserPreferencesForm.qml:686
 msgid "Loading…"
 msgstr "Caricamento…"
 
@@ -1536,24 +1536,24 @@ msgctxt "badge on an episode that is not in the library"
 msgid "Missing"
 msgstr "Mancante"
 
-#: src/qml/EpisodeRow.qml:51 src/qml/ItemDetailsPage.qml:623
+#: src/qml/EpisodeRow.qml:51 src/qml/ItemDetailsPage.qml:621
 #: src/qml/DownloadsPage.qml:144
 msgid "%1 h %2 min"
 msgstr "%1 h %2 min"
 
-#: src/qml/EpisodeRow.qml:51 src/qml/ItemDetailsPage.qml:623
+#: src/qml/EpisodeRow.qml:51 src/qml/ItemDetailsPage.qml:621
 #: src/qml/DownloadsPage.qml:144 src/qml/MediaListRow.qml:43
 msgid "%1 min"
 msgstr "%1 min"
 
-#: src/qml/EpisodeRow.qml:63 src/qml/ItemDetailsPage.qml:1920
+#: src/qml/EpisodeRow.qml:63 src/qml/ItemDetailsPage.qml:1918
 #: src/qml/ItemListRow.qml:71 src/qml/MediaCard.qml:105
 #: src/qml/MediaListRow.qml:83
 msgctxt "state of an item"
 msgid "Played"
 msgstr "Visto"
 
-#: src/qml/EpisodeRow.qml:65 src/qml/ItemDetailsPage.qml:1942
+#: src/qml/EpisodeRow.qml:65 src/qml/ItemDetailsPage.qml:1940
 #: src/qml/ItemListRow.qml:73 src/qml/MediaCard.qml:107
 msgid "Favorite"
 msgstr "Preferito"
@@ -1826,82 +1826,82 @@ msgctxt "kind of cast or crew member"
 msgid "Composer"
 msgstr "Compositore"
 
-#: src/qml/ItemDetailsPage.qml:700
+#: src/qml/ItemDetailsPage.qml:698
 msgctxt ""
 "@item:inlistbox a version: its name, then its resolution, size and container"
 msgid "%1 (%2)"
 msgstr "%1 (%2)"
 
-#: src/qml/ItemDetailsPage.qml:701
+#: src/qml/ItemDetailsPage.qml:699
 msgctxt "@item:inlistbox a version the server gives no name, numbered from 1"
 msgid "Version %1"
 msgstr "Versione %1"
 
-#: src/qml/ItemDetailsPage.qml:704
+#: src/qml/ItemDetailsPage.qml:702
 msgctxt "@item:inlistbox the version the server lists first"
 msgid "Default"
 msgstr "Predefinito"
 
-#: src/qml/ItemDetailsPage.qml:712 src/qml/RemoteSessionsDialog.qml:521
+#: src/qml/ItemDetailsPage.qml:710 src/qml/RemoteSessionsDialog.qml:521
 #: src/qml/RemoteSessionsDialog.qml:550
 msgid "Track %1"
 msgstr "Traccia %1"
 
-#: src/qml/ItemDetailsPage.qml:715 src/qml/ItemDetailsPage.qml:734
+#: src/qml/ItemDetailsPage.qml:713 src/qml/ItemDetailsPage.qml:732
 #: src/qml/EditSubtitlesDialog.qml:94 src/qml/EditSubtitlesDialog.qml:302
 #: src/qml/MediaInfoDialog.qml:65 src/qml/UploadSubtitleDialog.qml:140
 msgid "Forced"
 msgstr "Forzato"
 
-#: src/qml/ItemDetailsPage.qml:717 src/qml/ItemDetailsPage.qml:739
+#: src/qml/ItemDetailsPage.qml:715 src/qml/ItemDetailsPage.qml:737
 #: src/qml/EditSubtitlesDialog.qml:92 src/qml/MediaInfoDialog.qml:67
 msgid "External"
 msgstr "Esterno"
 
-#: src/qml/ItemDetailsPage.qml:722
+#: src/qml/ItemDetailsPage.qml:720
 msgctxt ""
 "@item two facts of one thing in a row: a track's name and its format, a "
 "resolution and a codec"
 msgid "%1 · %2"
 msgstr "%1 · %2"
 
-#: src/qml/ItemDetailsPage.qml:799
+#: src/qml/ItemDetailsPage.qml:797
 msgid "Ends at %1"
 msgstr "Termina alle %1"
 
-#: src/qml/ItemDetailsPage.qml:806 src/qml/SelectionBar.qml:98
+#: src/qml/ItemDetailsPage.qml:804 src/qml/SelectionBar.qml:98
 #: src/qml/CardMenu.qml:198
 msgid "Mark as Unwatched"
 msgstr "Segna come non visto"
 
-#: src/qml/ItemDetailsPage.qml:806 src/qml/DownloadsPage.qml:862
+#: src/qml/ItemDetailsPage.qml:804 src/qml/DownloadsPage.qml:862
 #: src/qml/SelectionBar.qml:90 src/qml/MediaCard.qml:488
 #: src/qml/CardMenu.qml:198
 msgid "Mark as Watched"
 msgstr "Segna come visto"
 
-#: src/qml/ItemDetailsPage.qml:815
+#: src/qml/ItemDetailsPage.qml:813
 msgid "Show Media Info"
 msgstr "Mostra info media"
 
-#: src/qml/ItemDetailsPage.qml:938
+#: src/qml/ItemDetailsPage.qml:936
 msgctxt "@info:accessible a row's label, then its value"
 msgid "%1: %2"
 msgstr "%1: %2"
 
-#: src/qml/ItemDetailsPage.qml:982 src/qml/ItemDetailsPage.qml:989
+#: src/qml/ItemDetailsPage.qml:980 src/qml/ItemDetailsPage.qml:987
 msgid "Cast and Crew"
 msgstr "Cast e troupe"
 
-#: src/qml/ItemDetailsPage.qml:1125
+#: src/qml/ItemDetailsPage.qml:1123
 msgid "Deleted"
 msgstr "Eliminato"
 
-#: src/qml/ItemDetailsPage.qml:1133
+#: src/qml/ItemDetailsPage.qml:1131
 msgid "The server did not allow the deletion of this item"
 msgstr "Il server non ha consentito l'eliminazione di questo elemento"
 
-#: src/qml/ItemDetailsPage.qml:1135
+#: src/qml/ItemDetailsPage.qml:1133
 msgid ""
 "The item could not be deleted: check the connection to the server and try "
 "again"
@@ -1909,26 +1909,26 @@ msgstr ""
 "Impossibile eliminare l'elemento: controlla la connessione al server e "
 "riprova"
 
-#: src/qml/ItemDetailsPage.qml:1141 src/qml/Main.qml:2112
+#: src/qml/ItemDetailsPage.qml:1139 src/qml/Main.qml:2141
 msgid "Metadata saved"
 msgstr "Metadati salvati"
 
-#: src/qml/ItemDetailsPage.qml:1145 src/qml/Main.qml:2116
+#: src/qml/ItemDetailsPage.qml:1143 src/qml/Main.qml:2145
 msgid ""
 "The metadata could not be saved: check the connection to the server and try "
 "again"
 msgstr ""
 "Impossibile salvare i metadati: controlla la connessione al server e riprova"
 
-#: src/qml/ItemDetailsPage.qml:1151
+#: src/qml/ItemDetailsPage.qml:1149
 msgid "Versions split"
 msgstr "Versioni separate"
 
-#: src/qml/ItemDetailsPage.qml:1157
+#: src/qml/ItemDetailsPage.qml:1155
 msgid "The server did not allow splitting these versions"
 msgstr "Il server non ha consentito di separare queste versioni"
 
-#: src/qml/ItemDetailsPage.qml:1159
+#: src/qml/ItemDetailsPage.qml:1157
 msgid ""
 "The versions could not be split: check the connection to the server and try "
 "again"
@@ -1936,30 +1936,30 @@ msgstr ""
 "Impossibile separare le versioni: controlla la connessione al server e "
 "riprova"
 
-#: src/qml/ItemDetailsPage.qml:1214
+#: src/qml/ItemDetailsPage.qml:1212
 msgid ""
 "The item could not be deleted: wait for the changes on their way and try "
 "again"
 msgstr ""
 "Impossibile eliminare l'elemento: attendi le modifiche in corso e riprova"
 
-#: src/qml/ItemDetailsPage.qml:1217
+#: src/qml/ItemDetailsPage.qml:1215
 msgid "Delete Media"
 msgstr "Elimina contenuto"
 
-#: src/qml/ItemDetailsPage.qml:1224 src/qml/EditImagesPage.qml:252
+#: src/qml/ItemDetailsPage.qml:1222 src/qml/EditImagesPage.qml:252
 #: src/qml/EditSubtitlesDialog.qml:140
 msgid "Delete"
 msgstr "Elimina"
 
-#: src/qml/ItemDetailsPage.qml:1234
+#: src/qml/ItemDetailsPage.qml:1232
 msgid ""
 "Delete this item from the server? The file is removed and cannot be recovered"
 msgstr ""
 "Eliminare questo elemento dal server? Il file viene rimosso e non può essere "
 "recuperato"
 
-#: src/qml/ItemDetailsPage.qml:1245
+#: src/qml/ItemDetailsPage.qml:1243
 msgid ""
 "The versions could not be split: wait for the changes on their way and try "
 "again"
@@ -1967,16 +1967,16 @@ msgstr ""
 "Impossibile separare le versioni: attendi che finiscano le modifiche in "
 "corso e riprova"
 
-#: src/qml/ItemDetailsPage.qml:1248
+#: src/qml/ItemDetailsPage.qml:1246
 msgid "Split Versions"
 msgstr "Separa versioni"
 
-#: src/qml/ItemDetailsPage.qml:1256
+#: src/qml/ItemDetailsPage.qml:1254
 msgctxt "@action:button"
 msgid "Split"
 msgstr "Separa"
 
-#: src/qml/ItemDetailsPage.qml:1266
+#: src/qml/ItemDetailsPage.qml:1264
 msgid ""
 "Split the versions of this item into separate items? Group Versions joins "
 "them again"
@@ -1984,14 +1984,14 @@ msgstr ""
 "Separare le versioni di questo elemento in elementi distinti? Raggruppa "
 "versioni le unisce di nuovo"
 
-#: src/qml/ItemDetailsPage.qml:1345
+#: src/qml/ItemDetailsPage.qml:1343
 msgid ""
 "Could not load this item: check the connection to the server and try again"
 msgstr ""
 "Impossibile caricare questo elemento: controlla la connessione al server e "
 "riprova"
 
-#: src/qml/ItemDetailsPage.qml:1362
+#: src/qml/ItemDetailsPage.qml:1360
 msgid ""
 "Could not update Favorites and watched status. Check the connection and try "
 "again"
@@ -1999,63 +1999,63 @@ msgstr ""
 "Impossibile aggiornare i preferiti e lo stato di visione. Controlla la "
 "connessione e riprova"
 
-#: src/qml/ItemDetailsPage.qml:1363 src/qml/Main.qml:2627
+#: src/qml/ItemDetailsPage.qml:1361 src/qml/Main.qml:2656
 msgid "Could not update Favorites. Check the connection and try again"
 msgstr "Impossibile aggiornare i preferiti. Controlla la connessione e riprova"
 
-#: src/qml/ItemDetailsPage.qml:1363
+#: src/qml/ItemDetailsPage.qml:1361
 msgid "Could not update watched status. Check the connection and try again"
 msgstr ""
 "Impossibile aggiornare lo stato di visione. Controlla la connessione e "
 "riprova"
 
-#: src/qml/ItemDetailsPage.qml:1384
+#: src/qml/ItemDetailsPage.qml:1382
 msgid "This item is not available"
 msgstr "Questo elemento non è disponibile"
 
-#: src/qml/ItemDetailsPage.qml:1385
+#: src/qml/ItemDetailsPage.qml:1383
 msgid "It may have been removed from the server"
 msgstr "Potrebbe essere stato rimosso dal server"
 
-#: src/qml/ItemDetailsPage.qml:1730 src/qml/PersonSeriesEpisodesPage.qml:43
+#: src/qml/ItemDetailsPage.qml:1728 src/qml/PersonSeriesEpisodesPage.qml:43
 #: src/qml/DownloadRulesPage.qml:36
 msgid "Season %1"
 msgstr "Stagione %1"
 
-#: src/qml/ItemDetailsPage.qml:1730 src/qml/PersonSeriesEpisodesPage.qml:44
+#: src/qml/ItemDetailsPage.qml:1728 src/qml/PersonSeriesEpisodesPage.qml:44
 msgid "Specials"
 msgstr "Speciali"
 
-#: src/qml/ItemDetailsPage.qml:1730 src/qml/PersonSeriesEpisodesPage.qml:44
+#: src/qml/ItemDetailsPage.qml:1728 src/qml/PersonSeriesEpisodesPage.qml:44
 msgid "Season"
 msgstr "Stagione"
 
-#: src/qml/ItemDetailsPage.qml:1801
+#: src/qml/ItemDetailsPage.qml:1799
 msgid "Rated %1"
 msgstr "Classificazione %1"
 
-#: src/qml/ItemDetailsPage.qml:1811 src/qml/LibraryPage.qml:491
+#: src/qml/ItemDetailsPage.qml:1809 src/qml/LibraryPage.qml:491
 msgid "Community Rating"
 msgstr "Valutazione della community"
 
-#: src/qml/ItemDetailsPage.qml:1837
+#: src/qml/ItemDetailsPage.qml:1835
 msgid "Critic Rating: %1"
 msgstr "Valutazione della critica: %1"
 
-#: src/qml/ItemDetailsPage.qml:1853
+#: src/qml/ItemDetailsPage.qml:1851
 #, javascript-format
 msgctxt "critic rating in percent"
 msgid "%1%"
 msgstr "%1%"
 
-#: src/qml/ItemDetailsPage.qml:1863 src/qml/ItemListRow.qml:45
+#: src/qml/ItemDetailsPage.qml:1861 src/qml/ItemListRow.qml:45
 #: src/qml/MediaCard.qml:69
 msgid "%1 season"
 msgid_plural "%1 seasons"
 msgstr[0] "%1 stagione"
 msgstr[1] "%1 stagioni"
 
-#: src/qml/ItemDetailsPage.qml:1872 src/qml/LibraryPage.qml:698
+#: src/qml/ItemDetailsPage.qml:1870 src/qml/LibraryPage.qml:698
 #: src/qml/PersonPage.qml:77 src/qml/ItemListRow.qml:45
 #: src/qml/MediaCard.qml:69
 msgid "%1 episode"
@@ -2063,143 +2063,143 @@ msgid_plural "%1 episodes"
 msgstr[0] "%1 episodio"
 msgstr[1] "%1 episodi"
 
-#: src/qml/ItemDetailsPage.qml:1881
+#: src/qml/ItemDetailsPage.qml:1879
 msgid "%1 unplayed"
 msgid_plural "%1 unplayed"
 msgstr[0] "%1 non riprodotto"
 msgstr[1] "%1 non riprodotti"
 
-#: src/qml/ItemDetailsPage.qml:2037
+#: src/qml/ItemDetailsPage.qml:2035
 msgctxt ""
 "@label:listbox the file of a movie or an episode to play, when the server "
 "has several"
 msgid "Version"
 msgstr "Versione"
 
-#: src/qml/ItemDetailsPage.qml:2050
+#: src/qml/ItemDetailsPage.qml:2048
 msgctxt "@label:listbox accessible name"
 msgid "Version to play"
 msgstr "Versione da riprodurre"
 
-#: src/qml/ItemDetailsPage.qml:2078 src/qml/ItemDetailsPage.qml:2096
+#: src/qml/ItemDetailsPage.qml:2076 src/qml/ItemDetailsPage.qml:2094
 msgid "Audio track"
 msgstr "Traccia audio"
 
-#: src/qml/ItemDetailsPage.qml:2103 src/qml/EditSubtitlesDialog.qml:195
+#: src/qml/ItemDetailsPage.qml:2101 src/qml/EditSubtitlesDialog.qml:195
 #: src/qml/MediaInfoDialog.qml:83 src/qml/SettingsPage.qml:76
 msgid "Subtitles"
 msgstr "Sottotitoli"
 
-#: src/qml/ItemDetailsPage.qml:2117
+#: src/qml/ItemDetailsPage.qml:2115
 msgid "Subtitle track"
 msgstr "Traccia sottotitoli"
 
-#: src/qml/ItemDetailsPage.qml:2132 src/qml/ItemDetailsPage.qml:2141
+#: src/qml/ItemDetailsPage.qml:2130 src/qml/ItemDetailsPage.qml:2139
 #: src/qml/MediaInfoDialog.qml:81 src/qml/SettingsPage.qml:75
 msgid "Video"
 msgstr "Video"
 
-#: src/qml/ItemDetailsPage.qml:2148 src/qml/ItemDetailsPage.qml:2157
+#: src/qml/ItemDetailsPage.qml:2146 src/qml/ItemDetailsPage.qml:2155
 msgctxt ""
 "@label the container, size and bitrate of the file of a movie or an episode"
 msgid "File"
 msgstr "File"
 
-#: src/qml/ItemDetailsPage.qml:2279 src/qml/LoginPage.qml:272
+#: src/qml/ItemDetailsPage.qml:2277 src/qml/LoginPage.qml:272
 msgid "Show Less"
 msgstr "Mostra meno"
 
-#: src/qml/ItemDetailsPage.qml:2279
+#: src/qml/ItemDetailsPage.qml:2277
 msgid "Show More"
 msgstr "Mostra altro"
 
-#: src/qml/ItemDetailsPage.qml:2295
+#: src/qml/ItemDetailsPage.qml:2293
 msgctxt "@title the credits of an item"
 msgid "Details"
 msgstr "Dettagli"
 
-#: src/qml/ItemDetailsPage.qml:2315
+#: src/qml/ItemDetailsPage.qml:2313
 msgid "Director"
 msgid_plural "Directors"
 msgstr[0] "Regia"
 msgstr[1] "Regia"
 
-#: src/qml/ItemDetailsPage.qml:2331
+#: src/qml/ItemDetailsPage.qml:2329
 msgid "Writer"
 msgid_plural "Writers"
 msgstr[0] "Sceneggiatura"
 msgstr[1] "Sceneggiatura"
 
-#: src/qml/ItemDetailsPage.qml:2347
+#: src/qml/ItemDetailsPage.qml:2345
 msgid "Genre"
 msgid_plural "Genres"
 msgstr[0] "Genere"
 msgstr[1] "Generi"
 
-#: src/qml/ItemDetailsPage.qml:2363
+#: src/qml/ItemDetailsPage.qml:2361
 msgid "Network"
 msgid_plural "Networks"
 msgstr[0] "Rete"
 msgstr[1] "Reti"
 
-#: src/qml/ItemDetailsPage.qml:2363
+#: src/qml/ItemDetailsPage.qml:2361
 msgid "Studio"
 msgid_plural "Studios"
 msgstr[0] "Studio"
 msgstr[1] "Studi"
 
-#: src/qml/ItemDetailsPage.qml:2403 src/qml/ItemDetailsPage.qml:2433
+#: src/qml/ItemDetailsPage.qml:2401 src/qml/ItemDetailsPage.qml:2431
 msgid "Seasons"
 msgstr "Stagioni"
 
-#: src/qml/ItemDetailsPage.qml:2418
+#: src/qml/ItemDetailsPage.qml:2416
 msgid "Could not load the seasons"
 msgstr "Impossibile caricare le stagioni"
 
-#: src/qml/ItemDetailsPage.qml:2449 src/qml/ItemDetailsPage.qml:2487
+#: src/qml/ItemDetailsPage.qml:2447 src/qml/ItemDetailsPage.qml:2485
 msgid "In This Collection"
 msgstr "In questa raccolta"
 
-#: src/qml/ItemDetailsPage.qml:2457
+#: src/qml/ItemDetailsPage.qml:2455
 msgid "%1 of %2 items"
 msgstr "%1 di %2 elementi"
 
-#: src/qml/ItemDetailsPage.qml:2472
+#: src/qml/ItemDetailsPage.qml:2470
 msgid "Could not load the items of this collection"
 msgstr "Impossibile caricare gli elementi di questa raccolta"
 
-#: src/qml/ItemDetailsPage.qml:2511 src/qml/ItemDetailsPage.qml:2519
+#: src/qml/ItemDetailsPage.qml:2509 src/qml/ItemDetailsPage.qml:2517
 msgid "Special Features"
 msgstr "Contenuti speciali"
 
-#: src/qml/ItemDetailsPage.qml:2539 src/qml/ItemDetailsPage.qml:2547
+#: src/qml/ItemDetailsPage.qml:2537 src/qml/ItemDetailsPage.qml:2545
 msgctxt "@title heading of the collections an item belongs to"
 msgid "Collections"
 msgstr "Raccolte"
 
-#: src/qml/ItemDetailsPage.qml:2563
+#: src/qml/ItemDetailsPage.qml:2561
 msgid "Chapters"
 msgstr "Capitoli"
 
-#: src/qml/ItemDetailsPage.qml:2601 src/qml/ItemDetailsPage.qml:2630
+#: src/qml/ItemDetailsPage.qml:2599 src/qml/ItemDetailsPage.qml:2628
 msgid "More Like This"
 msgstr "Simili a questo"
 
-#: src/qml/ItemDetailsPage.qml:2616
+#: src/qml/ItemDetailsPage.qml:2614
 msgid "Could not load similar items"
 msgstr "Impossibile caricare gli elementi simili"
 
-#: src/qml/ItemDetailsPage.qml:2660
+#: src/qml/ItemDetailsPage.qml:2658
 msgid ""
 "Could not load the episodes: check the connection to the server and try again"
 msgstr ""
 "Impossibile caricare gli episodi: verifica la connessione al server e riprova"
 
-#: src/qml/ItemDetailsPage.qml:2675
+#: src/qml/ItemDetailsPage.qml:2673
 msgid "This season has no episodes"
 msgstr "Questa stagione non ha episodi"
 
-#: src/qml/ItemDetailsPage.qml:2700
+#: src/qml/ItemDetailsPage.qml:2698
 msgid "Some episodes could not be loaded"
 msgstr "Alcuni episodi non sono stati caricati"
 
@@ -2242,7 +2242,7 @@ msgid "Jellyfin Apps"
 msgstr "App Jellyfin"
 
 #: src/qml/CastDialog.qml:209 src/qml/RemoteSessionsDialog.qml:719
-#: src/qml/Main.qml:2164
+#: src/qml/Main.qml:2193
 msgid "Unknown device"
 msgstr "Dispositivo sconosciuto"
 
@@ -2760,7 +2760,7 @@ msgid "Added to the collection"
 msgstr "Aggiunto alla collezione"
 
 #: src/qml/CollectionDialogs.qml:153 src/qml/CollectionDialogs.qml:162
-#: src/qml/Main.qml:2584
+#: src/qml/Main.qml:2613
 msgid "The server did not allow changes to collections"
 msgstr "Il server non ha consentito modifiche alle collezioni"
 
@@ -3725,7 +3725,7 @@ msgctxt "@action:button"
 msgid "Follow Again"
 msgstr "Segui di nuovo"
 
-#: src/qml/SyncPlayDialog.qml:48 src/qml/Main.qml:414
+#: src/qml/SyncPlayDialog.qml:48 src/qml/Main.qml:424
 #: src/qml/ProfilePictureDialog.qml:225
 msgctxt "@action:button"
 msgid "Cancel"
@@ -4048,7 +4048,7 @@ msgid "Download Settings"
 msgstr "Impostazioni download"
 
 #: src/qml/DownloadsPage.qml:64 src/qml/DownloadRulesPage.qml:25
-#: src/qml/RuleDialog.qml:31 src/qml/SettingsPage.qml:496
+#: src/qml/RuleDialog.qml:31 src/qml/SettingsPage.qml:513
 msgid "Automatic Downloads"
 msgstr "Download automatici"
 
@@ -4122,7 +4122,7 @@ msgid "Pause"
 msgstr "Pausa"
 
 #: src/qml/DownloadsPage.qml:314 src/qml/DownloadsPage.qml:321
-#: src/qml/Main.qml:2737 src/qml/Main.qml:2745
+#: src/qml/Main.qml:2766 src/qml/Main.qml:2774
 msgid "Delete Download"
 msgstr "Elimina download"
 
@@ -4130,7 +4130,7 @@ msgstr "Elimina download"
 msgid "Delete %1? The file stays on the server"
 msgstr "Eliminare %1? Il file resta sul server"
 
-#: src/qml/DownloadsPage.qml:336 src/qml/Main.qml:2758
+#: src/qml/DownloadsPage.qml:336 src/qml/Main.qml:2787
 msgid "Delete this download? The file stays on the server"
 msgstr "Eliminare questo download? Il file resta sul server"
 
@@ -4441,7 +4441,7 @@ msgstr ""
 "Nessun provider di sottotitoli online è installato sul server. Chiedi "
 "all'amministratore del server di installarne uno"
 
-#: src/qml/SubtitleSearchDialog.qml:62 src/qml/Main.qml:1555
+#: src/qml/SubtitleSearchDialog.qml:62 src/qml/Main.qml:1584
 msgid "Could not reach the server. Check the connection and try again"
 msgstr "Impossibile raggiungere il server. Controlla la connessione e riprova"
 
@@ -4801,7 +4801,7 @@ msgstr "Elimina %1"
 msgid "Saved filters deleted"
 msgstr "Filtri salvati eliminati"
 
-#: src/qml/SavedFiltersDialog.qml:298 src/qml/Main.qml:2639
+#: src/qml/SavedFiltersDialog.qml:298 src/qml/Main.qml:2668
 msgctxt "@action:button"
 msgid "Undo"
 msgstr "Annulla"
@@ -4816,7 +4816,7 @@ msgctxt "@label:textbox"
 msgid "Save the current filters as:"
 msgstr "Salva i filtri attuali come:"
 
-#: src/qml/SavedFiltersDialog.qml:355 src/qml/UserPreferencesForm.qml:740
+#: src/qml/SavedFiltersDialog.qml:355 src/qml/UserPreferencesForm.qml:745
 #: src/qml/UserPreferencesSaveBar.qml:76
 msgctxt "@action:button"
 msgid "Save"
@@ -5327,16 +5327,16 @@ msgctxt "@label %1 is a user name"
 msgid "More Actions for %1"
 msgstr "Altre azioni per %1"
 
-#: src/qml/Main.qml:219
+#: src/qml/Main.qml:224
 msgctxt "@action:button"
 msgid "Open Navigation"
 msgstr "Apri la navigazione"
 
-#: src/qml/Main.qml:407
+#: src/qml/Main.qml:417
 msgid "Preparing Kinefin…"
 msgstr "Preparazione di Kinefin…"
 
-#: src/qml/Main.qml:678
+#: src/qml/Main.qml:688
 msgid ""
 "The settings could not be saved: check the free space and the permissions of "
 "the profile folder. Changes last until Kinefin closes"
@@ -5345,39 +5345,43 @@ msgstr ""
 "della cartella del profilo. Le modifiche restano fino alla chiusura di "
 "Kinefin"
 
-#: src/qml/Main.qml:917
+#: src/qml/Main.qml:795
+msgid "Kinefin could not restart: close it and open it again"
+msgstr "Impossibile riavviare Kinefin: chiudi l'app e riaprila"
+
+#: src/qml/Main.qml:946
 msgid "The video could not be shown in its own window"
 msgstr "Non è stato possibile mostrare il video in una finestra separata"
 
-#: src/qml/Main.qml:1208
+#: src/qml/Main.qml:1237
 msgctxt "@info %1 is a bit rate in Mbit/s"
 msgid "Slow connection: playing at a lower quality (%1 Mbps)"
 msgstr "Connessione lenta: riproduzione a qualità inferiore (%1 Mbps)"
 
-#: src/qml/Main.qml:1211
+#: src/qml/Main.qml:1240
 msgid "No lower quality available. Playback continues at the current quality"
 msgstr ""
 "Nessuna qualità inferiore disponibile. La riproduzione continua con quella "
 "attuale"
 
-#: src/qml/Main.qml:1214
+#: src/qml/Main.qml:1243
 msgid "This quality is not available: playback goes on at the current one"
 msgstr ""
 "Questa qualità non è disponibile: la riproduzione continua a quella attuale"
 
-#: src/qml/Main.qml:1217
+#: src/qml/Main.qml:1246
 msgid "The next part of this movie could not be loaded"
 msgstr "Impossibile caricare la parte successiva del film"
 
-#: src/qml/Main.qml:1221
+#: src/qml/Main.qml:1250
 msgid "GIF saved: %1"
 msgstr "GIF salvata: %1"
 
-#: src/qml/Main.qml:1221
+#: src/qml/Main.qml:1250
 msgid "Clip saved: %1"
 msgstr "Clip salvata: %1"
 
-#: src/qml/Main.qml:1224
+#: src/qml/Main.qml:1253
 msgid ""
 "Another subtitle is still downloading: choose this one again once it has "
 "loaded"
@@ -5385,7 +5389,7 @@ msgstr ""
 "Un altro sottotitolo è ancora in fase di scaricamento: seleziona di nuovo "
 "questo quando sarà caricato"
 
-#: src/qml/Main.qml:1227
+#: src/qml/Main.qml:1256
 msgid ""
 "The server is extracting these subtitles from the video: the first time it "
 "can take a few minutes"
@@ -5393,16 +5397,16 @@ msgstr ""
 "Il server sta estraendo questi sottotitoli dal video: la prima volta può "
 "richiedere alcuni minuti"
 
-#: src/qml/Main.qml:1237 src/qml/Main.qml:1239
+#: src/qml/Main.qml:1266 src/qml/Main.qml:1268
 msgid "Subtitle added"
 msgstr "Sottotitolo aggiunto"
 
-#: src/qml/Main.qml:1237
+#: src/qml/Main.qml:1266
 msgctxt "@action:button"
 msgid "Upload to Server…"
 msgstr "Carica sul server…"
 
-#: src/qml/Main.qml:1245
+#: src/qml/Main.qml:1274
 msgid ""
 "The clip could not be saved: not enough free disk space. Free some space and "
 "try again"
@@ -5410,15 +5414,15 @@ msgstr ""
 "Impossibile salvare la clip: spazio su disco insufficiente. Libera spazio e "
 "riprova"
 
-#: src/qml/Main.qml:1245
+#: src/qml/Main.qml:1274
 msgid "The clip could not be saved. Try again"
 msgstr "Impossibile salvare la clip. Riprova"
 
-#: src/qml/Main.qml:1258
+#: src/qml/Main.qml:1287
 msgid "The downloaded file is not available: download the item again"
 msgstr "Il file scaricato non è disponibile: scarica di nuovo l’elemento"
 
-#: src/qml/Main.qml:1267
+#: src/qml/Main.qml:1296
 msgid ""
 "The downloaded file could not be played: try again, or download the item "
 "again"
@@ -5426,15 +5430,15 @@ msgstr ""
 "Impossibile riprodurre il file scaricato: riprova o scarica di nuovo "
 "l’elemento"
 
-#: src/qml/Main.qml:1353
+#: src/qml/Main.qml:1382
 msgid "Added to play next in the SyncPlay group"
 msgstr "Aggiunto a Riproduci dopo nel gruppo SyncPlay"
 
-#: src/qml/Main.qml:1353
+#: src/qml/Main.qml:1382
 msgid "Added to the SyncPlay group’s queue"
 msgstr "Aggiunto alla coda del gruppo SyncPlay"
 
-#: src/qml/Main.qml:1355
+#: src/qml/Main.qml:1384
 msgid ""
 "Could not add this to the SyncPlay group’s queue. Check the connection and "
 "try again"
@@ -5442,7 +5446,7 @@ msgstr ""
 "Impossibile aggiungere questo elemento alla coda del gruppo SyncPlay: "
 "controlla la connessione e riprova"
 
-#: src/qml/Main.qml:1549
+#: src/qml/Main.qml:1578
 msgid ""
 "The server does not allow downloads for this user: check the permissions of "
 "the account on the server or sign in again"
@@ -5450,48 +5454,48 @@ msgstr ""
 "Il server non consente i download per questo utente: controlla i permessi "
 "dell’account sul server o accedi di nuovo"
 
-#: src/qml/Main.qml:1551
+#: src/qml/Main.qml:1580
 msgid "The item is no longer on the server: refresh the page to update it"
 msgstr "L’elemento non è più presente sul server: aggiorna la pagina"
 
-#: src/qml/Main.qml:1553
+#: src/qml/Main.qml:1582
 msgid "This item cannot be downloaded"
 msgstr "Impossibile scaricare questo elemento"
 
-#: src/qml/Main.qml:1557
+#: src/qml/Main.qml:1586
 msgid "The download could not be queued: try again"
 msgstr "Impossibile accodare il download: riprova"
 
-#: src/qml/Main.qml:1559
+#: src/qml/Main.qml:1588
 msgid "The download could not be started: try again"
 msgstr "Impossibile avviare il download: riprova"
 
-#: src/qml/Main.qml:1587
+#: src/qml/Main.qml:1616
 msgctxt "@info %1 is a device name"
 msgid "Playback was stopped on %1"
 msgstr "La riproduzione è stata interrotta su %1"
 
-#: src/qml/Main.qml:1597
+#: src/qml/Main.qml:1626
 msgid "Download queued"
 msgstr "Download in coda"
 
-#: src/qml/Main.qml:1600
+#: src/qml/Main.qml:1629
 msgid "Another export is still running. Try again when it ends"
 msgstr "Un'altra esportazione è ancora in corso. Riprova quando è terminata"
 
-#: src/qml/Main.qml:1603
+#: src/qml/Main.qml:1632
 msgid "Exported to the chosen folder"
 msgstr "Esportato nella cartella scelta"
 
-#: src/qml/Main.qml:1603
+#: src/qml/Main.qml:1632
 msgid "Could not export the download. Choose another folder and try again"
 msgstr "Impossibile esportare il download. Scegli un'altra cartella e riprova"
 
-#: src/qml/Main.qml:2083
+#: src/qml/Main.qml:2112
 msgid "Could not read the library from the server: try again"
 msgstr "Impossibile leggere la libreria dal server: riprova"
 
-#: src/qml/Main.qml:2137 src/qml/Main.qml:2173
+#: src/qml/Main.qml:2166 src/qml/Main.qml:2202
 msgctxt "@info %1 is a device name"
 msgid ""
 "Could not start playback on %1: check that the app is still open, then try "
@@ -5500,27 +5504,27 @@ msgstr ""
 "Impossibile avviare la riproduzione su %1: controlla che l'app sia ancora "
 "aperta, poi riprova"
 
-#: src/qml/Main.qml:2153
+#: src/qml/Main.qml:2182
 msgid "Could not start playback: try again"
 msgstr "Impossibile avviare la riproduzione: riprova"
 
-#: src/qml/Main.qml:2153
+#: src/qml/Main.qml:2182
 msgctxt "@info %1 is a device name"
 msgid "Could not start playback on %1: open Cast again to search for it"
 msgstr ""
 "Impossibile avviare la riproduzione su %1: apri di nuovo Cast per cercarlo"
 
-#: src/qml/Main.qml:2170
+#: src/qml/Main.qml:2199
 msgctxt "@info %1 is a device name"
 msgid "Playing on %1"
 msgstr "In riproduzione su %1"
 
-#: src/qml/Main.qml:2170 src/qml/ShellHeader.qml:533
+#: src/qml/Main.qml:2199 src/qml/ShellHeader.qml:533
 msgctxt "@action:button"
 msgid "Show Remote Sessions"
 msgstr "Mostra sessioni remote"
 
-#: src/qml/Main.qml:2318
+#: src/qml/Main.qml:2347
 msgid ""
 "The queue holds the first %1 item of the playlist: this entry is not among "
 "them"
@@ -5533,46 +5537,46 @@ msgstr[1] ""
 "La coda contiene solo i primi %1 elementi della scaletta: questa voce non è "
 "compresa"
 
-#: src/qml/Main.qml:2322
+#: src/qml/Main.qml:2351
 msgid "The queue now holds %1 random video"
 msgid_plural "The queue now holds %1 random videos"
 msgstr[0] "La coda contiene ora %1 video casuale"
 msgstr[1] "La coda contiene ora %1 video casuali"
 
-#: src/qml/Main.qml:2323
+#: src/qml/Main.qml:2352
 msgid "Only the first %1 item went into the queue"
 msgid_plural "Only the first %1 items went into the queue"
 msgstr[0] "Solo %1 elemento è stato aggiunto alla coda"
 msgstr[1] "Solo %1 elementi sono stati aggiunti alla coda"
 
-#: src/qml/Main.qml:2323
+#: src/qml/Main.qml:2352
 msgid "The queue now holds the playlist"
 msgstr "La coda contiene ora la scaletta"
 
-#: src/qml/Main.qml:2325 src/qml/Main.qml:2449
+#: src/qml/Main.qml:2354 src/qml/Main.qml:2478
 msgctxt "@action:button takes the queue back"
 msgid "Undo"
 msgstr "Annulla"
 
-#: src/qml/Main.qml:2387
+#: src/qml/Main.qml:2416
 msgctxt "@info %1 title the sending session gave its message, %2 message"
 msgid "Message from another session (%1): %2"
 msgstr "Messaggio da un’altra sessione (%1): %2"
 
-#: src/qml/Main.qml:2387
+#: src/qml/Main.qml:2416
 msgctxt "@info %1 message"
 msgid "Message from another session: %1"
 msgstr "Messaggio da un’altra sessione: %1"
 
-#: src/qml/Main.qml:2449
+#: src/qml/Main.qml:2478
 msgid "Another device replaced the queue"
 msgstr "Un altro dispositivo ha sostituito la coda"
 
-#: src/qml/Main.qml:2586
+#: src/qml/Main.qml:2615
 msgid "The server did not allow a metadata refresh"
 msgstr "Il server non ha consentito l’aggiornamento dei metadati"
 
-#: src/qml/Main.qml:2588
+#: src/qml/Main.qml:2617
 msgid ""
 "%1 item could not be changed: check the connection to the server and try "
 "again"
@@ -5586,51 +5590,51 @@ msgstr[1] ""
 "Impossibile modificare %1 elementi: controlla la connessione al server e "
 "riprova"
 
-#: src/qml/Main.qml:2593
+#: src/qml/Main.qml:2622
 msgid "Marked %1 item as watched"
 msgid_plural "Marked %1 items as watched"
 msgstr[0] "%1 elemento segnato come visto"
 msgstr[1] "%1 elementi segnati come visti"
 
-#: src/qml/Main.qml:2596
+#: src/qml/Main.qml:2625
 msgid "Marked %1 item as unwatched"
 msgid_plural "Marked %1 items as unwatched"
 msgstr[0] "%1 elemento segnato come non visto"
 msgstr[1] "%1 elementi segnati come non visti"
 
-#: src/qml/Main.qml:2599
+#: src/qml/Main.qml:2628
 msgid "Added %1 item to the favorites"
 msgid_plural "Added %1 items to the favorites"
 msgstr[0] "%1 elemento aggiunto ai preferiti"
 msgstr[1] "%1 elementi aggiunti ai preferiti"
 
-#: src/qml/Main.qml:2602
+#: src/qml/Main.qml:2631
 msgid "Removed %1 item from the favorites"
 msgid_plural "Removed %1 items from the favorites"
 msgstr[0] "%1 elemento rimosso dai preferiti"
 msgstr[1] "%1 elementi rimossi dai preferiti"
 
-#: src/qml/Main.qml:2605
+#: src/qml/Main.qml:2634
 msgid "Metadata refresh requested for %1 item"
 msgid_plural "Metadata refresh requested for %1 items"
 msgstr[0] "Aggiornamento dei metadati richiesto per %1 elemento"
 msgstr[1] "Aggiornamento dei metadati richiesto per %1 elementi"
 
-#: src/qml/Main.qml:2608
+#: src/qml/Main.qml:2637
 msgid "Added %1 item to the collection"
 msgid_plural "Added %1 items to the collection"
 msgstr[0] "%1 elemento aggiunto alla raccolta"
 msgstr[1] "%1 elementi aggiunti alla raccolta"
 
-#: src/qml/Main.qml:2618
+#: src/qml/Main.qml:2647
 msgid "Versions grouped"
 msgstr "Versioni raggruppate"
 
-#: src/qml/Main.qml:2622
+#: src/qml/Main.qml:2651
 msgid "The server could not group these items as versions"
 msgstr "Il server non è riuscito a raggruppare questi elementi come versioni"
 
-#: src/qml/Main.qml:2624
+#: src/qml/Main.qml:2653
 msgid ""
 "The versions could not be grouped: check the connection to the server and "
 "try again"
@@ -5638,17 +5642,17 @@ msgstr ""
 "Impossibile raggruppare le versioni: controlla la connessione al server e "
 "riprova"
 
-#: src/qml/Main.qml:2631 src/qml/Main.qml:2644
+#: src/qml/Main.qml:2660 src/qml/Main.qml:2673
 msgid "Could not change the watched state. Check the connection and try again"
 msgstr ""
 "Impossibile aggiornare lo stato di visione. Controlla la connessione e "
 "riprova"
 
-#: src/qml/Main.qml:2639
+#: src/qml/Main.qml:2668
 msgid "Marked as watched"
 msgstr "Segnato come visto"
 
-#: src/qml/Main.qml:2657
+#: src/qml/Main.qml:2686
 msgid ""
 "Could not change the watched state: another change to this item is still "
 "being saved. Try again in a moment"
@@ -5656,23 +5660,23 @@ msgstr ""
 "Impossibile aggiornare lo stato di visione: un'altra modifica a questo "
 "elemento è ancora in salvataggio. Riprova tra poco"
 
-#: src/qml/Main.qml:2672
+#: src/qml/Main.qml:2701
 msgid "The queue is full: some items were left out, remove some to add more"
 msgstr ""
 "La coda è piena: alcuni elementi sono stati esclusi, rimuovine alcuni per "
 "aggiungerne altri"
 
-#: src/qml/Main.qml:2672
+#: src/qml/Main.qml:2701
 msgid "%1 item added to the queue"
 msgid_plural "%1 items added to the queue"
 msgstr[0] "%1 elemento aggiunto alla coda"
 msgstr[1] "%1 elementi aggiunti alla coda"
 
-#: src/qml/Main.qml:2675
+#: src/qml/Main.qml:2704
 msgid "There is nothing to play in this item"
 msgstr "Non c'è nulla da riprodurre in questo elemento"
 
-#: src/qml/Main.qml:2678
+#: src/qml/Main.qml:2707
 msgid ""
 "The queue could not be saved: check the free space and the permissions of "
 "the profile folder. It lasts until Kinefin closes"
@@ -5680,7 +5684,7 @@ msgstr ""
 "Impossibile salvare la coda: controlla lo spazio libero e i permessi della "
 "cartella del profilo. Resta fino alla chiusura di Kinefin"
 
-#: src/qml/Main.qml:2681
+#: src/qml/Main.qml:2710
 msgid ""
 "Could not add this to the queue: check the connection to the server and try "
 "again"
@@ -6305,7 +6309,7 @@ msgctxt "series name and episode"
 msgid "%1 — %2"
 msgstr "%1 — %2"
 
-#: src/qml/MediaListRow.qml:82 src/qml/UserPreferencesForm.qml:526
+#: src/qml/MediaListRow.qml:82 src/qml/UserPreferencesForm.qml:531
 msgid "%1, %2 of %3"
 msgstr "%1, %2 di %3"
 
@@ -8057,22 +8061,31 @@ msgstr ""
 "distorcerlo e renderlo abbastanza forte da danneggiare l'udito o gli "
 "altoparlanti"
 
-#: src/qml/SettingsPage.qml:430
+#: src/qml/SettingsPage.qml:433
+msgid "Restart Kinefin to apply the interface changes"
+msgstr "Riavvia Kinefin per applicare le modifiche all'interfaccia"
+
+#: src/qml/SettingsPage.qml:437
+msgctxt "@action:button"
+msgid "Restart Now"
+msgstr "Riavvia ora"
+
+#: src/qml/SettingsPage.qml:447
 msgctxt "@title:group"
 msgid "mpv.conf file"
 msgstr "File mpv.conf"
 
-#: src/qml/SettingsPage.qml:449
+#: src/qml/SettingsPage.qml:466
 msgid "There is no mpv.conf in the profile folder"
 msgstr "Nella cartella del profilo non c’è alcun mpv.conf"
 
-#: src/qml/SettingsPage.qml:449
+#: src/qml/SettingsPage.qml:466
 msgid "%1 line of mpv.conf is valid"
 msgid_plural "%1 lines of mpv.conf are valid"
 msgstr[0] "%1 riga di mpv.conf è valida"
 msgstr[1] "%1 righe di mpv.conf sono valide"
 
-#: src/qml/SettingsPage.qml:465
+#: src/qml/SettingsPage.qml:482
 msgid ""
 "Kinefin’s settings override this file and Manual MPV Configuration overrides "
 "both; added or changed lines apply at the next playback, removed ones after "
@@ -8082,31 +8095,31 @@ msgstr ""
 "manuale di MPV su entrambi; le righe aggiunte o modificate si applicano alla "
 "prossima riproduzione, quelle rimosse dopo un riavvio"
 
-#: src/qml/SettingsPage.qml:471
+#: src/qml/SettingsPage.qml:488
 msgid "Check Again"
 msgstr "Controlla di nuovo"
 
-#: src/qml/SettingsPage.qml:486
+#: src/qml/SettingsPage.qml:503
 msgctxt "@title:group"
 msgid "Automatic downloads"
 msgstr "Download automatici"
 
-#: src/qml/SettingsPage.qml:497
+#: src/qml/SettingsPage.qml:514
 msgid "No series tracked"
 msgstr "Nessuna serie seguita"
 
-#: src/qml/SettingsPage.qml:497
+#: src/qml/SettingsPage.qml:514
 msgid "%1 series tracked"
 msgid_plural "%1 series tracked"
 msgstr[0] "%1 serie seguita"
 msgstr[1] "%1 serie seguite"
 
-#: src/qml/SettingsPage.qml:503
+#: src/qml/SettingsPage.qml:520
 msgctxt "@title:group"
 msgid "Jellyfin account"
 msgstr "Account Jellyfin"
 
-#: src/qml/SettingsPage.qml:514
+#: src/qml/SettingsPage.qml:531
 msgid "Stored on your Jellyfin server"
 msgstr "Salvato sul tuo server Jellyfin"
 
@@ -8329,21 +8342,21 @@ msgctxt "@item:inlistbox subtitle mode"
 msgid "Not supported by Kinefin"
 msgstr "Non supportato da Kinefin"
 
-#: src/qml/UserPreferencesForm.qml:130
+#: src/qml/UserPreferencesForm.qml:135
 msgid "Preferences saved"
 msgstr "Preferenze salvate"
 
-#: src/qml/UserPreferencesForm.qml:163
+#: src/qml/UserPreferencesForm.qml:168
 msgctxt "@item:inlistbox no language preference"
 msgid "Automatic"
 msgstr "Automatica"
 
-#: src/qml/UserPreferencesForm.qml:167
+#: src/qml/UserPreferencesForm.qml:172
 msgctxt "@item:inlistbox %1 is a language code the server stores"
 msgid "%1 (not in the catalog)"
 msgstr "%1 (non presente nel catalogo)"
 
-#: src/qml/UserPreferencesForm.qml:232
+#: src/qml/UserPreferencesForm.qml:237
 msgid ""
 "The language list is not available: only Automatic and the current choice "
 "can be selected"
@@ -8351,11 +8364,11 @@ msgstr ""
 "Elenco lingue non disponibile: puoi scegliere solo Automatica e l’opzione "
 "attuale"
 
-#: src/qml/UserPreferencesForm.qml:324
+#: src/qml/UserPreferencesForm.qml:329
 msgid "The server sent preferences that Kinefin cannot read"
 msgstr "Il server ha inviato preferenze che Kinefin non riesce a leggere"
 
-#: src/qml/UserPreferencesForm.qml:326
+#: src/qml/UserPreferencesForm.qml:331
 msgid ""
 "Could not save the preferences, your changes are kept: check the connection "
 "to the server and try again"
@@ -8363,7 +8376,7 @@ msgstr ""
 "Impossibile salvare le preferenze. Le modifiche sono conservate: controlla "
 "la connessione al server e riprova"
 
-#: src/qml/UserPreferencesForm.qml:328
+#: src/qml/UserPreferencesForm.qml:333
 msgid ""
 "The preferences were sent but could not be confirmed: reload them before "
 "trusting what is shown"
@@ -8371,7 +8384,7 @@ msgstr ""
 "Preferenze inviate ma non confermate: ricaricale prima di considerare "
 "attendibili i valori mostrati"
 
-#: src/qml/UserPreferencesForm.qml:330
+#: src/qml/UserPreferencesForm.qml:335
 msgid ""
 "Could not load the preferences: check the connection to the server and try "
 "again"
@@ -8379,22 +8392,22 @@ msgstr ""
 "Impossibile caricare le preferenze: controlla la connessione al server e "
 "riprova"
 
-#: src/qml/UserPreferencesForm.qml:334
+#: src/qml/UserPreferencesForm.qml:339
 msgctxt "@action:button"
 msgid "Reload"
 msgstr "Ricarica"
 
-#: src/qml/UserPreferencesForm.qml:334
+#: src/qml/UserPreferencesForm.qml:339
 msgctxt "@action:button"
 msgid "Retry"
 msgstr "Riprova"
 
-#: src/qml/UserPreferencesForm.qml:339 src/qml/UserPreferencesForm.qml:354
+#: src/qml/UserPreferencesForm.qml:344 src/qml/UserPreferencesForm.qml:359
 msgctxt "@action:button"
 msgid "Keep Editing"
 msgstr "Continua a modificare"
 
-#: src/qml/UserPreferencesForm.qml:351
+#: src/qml/UserPreferencesForm.qml:356
 msgid ""
 "Some preferences were changed on another system, so nothing was saved: keep "
 "editing to review your changes, or discard them"
@@ -8403,103 +8416,103 @@ msgstr ""
 "è stato salvato nulla: continua a modificare per rivedere le modifiche "
 "oppure scartale"
 
-#: src/qml/UserPreferencesForm.qml:359 src/qml/UserPreferencesForm.qml:729
+#: src/qml/UserPreferencesForm.qml:364 src/qml/UserPreferencesForm.qml:734
 #: src/qml/UserPreferencesSaveBar.qml:68
 msgctxt "@action:button"
 msgid "Discard"
 msgstr "Scarta"
 
-#: src/qml/UserPreferencesForm.qml:373
+#: src/qml/UserPreferencesForm.qml:378
 msgctxt "@title:group"
 msgid "Audio"
 msgstr "Audio"
 
-#: src/qml/UserPreferencesForm.qml:380
+#: src/qml/UserPreferencesForm.qml:385
 msgid "Audio language"
 msgstr "Lingua audio"
 
-#: src/qml/UserPreferencesForm.qml:389
+#: src/qml/UserPreferencesForm.qml:394
 msgid "Play the default audio track"
 msgstr "Riproduci la traccia audio predefinita"
 
-#: src/qml/UserPreferencesForm.qml:390
+#: src/qml/UserPreferencesForm.qml:395
 msgid "Use the track the file marks as default, whatever its language"
 msgstr ""
 "Usa la traccia indicata come predefinita nel file, indipendentemente dalla "
 "lingua"
 
-#: src/qml/UserPreferencesForm.qml:398
+#: src/qml/UserPreferencesForm.qml:403
 msgid "Remember the audio track"
 msgstr "Ricorda la traccia audio"
 
-#: src/qml/UserPreferencesForm.qml:399
+#: src/qml/UserPreferencesForm.qml:404
 msgid ""
 "Start an item with the audio track chosen for the previous one when possible"
 msgstr ""
 "Quando possibile, usa la traccia audio scelta per il contenuto precedente"
 
-#: src/qml/UserPreferencesForm.qml:407
+#: src/qml/UserPreferencesForm.qml:412
 msgid "Audio on this system"
 msgstr "Audio su questo sistema"
 
-#: src/qml/UserPreferencesForm.qml:413
+#: src/qml/UserPreferencesForm.qml:418
 msgctxt "@title:group"
 msgid "Subtitles"
 msgstr "Sottotitoli"
 
-#: src/qml/UserPreferencesForm.qml:419
+#: src/qml/UserPreferencesForm.qml:424
 msgid "Subtitle language"
 msgstr "Lingua sottotitoli"
 
-#: src/qml/UserPreferencesForm.qml:428
+#: src/qml/UserPreferencesForm.qml:433
 msgid "Subtitle mode"
 msgstr "Modalità sottotitoli"
 
-#: src/qml/UserPreferencesForm.qml:439
+#: src/qml/UserPreferencesForm.qml:444
 msgid "Remember the subtitle track"
 msgstr "Ricorda la traccia dei sottotitoli"
 
-#: src/qml/UserPreferencesForm.qml:440
+#: src/qml/UserPreferencesForm.qml:445
 msgid ""
 "Start an item with the subtitles chosen for the previous one when possible"
 msgstr "Quando possibile, usa i sottotitoli scelti per il contenuto precedente"
 
-#: src/qml/UserPreferencesForm.qml:448
+#: src/qml/UserPreferencesForm.qml:453
 msgid "Subtitles on this system"
 msgstr "Sottotitoli su questo sistema"
 
-#: src/qml/UserPreferencesForm.qml:454
+#: src/qml/UserPreferencesForm.qml:459
 msgctxt "@title:group"
 msgid "Playback"
 msgstr "Riproduzione"
 
-#: src/qml/UserPreferencesForm.qml:460
+#: src/qml/UserPreferencesForm.qml:465
 msgid "Play the next episode automatically"
 msgstr "Riproduci automaticamente il prossimo episodio"
 
-#: src/qml/UserPreferencesForm.qml:469
+#: src/qml/UserPreferencesForm.qml:474
 msgctxt "@title:group"
 msgid "Libraries and Home"
 msgstr "Librerie e Home"
 
-#: src/qml/UserPreferencesForm.qml:475
+#: src/qml/UserPreferencesForm.qml:480
 msgid "Show missing episodes"
 msgstr "Mostra episodi mancanti"
 
-#: src/qml/UserPreferencesForm.qml:484
+#: src/qml/UserPreferencesForm.qml:489
 msgid "Leave played items out of Recently Added"
 msgstr "Escludi gli elementi già visti da Aggiunti di recente"
 
-#: src/qml/UserPreferencesForm.qml:493
+#: src/qml/UserPreferencesForm.qml:498
 msgid "Library tabs on this system"
 msgstr "Schede delle librerie su questo sistema"
 
-#: src/qml/UserPreferencesForm.qml:499
+#: src/qml/UserPreferencesForm.qml:504
 msgctxt "@title:group"
 msgid "Order of the libraries"
 msgstr "Ordine delle librerie"
 
-#: src/qml/UserPreferencesForm.qml:503
+#: src/qml/UserPreferencesForm.qml:508
 msgid ""
 "The order of the library tiles on Home. Select a library and press Ctrl+Up "
 "or Ctrl+Down to move it"
@@ -8507,46 +8520,46 @@ msgstr ""
 "Ordine dei riquadri delle librerie nella Home. Seleziona una libreria e "
 "premi Ctrl+Su o Ctrl+Giù per spostarla"
 
-#: src/qml/UserPreferencesForm.qml:507
+#: src/qml/UserPreferencesForm.qml:512
 msgid "No libraries are available"
 msgstr "Nessuna libreria disponibile"
 
-#: src/qml/UserPreferencesForm.qml:567
+#: src/qml/UserPreferencesForm.qml:572
 msgctxt "@action:button"
 msgid "Move Up"
 msgstr "Sposta su"
 
-#: src/qml/UserPreferencesForm.qml:570
+#: src/qml/UserPreferencesForm.qml:575
 msgctxt "@action:button %1 is a library name"
 msgid "Move %1 up"
 msgstr "Sposta %1 su"
 
-#: src/qml/UserPreferencesForm.qml:571
+#: src/qml/UserPreferencesForm.qml:576
 msgctxt "@info:tooltip"
 msgid "Move up"
 msgstr "Sposta su"
 
-#: src/qml/UserPreferencesForm.qml:592
+#: src/qml/UserPreferencesForm.qml:597
 msgctxt "@action:button"
 msgid "Move Down"
 msgstr "Sposta giù"
 
-#: src/qml/UserPreferencesForm.qml:595
+#: src/qml/UserPreferencesForm.qml:600
 msgctxt "@action:button %1 is a library name"
 msgid "Move %1 down"
 msgstr "Sposta %1 giù"
 
-#: src/qml/UserPreferencesForm.qml:596
+#: src/qml/UserPreferencesForm.qml:601
 msgctxt "@info:tooltip"
 msgid "Move down"
 msgstr "Sposta giù"
 
-#: src/qml/UserPreferencesForm.qml:612
+#: src/qml/UserPreferencesForm.qml:617
 msgctxt "@title:group"
 msgid "Libraries on Home"
 msgstr "Librerie nella Home"
 
-#: src/qml/UserPreferencesForm.qml:616
+#: src/qml/UserPreferencesForm.qml:621
 msgid ""
 "Checked libraries get no tile and no Recently Added row on Home. Hiding a "
 "library here does not remove access to it: it stays available in Movies, "
@@ -8556,17 +8569,17 @@ msgstr ""
 "Home. Nascondere qui una libreria non ne rimuove l’accesso: resta "
 "disponibile in Film, Serie TV, Preferiti e Cerca"
 
-#: src/qml/UserPreferencesForm.qml:627
+#: src/qml/UserPreferencesForm.qml:632
 msgctxt "@option:check %1 is a library name"
 msgid "Hide %1 from the Home tiles and Recently Added rows"
 msgstr "Escludi %1 dai riquadri e dalle righe Aggiunti di recente nella Home"
 
-#: src/qml/UserPreferencesForm.qml:636
+#: src/qml/UserPreferencesForm.qml:641
 msgctxt "@title:group"
 msgid "Recently Added rows on Home"
 msgstr "Righe Aggiunti di recente nella Home"
 
-#: src/qml/UserPreferencesForm.qml:640
+#: src/qml/UserPreferencesForm.qml:645
 msgid ""
 "Checked libraries get no Recently Added row on Home. Their tiles, Continue "
 "Watching, and Next Up are not affected"
@@ -8574,65 +8587,65 @@ msgstr ""
 "Le librerie selezionate non hanno la riga Aggiunti di recente nella Home. I "
 "loro riquadri, Continua a guardare e Prossimi non cambiano"
 
-#: src/qml/UserPreferencesForm.qml:651
+#: src/qml/UserPreferencesForm.qml:656
 msgctxt "@option:check %1 is a library name"
 msgid "Leave %1 out of the Recently Added rows"
 msgstr "Escludi %1 dalle righe Aggiunti di recente"
 
-#: src/qml/UserPreferencesForm.qml:660
+#: src/qml/UserPreferencesForm.qml:665
 msgid "The preferences of %1 library that is not available are kept"
 msgid_plural "The preferences of %1 libraries that are not available are kept"
 msgstr[0] "Le preferenze di %1 libreria non disponibile vengono conservate"
 msgstr[1] "Le preferenze di %1 librerie non disponibili vengono conservate"
 
-#: src/qml/UserPreferencesForm.qml:665
+#: src/qml/UserPreferencesForm.qml:670
 msgctxt "@title:group"
 msgid "Home sections set in Jellyfin"
 msgstr "Sezioni Home impostate su Jellyfin"
 
-#: src/qml/UserPreferencesForm.qml:669
+#: src/qml/UserPreferencesForm.qml:674
 msgid "Read only: Kinefin keeps its own Home layout"
 msgstr "Sola lettura: Kinefin mantiene la propria disposizione della Home"
 
-#: src/qml/UserPreferencesForm.qml:677
+#: src/qml/UserPreferencesForm.qml:682
 msgid "The Jellyfin preview is not available"
 msgstr "L’anteprima di Jellyfin non è disponibile"
 
-#: src/qml/UserPreferencesForm.qml:679
+#: src/qml/UserPreferencesForm.qml:684
 msgid "No sections are set"
 msgstr "Nessuna sezione impostata"
 
-#: src/qml/UserPreferencesForm.qml:700
+#: src/qml/UserPreferencesForm.qml:705
 msgctxt "@item:intable Home section"
 msgid "Libraries"
 msgstr "Librerie"
 
-#: src/qml/UserPreferencesForm.qml:702
+#: src/qml/UserPreferencesForm.qml:707
 msgctxt "@item:intable Home section"
 msgid "Continue Watching"
 msgstr "Continua a guardare"
 
-#: src/qml/UserPreferencesForm.qml:704
+#: src/qml/UserPreferencesForm.qml:709
 msgctxt "@item:intable Home section"
 msgid "Next Up"
 msgstr "Prossimi"
 
-#: src/qml/UserPreferencesForm.qml:706
+#: src/qml/UserPreferencesForm.qml:711
 msgctxt "@item:intable Home section"
 msgid "Recently Added"
 msgstr "Aggiunti di recente"
 
-#: src/qml/UserPreferencesForm.qml:708
+#: src/qml/UserPreferencesForm.qml:713
 msgctxt "@item:intable Home section"
 msgid "Section not supported by Kinefin"
 msgstr "Sezione non supportata da Kinefin"
 
-#: src/qml/UserPreferencesForm.qml:722
+#: src/qml/UserPreferencesForm.qml:727
 msgctxt "@title:window"
 msgid "Save Changes?"
 msgstr "Salvare le modifiche?"
 
-#: src/qml/UserPreferencesForm.qml:723
+#: src/qml/UserPreferencesForm.qml:728
 msgid "The changes to your preferences are not saved"
 msgstr "Le modifiche alle preferenze non sono state salvate"
 
