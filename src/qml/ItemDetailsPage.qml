@@ -557,12 +557,10 @@ Kirigami.ScrollablePage {
         playFocusPending = true;
         list.forceActiveFocus(Qt.TabFocusReason);
     }
-    // A dialog opened from the overflow menu leaves nothing to give the focus back to, the menu's entry being gone: the page takes it, unless another popup comes next (a dialog that replaces this one)
+    // A dialog opened from the overflow menu leaves nothing to give the focus back to, the menu's entry being gone: the page takes it at once, Qt having just put it on the page's last focused item (the list when Play never had it), unless another popup has it (a dialog that replaces this one opens while this one closes)
     function restoreFocus() {
-        Qt.callLater(() => {
-            if (page.isCurrentPage && !page.shell?.popupOpen())
-                page.focusPrimary();
-        });
+        if (page.isCurrentPage && !page.shell?.popupOpen())
+            page.focusPrimary();
     }
     // The button of the toolbar's overflow menu, which its layout builds for the actions that do not fit and marks with the overflow icon
     function overflowButton(item) {
